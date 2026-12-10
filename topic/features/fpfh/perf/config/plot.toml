@@ -1,0 +1,19 @@
+# FPFH 每次加权的耗时与配对加速比。两版沿用相同系列和误差棒。
+[style]
+marker_size = 2.1
+line_width = 1.0
+
+[series.compiler-auto-vec]
+label = "Compiler auto-vec"
+color = "#46576d"
+marker = "o"
+
+[series.rvv]
+label = "Explicit RVV"
+color = "#0072b2"
+marker = "s"
+
+[axes]
+x_label = "SPFH neighbor entries"
+latency_label = "Time per weighting call (µs)"
+speedup_label = "Paired speedup (auto / RVV)"

@@ -1,0 +1,46 @@
+# 文件说明：doc/mirror/util/env/dependency/patch/flann-radius-search-and-pkgconfig.patch.md
+--- a/src/cpp/flann/algorithms/autotuned_index.h
++++ b/src/cpp/flann/algorithms/autotuned_index.h
+@@ -77,6 +77,7 @@
+     typedef typename Distance::ResultType DistanceType;
+     
+     typedef NNIndex<Distance> BaseClass;
++    using BaseClass::radiusSearch;
+ 
+     typedef AutotunedIndex<Distance> IndexType;
+ 
+@@ -261,8 +262,8 @@
+     int radiusSearch(const Matrix<ElementType>& queries,
+             Matrix<size_t>& indices,
+             Matrix<DistanceType>& dists,
+-            DistanceType radius,
+-            const SearchParams& params) const
++            float radius,
++            const SearchParams& params) const override
+     {
+         if (params.checks == FLANN_CHECKS_AUTOTUNED) {
+             return bestIndex_->radiusSearch(queries, indices, dists, radius, bestSearchParams_);
+@@ -275,8 +276,8 @@
+     int radiusSearch(const Matrix<ElementType>& queries,
+             std::vector< std::vector<size_t> >& indices,
+             std::vector<std::vector<DistanceType> >& dists,
+-            DistanceType radius,
+-            const SearchParams& params) const
++            float radius,
++            const SearchParams& params) const override
+     {
+         if (params.checks == FLANN_CHECKS_AUTOTUNED) {
+             return bestIndex_->radiusSearch(queries, indices, dists, radius, bestSearchParams_);
+--- a/cmake/CMakeLists.txt
++++ b/cmake/CMakeLists.txt
+@@ -1,5 +1,10 @@
+ set(PKG_DESC "Fast Library for Approximate Nearest Neighbors")
+ set(pkg_conf_file ${CMAKE_CURRENT_BINARY_DIR}/flann.pc)
++# 公共头包含 LZ4，pkg-config 消费者也需要其头文件与链接参数。
++list(APPEND PKG_EXTERNAL_DEPS liblz4)
++string(REPLACE ";" " " PKG_EXTERNAL_DEPS "${PKG_EXTERNAL_DEPS}")
++# pkg-config 需要空格分隔的标志，不能直接输出 CMake 列表分号。
++string(REPLACE ";" " " LZ4_STATIC_LDFLAGS "${LZ4_STATIC_LDFLAGS}")
+ configure_file(flann.pc.in ${pkg_conf_file} @ONLY)
+ install(FILES ${pkg_conf_file}
+     DESTINATION ${FLANN_LIB_INSTALL_DIR}/pkgconfig/ COMPONENT pkgconfig)

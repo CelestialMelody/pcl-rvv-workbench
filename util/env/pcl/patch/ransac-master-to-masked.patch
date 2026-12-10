@@ -1,0 +1,12 @@
+# 文件说明：doc/mirror/util/env/pcl/patch/ransac-master-to-masked.patch.md
+--- a/sample_consensus/include/pcl/sample_consensus/impl/ransac.hpp
++++ b/sample_consensus/include/pcl/sample_consensus/impl/ransac.hpp
+@@ -100,7 +100,7 @@
+   {
+ #if OPENMP_AVAILABLE_RANSAC
+     if (omp_in_parallel())
+-#pragma omp master
++#pragma omp masked
+       PCL_DEBUG ("[pcl::RandomSampleConsensus::computeModel] Computing in parallel with up to %i threads.\n", omp_get_num_threads());
+     else
+ #endif

@@ -1,0 +1,6 @@
+# 板卡采样进度行的方法显示名。键对应采样方法，值对应本主题的热函数符号。
+# 配置说明见 doc/config/benchmark-progress.md。
+# 配置入口见 doc/mirror/topic/common/rvv-point-kernel/perf/config/progress.toml.md。
+compiler-auto-vec = "load_xyz_auto"
+field-wise = "load_xyz_fields"
+segment = "load_xyz_segment"

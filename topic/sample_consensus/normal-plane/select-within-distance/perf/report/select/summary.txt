@@ -1,0 +1,37 @@
+==============================================================================
+ Normal plane selection with alternating outliers
+==============================================================================
+
+Context
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 8 rounds, 128 timed and 16 warmup calls per sample
+  round order              auto, RVV in odd rounds / RVV, auto in even rounds
+
+Summary
+  indices | inliers | rounds | auto µs/call | RVV µs/call | auto/RVV |         min..max
+  --------+---------+--------+--------------+-------------+----------+-----------------
+       15 |       8 |      8 |      4.08805 |    0.596516 |  6.8449x |  6.791x..7.7763x
+       16 |       8 |      8 |      4.34782 |    0.587891 |  7.4055x | 7.2986x..9.0447x
+       17 |       9 |      8 |      4.61393 |    0.982422 |  4.7167x | 4.6537x..6.7114x
+       32 |      16 |      8 |      8.41277 |    0.844727 |  9.9537x | 9.9141x..10.431x
+       33 |      17 |      8 |      8.67073 |     1.24902 |  6.9447x |  6.911x..7.2437x
+      128 |      64 |      8 |      33.2354 |     2.34423 |  14.187x | 12.557x..14.591x
+      512 |     256 |      8 |      133.904 |     9.71143 |  13.846x | 13.298x..15.045x
+     2048 |    1024 |      8 |      530.792 |     41.8065 |  12.729x | 11.264x..13.024x
+     4096 |    2048 |      8 |      1059.72 |     82.4844 |   12.88x | 12.605x..12.964x
+    16384 |    8192 |      8 |      4268.01 |     364.504 |  11.707x |   11.515x..11.8x
+    65536 |   32768 |      8 |      17092.8 |     1427.87 |  11.977x | 11.796x..12.297x
+
+Note
+  • Timing covers selection, writing inliers and residuals, and accumulation
+    of the output size.
+  • The output buffers already have capacity. Ordered indices and double
+    residuals are checked outside timing.
+  • The range spans the observed minimum and maximum paired speedups.
+  • Maximum observed RVV residual error 2.47049e-07; absolute acceptance limit
+    0.0001.

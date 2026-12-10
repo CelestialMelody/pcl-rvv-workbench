@@ -1,0 +1,38 @@
+==============================================================================
+ DOTMOD template detection
+==============================================================================
+
+Context
+  board                 Milk-V(M1) Jupiter
+  CPU / kernel          4 / 6.6.63
+  hardware VLEN         256 bits
+  governor start/end    performance / performance
+  kHz start/end         1600000 / 1600000
+  max temp C start/end  39 / 42
+  compiler              riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags           -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling              6 rounds, 3 timed and 1 warmup calls per sample
+  round order           auto, RVV in odd rounds / RVV, auto in even rounds
+
+Summary (medians and paired range)
+  image   | rounds | detections | auto ms/call | RVV ms/call | auto/RVV |         min..max
+  --------+--------+------------+--------------+-------------+----------+-----------------
+  32x24   |      6 |         32 |      2.02255 |    0.761898 |  2.6378x | 2.4899x..2.9287x
+  48x36   |      6 |        240 |      15.1316 |     5.61481 |  2.6966x |  2.6398x..2.708x
+  64x48   |      6 |        640 |       40.047 |     14.9055 |  2.6848x |  2.6708x..2.747x
+  96x72   |      6 |       2016 |      125.507 |     46.5752 |  2.6931x | 2.6899x..2.7207x
+  128x96  |      6 |       4160 |      260.086 |     96.4223 |  2.6965x | 2.6865x..2.7178x
+  192x144 |      6 |      10752 |       672.36 |     250.059 |  2.6872x | 2.6848x..2.6969x
+  256x192 |      6 |      20416 |      1275.43 |     474.433 |  2.6882x | 2.6822x..2.7086x
+  320x240 |      6 |      33152 |      2066.64 |     770.883 |  2.6812x |  2.672x..2.6896x
+  384x288 |      6 |      48960 |      3051.19 |     1132.19 |  2.6952x | 2.6827x..2.6986x
+  448x336 |      6 |      67840 |       4238.9 |     1570.99 |  2.6968x | 2.6944x..2.7031x
+  512x384 |      6 |      89792 |      5603.93 |     2083.48 |  2.6898x | 2.6877x..2.6965x
+
+Note
+  • Timed interval: output clear and one complete detectTemplates call per
+    iteration.
+  • Both modes reuse response storage within each call. Ratios use paired
+    rounds.
+  • Inputs: 4:3 synthetic maps, 24x16 templates, 8 templates, 2 modalities,
+    bin size 1, threshold 0.9.

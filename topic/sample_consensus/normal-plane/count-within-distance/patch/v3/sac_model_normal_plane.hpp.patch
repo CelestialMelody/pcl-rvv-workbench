@@ -1,0 +1,48 @@
+--- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
++++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
+@@ -91,31 +91,35 @@
+ 
+     const auto* point_base = reinterpret_cast<const std::uint8_t*>(points.points.data());
+     const auto* normal_base = reinterpret_cast<const std::uint8_t*>(normals.points.data());
+     const auto* index_base = reinterpret_cast<const std::uint32_t*>(indices.data());
+ 
++    using NormalLayout = pcl::rvv::RVVNormalFloatLayout<NormalT>;
+     std::size_t count = 0;
+     for (std::size_t i = 0; i < indices.size();) {
+       const std::size_t vl = __riscv_vsetvl_e32m2(indices.size() - i);
+       const auto index = __riscv_vle32_v_u32m2(index_base + i, vl);
+       const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
+       const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<NormalT>(index, vl);
+ 
+-      const auto nx = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::normal_x>(
+-          normal_base, normal_offsets, vl);
+-      const auto ny = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::normal_y>(
+-          normal_base, normal_offsets, vl);
+-      const auto nz = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::normal_z>(
+-          normal_base, normal_offsets, vl);
++      vfloat32m2_t nx, ny, nz;
++      if constexpr (NormalLayout::kNormalY == NormalLayout::kNormalX + sizeof(float) &&
++                    NormalLayout::kNormalZ == NormalLayout::kNormalY + sizeof(float)) {
++        pcl::rvv_load::indexed_load3_seg_f32m2(
++            reinterpret_cast<const float*>(normal_base + NormalLayout::kNormalX),
++            normal_offsets, vl, nx, ny, nz);
++      }
++      else {
++        pcl::rvv_load::indexed_load3_fields_f32m2<
++            NormalT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
++            normal_base, normal_offsets, vl, nx, ny, nz);
++      }
+ 
+       // Use the supplied unit normals. The acute angle propagates non-finite dots as NaN.
+       const auto angle = pcl::getAcuteAngle3DRVV_f32m2(
+           nx, ny, nz,
+-          __riscv_vfmv_v_f_f32m2(plane[0], vl),
+-          __riscv_vfmv_v_f_f32m2(plane[1], vl),
+-          __riscv_vfmv_v_f_f32m2(plane[2], vl),
+-          vl);
++          plane[0], plane[1], plane[2], vl);
+ 
+       vfloat32m2_t px, py, pz;
+       if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
+         pcl::rvv_load::indexed_load3_seg_f32m2(
+             reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, px, py, pz);

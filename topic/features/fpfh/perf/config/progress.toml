@@ -1,0 +1,3 @@
+# FPFH 采样时显示当前模式，对应两份程序的样本方法名。
+compiler-auto-vec = "FPFH standard"
+rvv = "FPFH RVV"

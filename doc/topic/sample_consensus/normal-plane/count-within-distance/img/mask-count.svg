@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="248" viewBox="0 0 640 248" role="img" aria-labelledby="title desc">
+  <title id="title">两项残差如何通过掩码得到内点数</title>
+  <desc id="desc">索引0的残差约0.353，大于阈值0.1，掩码为0。索引1的残差为0.03125，小于阈值，掩码为1。向量掩码计数将0与1相加，本段贡献一个内点。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 8 4 0 8Z" fill="#65788a"/></marker>
+  </defs>
+  <rect width="640" height="248" fill="#fff"/>
+  <g font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" text-anchor="middle" font-size="17" fill="#17283b">
+    <text x="140" y="41" text-anchor="end" fill="#46596e">输入索引</text>
+    <text x="140" y="96" text-anchor="end" fill="#46596e">混合残差 D</text>
+    <text x="140" y="151" text-anchor="end" fill="#46596e">D &lt; 0.1</text>
+    <rect x="176" y="11" width="191" height="153" rx="10" fill="#f8fafc" stroke="#d8e2eb"/>
+    <rect x="389" y="11" width="191" height="153" rx="10" fill="#f2faf7" stroke="#b5ded2"/>
+    <path d="M190 58H353 M403 58H566 M190 112H353 M403 112H566" stroke="#d8e2eb"/>
+    <text x="271" y="41" font-weight="700">点 0</text>
+    <text x="484" y="41" font-weight="700">点 1</text>
+    <text x="271" y="94">≈ 0.353</text>
+    <text x="484" y="94">0.03125</text>
+    <text x="271" y="150" fill="#46596e">0 · 外点</text>
+    <text x="484" y="150" fill="#087964" font-weight="700">1 · 内点</text>
+    <g stroke="#65788a" stroke-width="1.5" marker-end="url(#arrow)">
+      <path d="M271 165V189"/><path d="M484 165V189"/>
+    </g>
+    <rect x="176" y="192" width="404" height="44" rx="9" fill="#eff6fc" stroke="#a7c4e0"/>
+    <text x="378" y="220" font-weight="700"><tspan font-family="DejaVu Sans Mono, monospace">vcpop.m</tspan><tspan dx="14">0 + 1 = 1 个内点</tspan></text>
+  </g>
+</svg>

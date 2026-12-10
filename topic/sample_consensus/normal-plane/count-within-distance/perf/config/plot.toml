@@ -1,0 +1,15 @@
+# make plot TOPIC=sample_consensus/normal-plane/count-within-distance 读取两个模式的图版配置。
+# 说明见 doc/mirror/topic/sample_consensus/normal-plane/count-within-distance/perf/config/plot.toml.md。
+[style]
+marker_size = 2.8
+line_width = 1.05
+
+[series.compiler-auto-vec]
+label = "Ordinary C++"
+color = "#46576d"
+marker = "o"
+
+[series.rvv]
+label = "Explicit RVV"
+color = "#0072b2"
+marker = "s"

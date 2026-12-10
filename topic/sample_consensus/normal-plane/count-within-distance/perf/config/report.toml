@@ -1,0 +1,7 @@
+# 性能报告的共用样本说明，由 perf/util/presentation.py 读取。
+# 说明见 doc/mirror/topic/sample_consensus/normal-plane/count-within-distance/perf/config/report.toml.md。
+notes = [
+  "Time covers one measured call and accumulation of the returned count.",
+  "Each pair uses the same PointXYZ / Normal fixture and index order.",
+  "The range spans the minimum and maximum paired speedup observed across rounds.",
+]

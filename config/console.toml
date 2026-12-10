@@ -1,0 +1,40 @@
+# 文件说明：doc/mirror/config/console.toml.md
+# 工作台覆盖共享终端库的默认值。字段说明见 doc/config/console.md。
+[display]
+color = "auto"
+fallback_columns = 100
+verbose = false
+
+[progress]
+enabled = true
+delay_seconds = 0.5
+refresh_seconds = 0.1
+bar_width = 20
+fill_style = "green"
+muted_style = "dim"
+
+[style]
+success = { fg = "#4c9b6b" }
+warning = { fg = "#c78b38" }
+failure = { fg = "#dd5955" }
+muted = { fg = "#8a93a3" }
+green = { fg = "green" }
+dim = { dim = true }
+bold = { bold = true }
+
+[status]
+ok = "success"
+pass = "success"
+warn = "warning"
+fail = "failure"
+info = "muted"
+run = "muted"
+skip = "muted"
+
+[report]
+heading = "bold"
+muted = "muted"
+column_header = "muted"
+positive = "success"
+negative = "failure"
+mixed = "warning"

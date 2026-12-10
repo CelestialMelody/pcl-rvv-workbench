@@ -1,0 +1,19 @@
+# 图像宽度、每次检测耗时与同轮配对加速比。
+[style]
+marker_size = 2.1
+line_width = 1.0
+
+[series.compiler-auto-vec]
+label = "Compiler auto-vec"
+color = "#46576d"
+marker = "o"
+
+[series.rvv]
+label = "Explicit RVV"
+color = "#0072b2"
+marker = "s"
+
+[axes]
+x_label = "Image width (cells)"
+latency_label = "Time per detection call (ms)"
+speedup_label = "Paired speedup (auto / RVV)"

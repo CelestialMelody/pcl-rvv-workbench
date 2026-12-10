@@ -1,0 +1,116 @@
+--- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
++++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
+@@ -94,52 +94,67 @@
+     const auto* index_base = reinterpret_cast<const std::uint32_t*>(indices.data());
+
+-    std::size_t count = 0;
+-    for (std::size_t i = 0; i < indices.size();) {
+-      const std::size_t vl = __riscv_vsetvl_e32m2(indices.size() - i);
+-      const auto index = __riscv_vle32_v_u32m2(index_base + i, vl);
+-      const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
+-      const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<NormalT>(index, vl);
+-
+-      const auto nx = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::normal_x>(
+-          normal_base, normal_offsets, vl);
+-      const auto ny = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::normal_y>(
+-          normal_base, normal_offsets, vl);
+-      const auto nz = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::normal_z>(
+-          normal_base, normal_offsets, vl);
+-
+-      // Use the supplied unit normals. The acute angle propagates non-finite dots as NaN.
+-      const auto angle = pcl::getAcuteAngle3DRVV_f32m2(
+-          nx, ny, nz,
+-          __riscv_vfmv_v_f_f32m2(plane[0], vl),
+-          __riscv_vfmv_v_f_f32m2(plane[1], vl),
+-          __riscv_vfmv_v_f_f32m2(plane[2], vl),
+-          vl);
+-
+-      vfloat32m2_t px, py, pz;
+-      if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
+-        pcl::rvv_load::indexed_load3_seg_f32m2(
+-            reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, px, py, pz);
++    using NormalLayout = pcl::rvv::RVVNormalFloatLayout<NormalT>;
++    const auto count_batches = [&](auto segment_normals) {
++      std::size_t count = 0;
++      for (std::size_t i = 0; i < indices.size();) {
++        const std::size_t vl = __riscv_vsetvl_e32m2(indices.size() - i);
++        const auto index = __riscv_vle32_v_u32m2(index_base + i, vl);
++        const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
++        const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<NormalT>(index, vl);
++
++        vfloat32m2_t angle;
++        if constexpr (decltype(segment_normals)::value) {
++          vfloat32m2_t nx, ny, nz;
++          pcl::rvv_load::indexed_load3_seg_f32m2(
++              reinterpret_cast<const float*>(normal_base + NormalLayout::kNormalX), normal_offsets, vl,
++              nx, ny, nz);
++          angle = pcl::getAcuteAngle3DRVV_f32m2(nx, ny, nz, plane[0], plane[1], plane[2], vl);
++        }
++        else {
++          vfloat32m2_t nx, ny, nz;
++          pcl::rvv_load::indexed_load3_fields_f32m2<
++              NormalT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
++              normal_base, normal_offsets, vl, nx, ny, nz);
++          angle = pcl::getAcuteAngle3DRVV_f32m2(
++              nx, ny, nz, __riscv_vfmv_v_f_f32m2(plane[0], vl),
++              __riscv_vfmv_v_f_f32m2(plane[1], vl), __riscv_vfmv_v_f_f32m2(plane[2], vl), vl);
++        }
++
++        vfloat32m2_t px, py, pz;
++        if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
++          pcl::rvv_load::indexed_load3_seg_f32m2(
++              reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, px, py, pz);
++        }
++        else {
++          pcl::rvv_load::indexed_load3_fields_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
++              point_base, point_offsets, vl, px, py, pz);
++        }
++        const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
++            px, py, pz, plane[0], plane[1], plane[2], coefficients[3], vl);
++        const auto curvature = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::curvature>(
++            normal_base, normal_offsets, vl);
++
++        // Use a float weight and threshold. Rounding can change borderline decisions.
++        const auto weight = __riscv_vfmul_vf_f32m2(
++            __riscv_vfrsub_vf_f32m2(curvature, 1.0f, vl), weight_scale, vl);
++        const auto distance = __riscv_vfmacc_vv_f32m2(
++            __riscv_vfmul_vv_f32m2(weight, angle, vl),
++            __riscv_vfrsub_vf_f32m2(weight, 1.0f, vl), euclidean, vl);
++        const auto abs_distance = __riscv_vfsgnjx_vv_f32m2(distance, distance, vl);
++        const auto within = __riscv_vmflt_vf_f32m2_b16(abs_distance, float_threshold, vl);
++        count += __riscv_vcpop_m_b16(within, vl);
++        i += vl;
+       }
+-      else {
+-        pcl::rvv_load::indexed_load3_fields_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
+-            point_base, point_offsets, vl, px, py, pz);
+-      }
+-      const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
+-          px, py, pz, plane[0], plane[1], plane[2], coefficients[3], vl);
+-      const auto curvature = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::curvature>(
+-          normal_base, normal_offsets, vl);
+-
+-      // Use a float weight and threshold. Rounding can change borderline decisions.
+-      const auto weight = __riscv_vfmul_vf_f32m2(
+-          __riscv_vfrsub_vf_f32m2(curvature, 1.0f, vl), weight_scale, vl);
+-      const auto distance = __riscv_vfmacc_vv_f32m2(
+-          __riscv_vfmul_vv_f32m2(weight, angle, vl),
+-          __riscv_vfrsub_vf_f32m2(weight, 1.0f, vl), euclidean, vl);
+-      const auto abs_distance = __riscv_vfsgnjx_vv_f32m2(distance, distance, vl);
+-      const auto within = __riscv_vmflt_vf_f32m2_b16(abs_distance, float_threshold, vl);
+-      count += __riscv_vcpop_m_b16(within, vl);
+-      i += vl;
++      return count;
++    };
++    if constexpr (NormalLayout::kNormalY == NormalLayout::kNormalX + sizeof(float) &&
++                  NormalLayout::kNormalZ == NormalLayout::kNormalY + sizeof(float)) {
++      // Field gathers are faster for short calls on the measured target.
++      constexpr std::size_t min_segment_batches = 8;
++      const auto lanes = __riscv_vsetvlmax_e32m2();
++      if (indices.size() >= min_segment_batches * lanes)
++        return count_batches(std::true_type{});
+     }
+-    return count;
++    return count_batches(std::false_type{});
+   }
+   return std::nullopt;

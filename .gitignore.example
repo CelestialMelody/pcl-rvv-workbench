@@ -1,0 +1,19 @@
+# 文件说明：doc/mirror/.gitignore.example.md
+# 本地协作材料；正式项目说明保留在 README.md 和后续 doc/ 中。
+/AGENTS.local.md
+/background.md
+
+# 编译产物、运行记录与临时讨论/检查材料。
+/build/
+/log/
+/tmp/
+/env/
+/config/local.mk
+
+# Python 本地环境与运行时字节码。
+/.venv/
+__pycache__/
+*.py[cod]
+
+# 本机环境命令文档。
+/doc/env/**/*.local.md

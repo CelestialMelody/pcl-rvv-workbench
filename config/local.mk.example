@@ -1,0 +1,21 @@
+# 用途：本机主题配置模板；复制为 config/local.mk 后按实际环境修改。
+# 输入：已有源码、安装与工具位置；输出：覆盖 config/default.mk 的变量。
+# 使用：命令行赋值优先于本文件；相对路径从工作台根解析。
+# 文件说明：doc/mirror/config/local.mk.example.md
+PCL_SOURCE = ../pcl-repos/pcl
+PCL_INSTALL = env/pcl/install/rvv
+DEPENDENCY_ROOT = env/dependency/install
+
+# 工具默认从 PATH 查找；需要指定安装位置时启用相应行。
+# CROSS_PREFIX = /path/to/toolchain/bin/riscv64-unknown-linux-gnu-
+# QEMU = /path/to/qemu/bin/qemu-riscv64
+# PYTHON = /path/to/python3
+
+# 本机有独立输出位置时可以覆盖。
+# BUILD_ROOT = build/topic
+# LOG_ROOT = log/topic
+
+# 板卡连接使用 SSH alias 或 user@host，须已核对主机密钥并配置非交互认证。
+# BOARD_TARGET = rvv-board
+# BOARD_CPU = 4
+# 主题采样参数在 topic/common/rvv-point-kernel/perf/config/sampling.mk。

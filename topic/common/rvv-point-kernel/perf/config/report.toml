@@ -1,0 +1,61 @@
+# 用途：配置 make report、make report-detail 和板卡采集结束时的报告文案。
+# Context 按配置中的字段顺序显示。说明逐条显示在 Note 下。
+# 字段说明见 doc/config/benchmark-report.md。
+# 配置入口见 doc/mirror/topic/common/rvv-point-kernel/perf/config/report.toml.md。
+
+notes = [
+    """Each method produces one sample per size and round. {operation}
+    Warmup passes, allocation and output checks
+    occur outside the timed interval.""",
+    """Each time column shows the median ns/point across a method's rounds.
+    ns/point = total_ns / (points * iterations).
+    Speedup columns show the median of same-round baseline/candidate ratios.
+    With an even round count, the median averages the two central values.
+    Above 1x favors the candidate.""",
+    """Round order comes from the recorded samples. Auto denotes compiler-auto-vec.
+    Fields denotes the field-wise implementation.""",
+    """Governor selects the CPU frequency scaling algorithm. The performance governor requests the
+    highest frequency allowed by the CPUFreq policy. Frequency and maximum thermal-zone temperature
+    are start/end observations.
+    Hardware VLEN is read on the pinned CPU. Build min VLEN comes from the compiler ISA setting.
+    With -mrvv-vector-bits=zvl, the compiler assumes that exact vector length.""",
+]
+
+detail_notes = [
+    """Min..max gives the smallest and largest observed ratios. A range spanning both sides of 1x
+    means the faster method varied by round.""",
+]
+
+[context]
+run = "run"
+source = "source"
+board = "board"
+cpu = "pinned CPU"
+kernel = "kernel"
+architecture = "architecture"
+microarchitecture = "microarchitecture"
+allowed_cpus = "allowed CPUs"
+hardware_vlen = "hardware VLEN"
+governor = "governor start/end"
+frequency_khz = "kHz start/end"
+max_temperature = "max temp C start/end"
+compiler = "compiler"
+build_flags = "build flags"
+build_min_vlen = "build min VLEN"
+pcl_revision = "PCL revision"
+points = "points"
+sampling = "sampling"
+baseline = "baseline"
+round_order = "round order"
+
+[compact]
+title = "Summary (medians, ns/point and paired speedup)"
+columns = ["points", "auto", "fields", "segment", "auto/fields", "auto/segment"]
+
+[detail]
+title = "Detail"
+columns = ["points", "round", "method", "ns/point", "paired speedup"]
+
+[summary]
+title = "Summary (per method)"
+columns = ["points", "rounds", "method", "median ns/point", "median x", "min..max x"]

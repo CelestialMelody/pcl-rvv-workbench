@@ -1,0 +1,37 @@
+==============================================================================
+ Normal plane count with precomputed angles and shuffled indices
+==============================================================================
+
+Context
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 8 rounds, 32 timed and 16 warmup calls per sample
+  round order              auto, RVV in odd rounds / RVV, auto in even rounds
+
+Summary
+  indices | inliers | rounds | auto µs/call | RVV µs/call | auto/RVV |           min..max
+  --------+---------+--------+--------------+-------------+----------+-------------------
+       15 |       8 |      8 |      0.29622 |     0.15822 |  1.8186x |    1.649x..2.0517x
+       16 |       8 |      8 |      0.29231 |     0.16861 |  1.7721x |   1.5765x..1.9756x
+       17 |       9 |      8 |      0.34375 |     0.60092 | 0.56193x | 0.54563x..0.60001x
+       32 |      16 |      8 |          0.5 |     0.26434 |  1.8973x |     1.784x..1.985x
+       33 |      17 |      8 |      0.55013 |     0.70703 | 0.77983x |  0.75865x..0.8173x
+      128 |      64 |      8 |       1.8242 |     0.92188 |  1.9943x |   1.9038x..2.0526x
+      512 |     256 |      8 |       21.657 |      18.148 |  1.1945x |  0.77497x..1.2677x
+     1024 |     512 |      8 |       57.354 |      51.919 |  1.1107x |   1.0364x..1.2356x
+     4096 |    2048 |      8 |       499.16 |       461.7 |  1.0398x |  0.65962x..1.2414x
+    16384 |    8192 |      8 |       7686.1 |      7580.1 |  1.0153x |   1.0033x..1.0227x
+    65536 |   32768 |      8 |        39602 |       39092 |  1.0122x |   1.0106x..1.0153x
+
+Note
+  • Time covers one measured call and accumulation of the returned count.
+  • Each pair uses the same PointXYZ / Normal fixture and index order.
+  • The range spans the minimum and maximum paired speedup observed across
+    rounds.
+  • Acute angles are prepared before timing. The measured call reads given
+    angles, coordinates and curvature, then weights distances and counts
+    inliers.

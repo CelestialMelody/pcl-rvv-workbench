@@ -1,0 +1,13 @@
+# FPFH 主题构建入口
+
+- 根 Makefile 用 `TOPIC=features/fpfh` 选择该入口。主题声明普通 C++ 和显式 RVV 两种模式的源码，再交给共享编译与链接规则[^source]。
+- `check-config` 核对原始加权头、所选补丁、PCL 原生测试和支撑安装。`weighting.cpp` 从所选实现头实例化公开入口。普通模式读 PCL 源码，V1 的 RVV 模式优先读 `pcl-overlay/features/include/`。用 `TOPIC_VERSION=pcl` 时两侧读 PCL 源码[^weighting]。[版本补丁](../../../../../topic/features/fpfh/patch/README.md)
+- 主 Make 的 `build` 和 `verify` 使用 `test_fpfh`。性能目标用子 Make 选择 `bench_weighted_spfh`，把产物写到同一主题下的 `perf/`。板卡入口为每批次单独构建并归档命令及反汇编[^bench-make]<sup>,</sup>[^board-make]。
+- [配置、运行及产物](../../../../../topic/features/fpfh/doc/run-command.md)
+
+## 参考资料
+
+[^source]: [FPFH 主题的源和目标](../../../../../topic/features/fpfh/Makefile)
+[^weighting]: [加权头的显式实例化](src/weighting.cpp.md)
+[^bench-make]: [性能程序的检查与反汇编](../../../../../topic/features/fpfh/perf/mk/bench.mk)
+[^board-make]: [板卡构建和采样入口](../../../../../topic/features/fpfh/perf/mk/board.mk)

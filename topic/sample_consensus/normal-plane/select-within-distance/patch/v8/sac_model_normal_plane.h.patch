@@ -1,0 +1,20 @@
+--- a/sample_consensus/include/pcl/sample_consensus/sac_model_normal_plane.h
++++ b/sample_consensus/include/pcl/sample_consensus/sac_model_normal_plane.h
+@@ -209,4 +209,17 @@
+                                     double threshold) const;
+ #endif
++
++#if defined (__RVV10__)
++    private:
++      // A false result delegates the full input to the standard path.
++      bool
++      selectWithinDistanceRVV (const Eigen::Vector4f &coeff, float offset,
++                               double threshold, Indices &inliers);
++
++      template <typename XYZ>
++      bool
++      selectWithinDistanceRVVKernel (const Eigen::Vector4f &coeff, float offset,
++                                     double threshold, Indices &inliers);
++#endif
+   };
+ }

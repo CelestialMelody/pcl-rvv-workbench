@@ -1,0 +1,18 @@
+# 为各测量提供报告和详版图中的操作说明。
+# 文件说明见 doc/mirror/topic/common/rvv-point-kernel/perf/config/benchmarks.toml.md。
+
+[strided_xyz_load]
+title = "XYZ extraction"
+operation = "One pass reads xyz from PointXYZI and writes three contiguous float arrays."
+
+[indexed_xyz_load]
+title = "Indexed XYZ extraction"
+operation = "One pass reads xyz from PointXYZI via byte offsets and writes three contiguous float arrays."
+
+[strided_xyz_store]
+title = "Strided XYZ store"
+operation = "One pass reads three contiguous float arrays and writes xyz to consecutive PointXYZI points."
+
+[indexed_xyz_store]
+title = "Indexed XYZ store"
+operation = "One pass reads three contiguous float arrays and writes xyz to PointXYZI at unique byte offsets."

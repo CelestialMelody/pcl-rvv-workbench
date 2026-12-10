@@ -1,0 +1,3 @@
+# 本机复算 fit_acos.py 所用版本。见 doc/mirror/topic/common/rvv-math/acos/fit/requirements.txt.md。
+numpy==2.4.6
+scipy==1.17.1

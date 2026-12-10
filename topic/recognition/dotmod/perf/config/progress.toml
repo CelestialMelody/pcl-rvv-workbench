@@ -1,0 +1,3 @@
+# 板卡采样进度行使用的方法显示名。
+compiler-auto-vec = "Compiler auto-vec"
+rvv = "Explicit RVV"

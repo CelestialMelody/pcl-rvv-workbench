@@ -1,0 +1,71 @@
+# 本主题的绘图样式、坐标、时间单位和详版文案。
+# 文件说明见 doc/mirror/topic/common/rvv-point-kernel/perf/config/plot.toml.md。
+
+# 字号、线宽和标记大小以 pt 为单位。
+[style]
+font_family = "DejaVu Sans"
+font_size = 8
+tick_font_size = 7.5
+legend_font_size = 7.5
+title_font_size = 14
+line_width = 1.25
+marker_size = 3.6
+grid_color = "#dce2e9"
+reference_color = "#758192"
+title_color = "#253348"
+text_color = "#425268"
+
+# series 下的表名对应样本里的方法名，图例文字由 label 设置。
+# marker 常用 "o" 圆形、"s" 方形、"^" 上三角、"v" 下三角和 "D" 菱形。
+# 也可用 "+" 加号、"x" 叉号和 "None" 省略点形。
+[series.compiler-auto-vec]
+label = "Compiler auto-vec"
+color = "#46576d"
+marker = "o"
+
+[series.field-wise]
+label = "Field-wise"
+color = "#0072b2"
+marker = "s"
+
+[series.segment]
+label = "Segment"
+color = "#cc5a16"
+marker = "^"
+
+# x_scale 和 y_scale 可取 "linear"、"log2" 或 "log10"。
+[axes]
+x_label = "Input size (points)"
+x_scale = "log2"
+y_scale = "linear"
+# 单张图可覆盖上述坐标设置，也可指定范围和刻度。
+
+[detail]
+context = [
+    "{board} | CPU {cpu} | Run {run_id}",
+    "{rounds} rounds per size | Traversals per sample (timed / warmup) {iterations} / {warmup}",
+]
+notes = [
+    "{operation}",
+    "Lines show medians. Whiskers span the observed range across rounds.",
+]
+
+# plots 下的表名对应固定的指标 ID 和导出文件名，显示标题由 title 设置。
+[plots.latency]
+title = "{benchmark_title} latency"
+y_label = "Time per traversal"
+time_unit = "ms" # 可取 "ns"、"us"、"ms" 或 "s"。
+# 可选示例，按当前单位 ms 固定纵轴范围与刻度。
+# y_limits = [0, 20]
+# y_ticks = [0, 5, 10, 15, 20]
+
+[plots.latency-per-1024]
+title = "{benchmark_title} time per 1,024 points"
+y_label = "Time per 1,024 points"
+time_unit = "us"
+detail_notes = ["Each traversal is scaled by {normalized_points} divided by its input size."]
+
+[plots.speedup]
+title = "{benchmark_title} speedup"
+y_label = "Speedup (auto / candidate)"
+detail_notes = ["Speedup is computed within each round. The dashed line marks 1×."]

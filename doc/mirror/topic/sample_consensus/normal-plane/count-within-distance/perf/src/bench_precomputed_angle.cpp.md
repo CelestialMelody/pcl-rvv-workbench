@@ -1,0 +1,10 @@
+# 给定角度的计数性能驱动
+
+本入口服务 `count-precomputed-angle` 和 `count-precomputed-angle-ordered`。输入用 `PointXYZ/Normal` 生成，构造时用普通角度公式写入与点下标一致的 `angles` 数组。`normal_plane_count_precomputed_angle()` 只计时坐标、曲率和给定角度的读取，以及点距、加权、阈值比较和计数。[源文件](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/perf/src/bench_precomputed_angle.cpp) · [采样与复算](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/doc/run-command.md#预计算角度的对照)
+
+```cpp
+const auto angle = __riscv_vluxei32_v_f32m2(
+    angles.data(), pcl::rvv_load::byte_offsets_u32m2<float>(index, vl), vl);
+```
+
+RVV 用当前的点索引按 `sizeof(float)` 换算角度偏移。同一个索引也访问点坐标与曲率。XYZ 通过工作台的 `indexed_load3_f32m2()` 读取，采用完整计数所用的布局规则。普通循环用相同的单精度公式，允许编译器优化。`perf-check` 的 17 项输入先全部在阈值外，再依次调低首项角度和尾项角度权重，预期得到 0、1、2 个内点。[加载候选](../../../../../common/rvv-point-kernel/include/rvv_point_load_candidate.hpp.md) · [共享输入和样本检查](../include/bench_normal_plane.hpp.md)

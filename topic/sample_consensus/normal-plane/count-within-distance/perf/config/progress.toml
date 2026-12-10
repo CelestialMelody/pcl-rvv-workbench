@@ -1,0 +1,2 @@
+compiler-auto-vec = "Ordinary C++"
+rvv = "Explicit RVV"

@@ -1,0 +1,97 @@
+# 板卡图配置与输出
+
+- 主机执行 `make plot` 时，各主题用 `presentation.plot()` 读取当前 `perf/config/plot.toml`，用选中运行的汇总生成论文版和详版。下文用点字段主题说明完整配置[^plot-reader]<sup>,</sup>[^plot-toml]。
+- FPFH 绘制每次加权耗时和配对加速比。其配置用 `[style]` 和 `[series.<方法>]` 调整两版样式，用 `[axes]` 的 `x_label`、`latency_label` 和 `speedup_label` 设置标签。[FPFH 绘图命令](../../topic/features/fpfh/doc/run-command.md#离线重绘与复算)[^fpfh-plot]
+- acos 使用 vecorge-plot 的 `save_two_panel_plot()` 绘制段长边界和规模变化。解释器需要安装提供该接口的绘图库源码。[acos 离线重绘](../../topic/common/rvv-math/acos/doc/run-command.md#回看与重绘)
+- 改完配置后，指定同一个 `RUN_ID` 可重画该批记录。[离线重绘命令](../../topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)
+
+## 安装绘图库
+
+- 准备独立的 `vecorge-plot` 源码工作副本。下例从工作台根运行，将 `/path/to/vecorge-plot` 换成包含绘图库 `pyproject.toml` 的目录。若 Make 通过 `PYTHON` 选择了其他解释器，用该解释器执行安装和检查。
+
+```bash
+.venv/bin/python -m pip install /path/to/vecorge-plot
+```
+
+```bash
+.venv/bin/python -c 'from vecorge_plot import save_line_plot'
+```
+
+- 导入检查成功后可[离线重绘](../../topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)。绘图库源码中的 `.agents/skills/vecorge-plot/` 提供通用接入规则，`example/` 提供合成示例，`doc/mirror/` 说明接口与导出。
+
+## 配置段
+
+- `[style]` 设置字体、字号、线宽、标记大小、网格、参考线和说明颜色。省略的字段使用绘图库默认值。
+- `[series.<方法>]` 设置各方法在各图复用的图例文字 `label`、颜色 `color` 和点形 `marker`。
+- `[axes]` 设置各图共用的横轴名称 `x_label` 和坐标。
+- `[detail]` 设置详版共用的运行条件 `context` 和说明 `notes`。
+- `[plots.<指标 ID>]` 设置单图的 `title`、`y_label` 和附加说明 `detail_notes`。单图的坐标设置可覆盖 `[axes]`。
+
+## 固定段名与显示文字
+
+- `latency`、`latency-per-1024` 和 `speedup` 对应三个固定指标，也是导出文件名。如果把 `[plots.latency]` 写成 `[plots.elapsed]`，程序报 `unknown field in plots: elapsed`。要改图上文字，请编辑该段的 `title` 或 `y_label`[^plot-reader]。
+- 三张图都要填写标题和纵轴名称，两张时间图还要填写 `time_unit`。`[series.<方法>]` 的段名与样本的方法名对应，图例文字取 `label`[^plot-reader]。
+- 标题和说明可用 `{board}`、`{cpu}`、`{run_id}`、`{rounds}`、`{iterations}`、`{warmup}` 和 `{normalized_points}`。`{benchmark_title}` 与 `{operation}` 取自所选测量在 `perf/config/benchmarks.toml` 中的文案。单图的 `detail_notes` 接在共用说明后，适合补充该指标的统计口径[^plot-reader]<sup>,</sup>[^benchmark-text]。
+
+## 常用参数取值
+
+- `marker` 用 `"o"` 表示圆形，`"s"` 表示方形，`"^"` 和 `"v"` 分别表示上下三角，`"D"` 表示菱形，`"+"` 和 `"x"` 分别表示加号和叉号。`"None"` 省略标记。
+- `x_scale`、`y_scale` 可用 `"linear"` 按等差间隔显示，或用 `"log2"`、`"log10"` 按翻倍或十倍间隔显示。对数轴的数据、刻度和范围端点均须为有限正数。
+- `color` 可用 `"#0072b2"` 或 `"blue"` 之类的颜色值。
+- `font_family` 使用主机可用的字体名，例如 `"DejaVu Sans"`。
+- 字号、线宽和标记大小以 pt（磅）为单位。
+- `time_unit` 可取 `"ns"`、`"us"`、`"ms"` 或 `"s"`。时间图的数值、误差棒和纵轴单位一起换算。
+
+- 当前整次遍历图用毫秒，每 1,024 点图用微秒。更多点形见 Matplotlib 的标记表[^plot-toml]<sup>,</sup>[^matplotlib-markers]。
+- 主题绘图入口把单位符号附加到 `y_label`，例如生成 `Time per traversal (µs)`。切换单位时，手工设置的 `y_limits` 和 `y_ticks` 也按新单位填写[^plot-reader]。
+
+## 坐标范围与刻度
+
+- `y_limits` 固定纵轴窗口，要求两个递增的有限数值。`y_ticks` 指定刻度位置。省略时由绘图器根据数据选择范围和刻度。横轴使用 `x_limits` 和 `x_ticks`。当前配置的注释示例以毫秒填写[^plot-toml]。
+- 要将整次遍历图改为微秒，并保留 0 至 20 毫秒的显示窗口，可用下列设置。每 5,000 微秒一个刻度，窗口上界 20,000 微秒相当于 20 毫秒。用原来的 `RUN_ID` 重绘可检查这个变化。
+
+```toml
+[plots.latency]
+title = "XYZ extraction latency"
+y_label = "Time per traversal"
+time_unit = "us"
+y_limits = [0, 20000]
+y_ticks = [0, 5000, 10000, 15000, 20000]
+detail_notes = ["Each size was measured for {rounds} rounds."]
+```
+
+## 图版与统计
+
+- 从同一批原始样本复核指标和比较条件时采用 [Vecorge 测量约定](../../.agents/skills/vecorge-validation/SKILL.md)。同一方法跨图沿用系列顺序、颜色和标记，网格和参考线用浅色[^plot-toml]<sup>,</sup>[^plot-reader]。
+
+**论文版与详版**
+
+- 论文版放在 `plot/paper/`。实验条件、指标和统计口径写在成果报告及图注中[^plot-reader]。
+- 详版放在 `plot/detail/`。每张图附标题、运行条件和统计说明，便于独立审阅。两个版式使用相同的数据、坐标和误差棒[^plot-reader]。
+
+**点与误差棒**
+
+- 折线连接实际测得的规模，点表示多轮的中位数，误差棒两端是各轮观测的最小值、最大值。读图时可从同一规模的样本复算这三个值[^plot-reader]<sup>,</sup>[^samples]。
+- 耗时图用每点耗时换算整次遍历和每 1,024 点耗时。比如 2,048 点一档的中位数为 10 ns/点，整次遍历为 20,480 ns，按默认单位显示为 0.02048 ms。归一化图用 1,024 乘同一每点耗时，显示为 10.24 µs。误差棒按相同倍率换算[^plot-reader]<sup>,</sup>[^plot-toml]。
+- `speedup` 使用同一轮的基线耗时除以候选耗时，再取各轮比值的中位数[^samples]。虚线标出 1 倍，方便定位相等和方向变化[^plot-reader]。
+
+### 库与主题的职责
+
+- 主题选择指标、单位、统计范围和系列。共用的绘图代码从配对汇总生成系列，组织论文版与详版的导出[^plot-helper]。字体、配色、坐标、单位和详版文案在主题的 `perf/config/plot.toml` 中选择[^plot-reader]<sup>,</sup>[^plot-toml]。
+- `vecorge-plot` 处理通用布局和格式导出。接口默认值及合成示例随[独立绘图库](#安装绘图库)维护。
+
+### 复核导出
+
+- 从[离线重绘命令](../../topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)选择已完成的运行。主题入口以 `RUN_ID` 确认对应记录，复算并比对汇总后，生成两个版式的三类图，每张导出 PNG、SVG 和 PDF[^workflow]<sup>,</sup>[^plot-reader]。
+- 改单位、坐标或详版文案时查阅[参数取值](#常用参数取值)。改完可用同一编号重绘，按上述方法用原始样本复核至少一个点[^plot-toml]<sup>,</sup>[^samples]。
+
+## 参考资料
+
+[^plot-reader]: [点字段的绘图配置读取和指标换算](../../topic/common/rvv-point-kernel/perf/util/presentation.py)
+[^plot-helper]: [共用系列和图版导出](../mirror/util/lib/python/perf/plotting.py.md)
+[^plot-toml]: [主题绘图配置 plot.toml](../../topic/common/rvv-point-kernel/perf/config/plot.toml)
+[^benchmark-text]: [各测量任务的标题和操作说明](../../topic/common/rvv-point-kernel/perf/config/benchmarks.toml)
+[^matplotlib-markers]: [Matplotlib 标记类型与取值](https://matplotlib.org/stable/api/markers_api.html#module-matplotlib.markers)
+[^samples]: [样本、同轮配对与汇总](../output/perf.md#配对与汇总)
+[^workflow]: [离线读取时对完整记录的检查](../../topic/common/rvv-point-kernel/perf/util/workflow.py)
+[^fpfh-plot]: [FPFH 图样式、系列与坐标标签](../../topic/features/fpfh/perf/config/plot.toml)

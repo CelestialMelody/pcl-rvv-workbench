@@ -1,0 +1,55 @@
+==============================================================================
+ common/rvv-point-kernel | strided_xyz_load | Board benchmark
+==============================================================================
+
+Context
+  source                Board benchmark
+  board                 Milk-V(M1) Jupiter
+  pinned CPU            4
+  kernel                6.6.63
+  architecture          riscv64
+  microarchitecture     spacemit,x60
+  allowed CPUs          0, 1, 2, 3, 4, 5, 6, 7
+  hardware VLEN         256 bits
+  governor start/end    performance -> performance
+  kHz start/end         1600000 -> 1600000
+  max temp C start/end  37 -> 40
+  compiler              riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags           -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  build min VLEN        256 bits
+  points                1024, 2048, 4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576
+  sampling              rounds/size 6, iterations/sample 128, warmup/sample 1
+  baseline              compiler-auto-vec
+  round order           auto>fields>segment / fields>segment>auto / segment>auto>fields (2 cycles)
+
+Summary (medians, ns/point and paired speedup)
+   points |   auto | fields | segment | auto/fields | auto/segment
+  --------+--------+--------+---------+-------------+-------------
+     1024 |  9.751 | 6.7494 |  5.2631 |     1.4427x |        1.84x
+     2048 | 10.205 | 7.9943 |  5.4029 |     1.2666x |      1.8919x
+     4096 | 11.149 | 10.037 |  6.4861 |     1.1136x |      1.7258x
+     8192 | 12.599 |  11.47 |   7.062 |      1.117x |      1.7087x
+    16384 | 15.211 | 15.869 |  11.821 |     0.9477x |      1.2837x
+    32768 | 14.678 | 15.413 |  11.849 |    0.94999x |      1.2836x
+    65536 | 15.402 | 15.278 |   12.38 |     1.0083x |      1.2409x
+   131072 | 15.009 | 15.664 |  12.683 |    0.96392x |      1.2017x
+   262144 | 15.207 |   16.6 |  13.105 |    0.92322x |      1.1537x
+   524288 | 15.546 | 16.825 |  13.356 |     0.9151x |      1.1562x
+  1048576 | 15.342 | 16.733 |   13.18 |    0.91534x |      1.1666x
+
+Note
+  • Each method produces one sample per size and round. One pass reads xyz
+    from PointXYZI and writes three contiguous float arrays. Warmup passes,
+    allocation and output checks occur outside the timed interval.
+  • Each time column shows the median ns/point across a method's rounds.
+    ns/point = total_ns / (points * iterations). Speedup columns show the
+    median of same-round baseline/candidate ratios. With an even round count,
+    the median averages the two central values. Above 1x favors the candidate.
+  • Round order comes from the recorded samples. Auto denotes
+    compiler-auto-vec. Fields denotes the field-wise implementation.
+  • Governor selects the CPU frequency scaling algorithm. The performance
+    governor requests the highest frequency allowed by the CPUFreq policy.
+    Frequency and maximum thermal-zone temperature are start/end observations.
+    Hardware VLEN is read on the pinned CPU. Build min VLEN comes from the
+    compiler ISA setting. With -mrvv-vector-bits=zvl, the compiler assumes
+    that exact vector length.

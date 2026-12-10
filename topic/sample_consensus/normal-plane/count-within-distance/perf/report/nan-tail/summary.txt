@@ -1,0 +1,34 @@
+==============================================================================
+ Normal plane count with NaN at tail
+==============================================================================
+
+Context
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 8 rounds, 32 timed and 16 warmup calls per sample
+  round order              auto, RVV in odd rounds / RVV, auto in even rounds
+
+Summary
+  indices | inliers | rounds | auto µs/call | RVV µs/call | auto/RVV |         min..max
+  --------+---------+--------+--------------+-------------+----------+-----------------
+       15 |       7 |      8 |       2.9264 |     0.42122 |  6.9343x | 6.5496x..7.1856x
+       16 |       8 |      8 |       3.0977 |     0.43228 |  7.2244x | 6.8474x..15.991x
+       17 |       8 |      8 |       3.2754 |     0.75586 |  4.3454x | 4.2374x..4.3993x
+       32 |      16 |      8 |       6.0325 |     0.64128 |  9.4253x | 9.1207x..9.8853x
+       33 |      16 |      8 |       6.2155 |     0.91275 |  6.8849x | 6.6305x..8.4598x
+      128 |      64 |      8 |       23.931 |      1.8809 |  12.763x |   7.2763x..13.3x
+      512 |     256 |      8 |       119.09 |      18.312 |   6.501x | 5.6896x..6.6775x
+     1024 |     512 |      8 |       251.91 |      48.364 |  5.1556x | 4.9449x..5.2864x
+     4096 |    2048 |      8 |       1228.1 |      267.35 |  4.4827x |  2.8925x..5.773x
+    16384 |    8192 |      8 |       9725.1 |      6514.8 |  1.4928x | 1.4898x..1.5004x
+    65536 |   32768 |      8 |        42245 |       29218 |  1.4455x | 1.4443x..1.4493x
+
+Note
+  • Time covers one measured call and accumulation of the returned count.
+  • Each pair uses the same PointXYZ / Normal fixture and index order.
+  • The range spans the minimum and maximum paired speedup observed across
+    rounds.

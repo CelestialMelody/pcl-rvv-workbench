@@ -1,0 +1,51 @@
+==============================================================================
+ FPFH weighted SPFH
+==============================================================================
+
+Context
+  board                 Milk-V(M1) Jupiter
+  CPU / kernel          4 / 6.6.63
+  hardware VLEN         256 bits
+  governor start/end    performance / performance
+  kHz start/end         1.6e+06 / 1.6e+06
+  max temp C start/end  41 / 42
+  compiler              riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags           -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling              6 rounds, 8192 timed and 2048 warmup calls per sample
+  round order           auto, RVV in odd rounds / RVV, auto in even rounds
+  max abs bin error     auto 1.0069e-05 / RVV 1.10226e-05
+
+Summary (medians and paired range)
+  neighbors | rounds | auto µs/call | RVV µs/call | auto/RVV |         min..max
+  ----------+--------+--------------+-------------+----------+-----------------
+          4 |      6 |      2.32937 |    0.653738 |  3.5481x | 3.3823x..3.6116x
+          6 |      6 |      3.73943 |    0.869332 |  4.2738x | 4.1939x..4.4331x
+          8 |      6 |       5.1097 |     1.05522 |  4.8386x | 4.8068x..4.9142x
+         12 |      6 |      7.85566 |     1.49501 |  5.2423x | 5.1436x..5.3055x
+         16 |      6 |      10.6198 |     1.91253 |  5.5425x |  5.3695x..5.583x
+         24 |      6 |      16.1476 |     2.73093 |  5.9123x | 5.8921x..5.9153x
+         32 |      6 |      21.6959 |      3.5611 |  6.0895x | 6.0469x..6.1568x
+         48 |      6 |      33.1813 |     5.23858 |  6.3269x | 6.2837x..6.3932x
+         64 |      6 |      44.4726 |     6.88299 |  6.4556x | 6.4408x..6.4741x
+         96 |      6 |      68.6742 |     10.4086 |  6.5939x | 6.5016x..6.6497x
+        104 |      6 |      75.0349 |     11.3625 |  6.6072x | 6.5135x..6.6354x
+        112 |      6 |      81.2308 |     12.6179 |    6.44x | 6.4205x..6.4605x
+        120 |      6 |      87.5403 |     13.5203 |  6.4742x | 6.4594x..6.5013x
+        128 |      6 |      94.9868 |     16.2969 |  5.8299x | 5.7333x..5.8808x
+        136 |      6 |      102.719 |     18.3634 |  5.5826x | 5.5423x..5.6308x
+        144 |      6 |      109.849 |     20.3591 |  5.3939x | 5.3607x..5.4202x
+        160 |      6 |       123.85 |     25.2837 |  4.8976x | 4.8528x..4.9171x
+        192 |      6 |      151.462 |     34.9712 |  4.3313x | 4.3009x..4.3742x
+        256 |      6 |      210.915 |     70.0662 |  3.0059x | 2.9943x..3.0192x
+        384 |      6 |      334.555 |     114.717 |  2.9188x | 2.9143x..2.9209x
+        512 |      6 |      626.928 |     290.146 |  2.1608x | 2.1434x..2.1713x
+
+Note
+  • One call weights and normalizes three 11-bin SPFH segments for one query.
+    The neighbor count includes one zero distance.
+  • Input generation, warmup and per-bin output checks occur outside the timed
+    interval.
+  • Latency is the median across rounds of total_ns / (1000 * iterations).
+    Speedup divides baseline by RVV within each round, then takes the median.
+    The range is the smallest to largest observed pair.
+  • Frequency and maximum thermal-zone temperature are start/end observations.

@@ -1,0 +1,52 @@
+# make plot TOPIC=common/rvv-math/acos 读取系列、纵轴和版式。
+# 文件说明见 doc/mirror/topic/common/rvv-math/acos/perf/config/plot.toml.md。
+[style]
+marker_size = 2.8
+line_width = 1.05
+
+[series.compiler-auto-vec]
+color = "#46576d"
+marker = "o"
+
+[series.rvv-powell-5]
+color = "#009e73"
+marker = "D"
+
+[series.rvv-powell-6]
+color = "#0072b2"
+marker = "s"
+
+[series.rvv-powell-8]
+color = "#a8418e"
+marker = "v"
+
+[series.rvv-angle-lp-6]
+color = "#d55e00"
+marker = "^"
+
+[plot.baseline-latency]
+methods = ["compiler-auto-vec", "rvv-powell-6"]
+metric = "ns_per_point"
+y_label = "Time (ns / element)"
+y_scale = "log10"
+
+[plot.baseline-speedup]
+methods = ["rvv-powell-6"]
+metric = "speedup"
+y_label = "Paired speedup (std / RVV)"
+y_scale = "linear"
+reference = 1
+
+[plot.powell-count]
+methods = ["rvv-powell-5", "rvv-powell-8"]
+metric = "reference_ratios"
+y_label = "Paired speedup (Powell-6 / method)"
+y_scale = "linear"
+reference = 1
+
+[plot.same-count]
+methods = ["rvv-angle-lp-6"]
+metric = "reference_ratios"
+y_label = "Paired speedup (Powell-6 / angle LP)"
+y_scale = "linear"
+reference = 1

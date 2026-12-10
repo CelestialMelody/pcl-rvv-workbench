@@ -1,0 +1,7 @@
+# FPFH 板卡报告使用的操作说明及统计口径。
+notes = [
+    "One call weights and normalizes three 11-bin SPFH segments for one query. The neighbor count includes one zero distance.",
+    "Input generation, warmup and per-bin output checks occur outside the timed interval.",
+    "Latency is the median across rounds of total_ns / (1000 * iterations). Speedup divides baseline by RVV within each round, then takes the median. The range is the smallest to largest observed pair.",
+    "Frequency and maximum thermal-zone temperature are start/end observations.",
+]

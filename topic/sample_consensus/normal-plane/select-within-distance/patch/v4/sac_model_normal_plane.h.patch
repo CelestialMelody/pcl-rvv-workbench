@@ -1,0 +1,22 @@
+--- a/sample_consensus/include/pcl/sample_consensus/sac_model_normal_plane.h
++++ b/sample_consensus/include/pcl/sample_consensus/sac_model_normal_plane.h
+@@ -204,4 +204,19 @@
+                               double threshold) const;
+ #endif
++
++    private:
++      // 普通入口和待修正项使用同一判断，命中时交给各自的写回位置。
++      template <typename Emit>
++      void
++      selectWithinDistanceStandard (const Eigen::Vector4f &coeff, float offset,
++                                    double threshold, const index_t *indices,
++                                    std::size_t size, Emit emit) const;
++
++#if defined (__RVV10__)
++      // 返回 false 时，调用方需要用普通路径检查全部索引。
++      bool
++      selectWithinDistanceRVV (const Eigen::Vector4f &coeff, float offset,
++                               double threshold, Indices &inliers);
++#endif
+   };
+ }

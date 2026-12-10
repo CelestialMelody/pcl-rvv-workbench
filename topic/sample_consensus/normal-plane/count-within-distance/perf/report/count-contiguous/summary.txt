@@ -1,0 +1,34 @@
+==============================================================================
+ Normal plane count with contiguous indices
+==============================================================================
+
+Context
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 8 rounds, 32 timed and 16 warmup calls per sample
+  round order              auto, RVV in odd rounds / RVV, auto in even rounds
+
+Summary
+  indices | inliers | rounds | auto µs/call | RVV µs/call | auto/RVV |         min..max
+  --------+---------+--------+--------------+-------------+----------+-----------------
+       15 |       8 |      8 |       2.9746 |     0.42122 |  7.0712x | 6.7128x..7.2645x
+       16 |       8 |      8 |       3.1641 |     0.40755 |  7.7777x | 7.5073x..10.493x
+       17 |       9 |      8 |       3.3906 |     0.74544 |  4.5658x | 4.4095x..6.6351x
+       32 |      16 |      8 |       6.0996 |      0.6237 |  9.7912x | 9.3164x..10.058x
+       33 |      17 |      8 |       6.2871 |     0.95769 |  6.5772x |   6.42x..10.609x
+      128 |      64 |      8 |       23.701 |       1.847 |  12.824x | 12.744x..12.953x
+      512 |     256 |      8 |       99.364 |      7.0254 |  14.155x |  13.571x..14.27x
+     1024 |     512 |      8 |       196.34 |      16.182 |  12.172x |  12.07x..12.535x
+     4096 |    2048 |      8 |        785.7 |      75.256 |   10.46x |  9.7521x..11.63x
+    16384 |    8192 |      8 |       3148.2 |       369.6 |  8.5302x |  8.2285x..9.523x
+    65536 |   32768 |      8 |        12633 |      1359.9 |  9.3184x | 8.9264x..9.7935x
+
+Note
+  • Time covers one measured call and accumulation of the returned count.
+  • Each pair uses the same PointXYZ / Normal fixture and index order.
+  • The range spans the minimum and maximum paired speedup observed across
+    rounds.

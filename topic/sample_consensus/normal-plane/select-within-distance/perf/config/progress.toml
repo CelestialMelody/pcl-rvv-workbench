@@ -1,0 +1,4 @@
+# 工作台板卡采集器读取本文件，在进度行显示比较方法。
+# 说明见 doc/mirror/topic/sample_consensus/normal-plane/select-within-distance/perf/config/progress.toml.md。
+compiler-auto-vec = "Ordinary C++"
+rvv = "Explicit RVV"
