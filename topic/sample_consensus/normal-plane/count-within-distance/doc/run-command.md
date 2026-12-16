@@ -5,6 +5,8 @@
 - 从工作台根目录运行。沿用交叉工具链、QEMU、PCL 支撑安装与依赖配置。本主题用 GNU `patch` 生成 PCL 实现头的构建副本。Make 读取 `PATCH`，默认从 `PATH` 查找 `patch`。[工作台配置](../../../../../README.md#配置与预览)
 - `PCL_SOURCE` 指向提供法线平面模板、字段组检查及数学修正的 PCL 源码。主题直接使用该树的 `test/sample_consensus/test_sample_consensus_plane_models.cpp` 和 `test/sac_plane_test.pcd`。PCL 支撑安装提供点云文件读取、控制台和其他链接依赖。测试驱动使用源码头中的样本一致性模型模板。[^topic-make]
 
+测试与计时都保留 `-fno-fast-math`，乘加融合沿用目标编译器默认设置。用 `DRY_RUN=1` 检查两种模式的构建命令，再通过 `perf-asm` 核对实际指令。[乘加融合怎么核对](../../../../../doc/workflow/numerical-differences.md#乘加融合怎么核对)
+
 ## 选择计数版本
 
 - `COUNT_VERSION=v0` 只运行 `compiler-auto-vec`。
@@ -32,7 +34,9 @@ make verify TOPIC=sample_consensus/normal-plane/count-within-distance
 
 - `list-tests` 列出 PCL 原生测试和工作台用例的编译单元。`check-config` 核对所选版本的源文件、点云数据、补丁、支撑安装和交叉工具。`verify` 检查 QEMU 并执行所选版本的模式。
 - `compiler-auto-vec` 关闭 PCL 的显式 RVV 宏，`rvv` 打开该宏。两个模式保留相同的优化级别、RISC-V 目标及浮点编译选项。默认 QEMU 向量寄存器位宽为 256 位。[编译配置](../../../../../doc/config/topic-build.md)
-- 完整驱动每种模式运行 29 项，其中 15 项来自 PCL，14 项来自工作台。成功时每个 GoogleTest 摘要显示 29 项通过，Make 最后一行显示 `PASS`。通过数包含临界阈值和非单位法线用例中记录的路径差异。[单项测试](test-command.md) · [成果报告](../../../../../doc/topic/sample_consensus/normal-plane/count-within-distance/report.md)
+- 完整驱动每种模式运行 31 项，其中 16 项来自 PCL，15 项来自工作台。
+- 成功时每个 GoogleTest 摘要显示 31 项通过，Make 最后一行显示 `PASS`。
+- 通过数包含临界阈值和非单位法线用例中记录的路径差异。[单项测试](test-command.md) · [成果报告](../../../../../doc/topic/sample_consensus/normal-plane/count-within-distance/report.md)
 
 ## 预览与产物
 
@@ -86,6 +90,14 @@ make board-benchmark TOPIC=sample_consensus/normal-plane/count-within-distance \
 ```bash
 make board-benchmark TOPIC=sample_consensus/normal-plane/count-within-distance \
   COUNT_VERSION=pcl BENCH=nan-tail BOARD_ITERATIONS=32
+```
+
+- 单独检查隔项递增的大档波动时，保持同样的迭代数。下面使用独立日志目录，避免改变主批的最近运行指针。
+
+```bash
+make board-benchmark TOPIC=sample_consensus/normal-plane/count-within-distance \
+  COUNT_VERSION=pcl BENCH=count-ordered BOARD_ITERATIONS=32 BOARD_SIZES='17 65536' \
+  LOG_ROOT=log/recheck
 ```
 
 - 要先看规模和部署命令，可在 `board-benchmark` 后加 `DRY_RUN=1`。成功采样后，每条原始记录包含 `inliers` 和 `count_sum`，分别是单次计数与定时调用的累加值。各组数据均按每次调用得到的内点计数核对，性能结果见[报告](../../../../../doc/topic/sample_consensus/normal-plane/count-within-distance/report.md#板卡配对计时)。

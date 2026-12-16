@@ -29,10 +29,10 @@ static_assert(!pcl::rvv::kRVVAlignedFloatFields<pcl::PointXYZL, fields::x, field
 TEST(RVVPointTraits, ReportsFieldOffsetsOfTheQueriedPointType)
 {
   // 偏移属于当前 PointT，源点与目标点分别按各自类型取偏移。
-  EXPECT_EQ(pcl::rvv::RVVXYZAoSFloatLayout<pcl::PointXYZ>::kX,
+  EXPECT_EQ(pcl::rvv::RVVXYZFloatLayout<pcl::PointXYZ>::kX,
             offsetof(pcl::PointXYZ, x));
-  EXPECT_EQ(pcl::rvv::RVVXYZAoSFloatLayout<pcl::PointXYZ>::kY,
+  EXPECT_EQ(pcl::rvv::RVVXYZFloatLayout<pcl::PointXYZ>::kY,
             offsetof(pcl::PointXYZ, y));
-  EXPECT_EQ(pcl::rvv::RVVXYZAoSFloatLayout<pcl::PointXYZ>::kZ,
+  EXPECT_EQ(pcl::rvv::RVVXYZFloatLayout<pcl::PointXYZ>::kZ,
             offsetof(pcl::PointXYZ, z));
 }

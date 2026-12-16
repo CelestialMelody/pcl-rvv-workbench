@@ -13,10 +13,14 @@
 - 在本工作台执行任务时选对应的项目技能。各技能链接到本任务适用的通用规则，再给出 PCL 的具体约定。
 - 新增或修订规则时，先按内容的用途选文档。各类任务都应遵循的协作约定写入 `AGENTS` 文档，执行特定任务时查阅的判断条件、步骤和验收方法写入相应技能。
 - 再按适用范围选维护位置。跨库复用的协作约定写入 [AGENTS.vecorge.md](AGENTS.vecorge.md)，跨库复用的任务规则写入 [Vecorge 通用技能](AGENTS.vecorge.md#vecorge-通用技能)。仅在 PCL 工作台适用的协作约定写入本文件，依赖 PCL 接口、构建、目录或验收条件的任务规则写入下列 PCL 技能。需要落实共用规则时，PCL 技能链接它并补充本地条件。
+- 筛选 PCL 模块、审定候选或复筛暂缓项时，从[模块筛选与复筛](.agents/skills/pcl-workbench-layout/SKILL.md#模块筛选与复筛)进入通用筛选技能并确定交付位置。
 - 优化前核对输入约定，以及核对编译宏、选择正确性用例或实板测量、验证构建工具时，用 [pcl-workbench-validation](.agents/skills/pcl-workbench-validation/SKILL.md)。
-- 调整工作台命名、注释和交付语言，或确定命令页、教程、报告与镜像说明文件的存放位置时，用 [pcl-workbench-authoring](.agents/skills/pcl-workbench-authoring/SKILL.md)。
+- 编写或审阅候选补丁、准备接入或提交 PCL 时，核对[写入 PCL 的注释](.agents/skills/pcl-workbench-authoring/SKILL.md#写入-pcl-的注释)。
+- 调整工作台命名、注释和交付语言，或确定文档存放位置时，用 [pcl-workbench-authoring](.agents/skills/pcl-workbench-authoring/SKILL.md)。
+- 撰写或审阅命令页、教程和报告时，打开对应的[文种参考页](.agents/skills/vecorge-documentation/SKILL.md#按文种阅读)。
+- 写 PCL 源码教程时，同时按[代码实现讲解](.agents/skills/pcl-workbench-authoring/SKILL.md#代码实现讲解)核对实际构建和点类型。
 - 接入 `vecorge-console` 时使用库提供的[终端接入技能](doc/topic/console/tutorial.md#终端接入技能)，项目的输出与退出码见[终端教程](doc/topic/console/tutorial.md#工作台输出约定)。
-- 接入折线图时使用独立 `vecorge-plot` 仓库提供的绘图技能。[安装绘图库](doc/config/benchmark-plot.md#安装绘图库) · [工作台图版与统计](doc/config/benchmark-plot.md#图版与统计)
+- 生成、重绘或审阅测量图时，读独立 `vecorge-plot` 仓库的绘图技能，并按工作台入口核对论文版和详版成图。[绘图技能位置](doc/config/benchmark-plot.md#安装绘图库) · [工作台图表验收](doc/config/benchmark-plot.md#复核导出)
 
 ## 工作副本设置
 

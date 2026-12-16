@@ -2,9 +2,13 @@
 
 在工作台根目录运行。构建需要 RISC-V 交叉工具链、QEMU、GNU `patch`、PCL 支撑安装及 Eigen、Boost、GoogleTest。本机覆盖由 `config/local.mk` 提供。[工作台配置](../../../../../README.md#配置与预览)
 
+测试与计时都保留 `-fno-fast-math`，乘加融合沿用目标编译器默认设置。用 `DRY_RUN=1` 检查两种模式的构建命令，再通过 `perf-asm` 核对实际指令。[乘加融合怎么核对](../../../../../doc/workflow/numerical-differences.md#乘加融合怎么核对)
+
 ## 选择源码
 
 普通模式直接从所选 PCL 源码实例化选点。默认的 RVV 模式先生成补丁头副本，再沿用同一源码中的公共点字段及数学函数。复验已接入的 PCL 时，用 `SELECT_VERSION=pcl` 让两种模式都直接从源码实例化。两侧采用相同的优化等级、目标指令集和浮点编译选项。[补丁构建](../patch/README.md)
+
+复跑计数内核拆分前的选点补丁（`SELECT_VERSION=v1` 至 `v7`）时，先按[历史补丁的起始源码](../patch/README.md#历史补丁的起始源码)核对计数声明与公共字段名称，再用 `PCL_SOURCE` 指定源码并设置 `SELECT_VERSION`。
 
 如需复验另一份已接入的源码，将 `PCL_SOURCE` 指向它所在的目录。复验报告中的两个输入时，验证、采样和重绘都使用同一个源码选择。
 
@@ -22,7 +26,9 @@ make check-config TOPIC="$topic"
 make verify TOPIC="$topic"
 ```
 
-默认筛选原生法线平面 RANSAC 和选点专项用例。传入 `TEST_FILTER='*'` 可运行完整驱动的 29 项。QEMU 向量寄存器位宽为 256 位。终端给出构建和用例日志目录，对象旁的 `.o.command` 和 `.o.d` 分别记录编译命令和依赖头。补丁构建的 RVV 侧读取 `pcl-overlay/` 中的头文件副本，直接复验的两侧均读取 PCL 源码。[单项测试](test-command.md) · [构建镜像](../../../../../doc/mirror/topic/sample_consensus/normal-plane/select-within-distance/Makefile.md)
+- 默认每种模式运行 16 项，包括原生法线平面 RANSAC、重复索引测试和 14 项选点专项用例。
+- 传入 `TEST_FILTER='*'` 可运行每种模式的全部 30 项。
+- QEMU 向量寄存器位宽为 256 位。终端给出构建和用例日志目录，对象旁的 `.o.command` 和 `.o.d` 分别记录编译命令和依赖头。补丁构建的 RVV 侧读取 `pcl-overlay/` 中的头文件副本，直接复验的两侧均读取 PCL 源码。[单项测试](test-command.md) · [构建镜像](../../../../../doc/mirror/topic/sample_consensus/normal-plane/select-within-distance/Makefile.md)
 
 ## 核对性能程序
 

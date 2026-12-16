@@ -7,8 +7,8 @@
 ## 选择构建版本
 
 - `TOPIC_VERSION=v0` 编译 `BENCH` 所选的普通 C++ 读写程序，用 0、1、16、37 个点检查读写。
-- `TOPIC_VERSION=v1` 是默认值。接口测试与显式 RVV 计时使用补丁提供的头，普通计时只用所选 PCL 提供的点类型。板卡配对使用同一份输入。
-- `TOPIC_VERSION=pcl` 从已包含读写接口与字段组检查的 PCL 源码直接编译接口测试和性能程序。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
+- 默认验证点字段读写接口（`TOPIC_VERSION=v1`）。接口测试与显式 RVV 计时使用补丁提供的头，普通计时只用所选 PCL 提供的点类型。板卡配对使用同一份输入。
+- `TOPIC_VERSION=pcl` 从已包含 `strided_load3_f32m1`、其他读写接口与字段组检查的 PCL 源码直接编译接口测试和性能程序。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
 
 **日常复验。** 使用工作台配置的 PCL 源码。
 
@@ -17,7 +17,10 @@ make verify TOPIC=common/rvv-point-kernel TOPIC_VERSION=v1
 make verify TOPIC=common/rvv-point-kernel TOPIC_VERSION=pcl
 ```
 
-**从同一基线复验。** 可以把尚未加入 RVV 点字段读写头的 PCL 提交 `00a2e6122` 检出到独立目录，再把下方的 `"$pcl_base"` 换成该目录的路径。两条命令分别检查普通读写和 V1 补丁构建。
+**从同一基线复验**
+
+- 可以把尚未加入 RVV 点字段读写头的 PCL 提交 `00a2e6122` 检出到独立目录，再把下方的 `"$pcl_base"` 换成该目录的路径。
+- 两条命令分别检查普通读写和采用[点字段读写补丁](../patch/README.md)的构建。
 
 ```bash
 make perf-check TOPIC=common/rvv-point-kernel TOPIC_VERSION=v0 PCL_SOURCE="$pcl_base"
@@ -51,14 +54,14 @@ make build TOPIC=common/rvv-point-kernel
 make verify TOPIC=common/rvv-point-kernel
 ```
 
-- `build` 生成 `compiler-auto-vec` 和 `rvv` 两份驱动以及各自的链接命令。`verify` 依次运行普通侧 2 项类型特征、显式侧 2 项类型特征和 13 项读写检查。成功时三个分组各有 `[  PASSED  ]`，计数依次为 2、2、13，最后出现 `[PASS] verify`[^topic-makefile]。
+- `build` 生成 `compiler-auto-vec` 和 `rvv` 两份驱动以及各自的链接命令。`verify` 依次运行普通侧 2 项类型特征、显式侧 2 项类型特征和 14 项读写检查。成功时三个分组各有 `[  PASSED  ]`，计数依次为 2、2、14，最后出现 `[PASS] verify`[^topic-makefile]。
 - `make list-tests TOPIC=common/rvv-point-kernel` 列出测试用到的源文件。各文件的补丁在 `pcl-overlay/common/include/` 生成读写原语和字段组检查。按标签加载的入口从主题的 `include/` 编译。对象的 `.o.d` 记录两种来源，`test/src/compile_api.cpp` 随两个构建模式检查接口。[补丁清单](../patch/README.md) · [构建入口说明](../../../../doc/mirror/topic/common/rvv-point-kernel/Makefile.md)
 
 ## 产物与定位
 
 | 默认位置                                         | 内容                                                                                                     |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
-| `build/topic/<topic>/<version>/<mode>/test_point_kernel` | V1 或直接 PCL 的接口测试驱动。同目录的 `.command` 记录链接命令和对象集合。 |
+| `build/topic/<topic>/<version>/<mode>/test_point_kernel` | 从补丁副本或已接入的 PCL 源码构建的接口测试驱动。同目录的 `.command` 记录链接命令和对象集合。 |
 | 同目录的 `obj/`                                | 各源文件的对象、编译命令记录 `.command` 和头文件依赖 `.d`。                                          |
 | `log/topic/<topic>/<run_id>/<version>/`        | 本次构建或验证的完整输出。运行结束时显示目录，编译或测试失败时从对应日志查原因。                         |
 | 同一日志目录的 `verify-<mode>-<group>.log`     | 完整验证按 `traits` 和 `load-store` 分组。使用 `TEST_FILTER` 时查看 `verify-rvv-selection.log`。 |

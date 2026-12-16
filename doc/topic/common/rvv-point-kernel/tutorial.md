@@ -45,8 +45,20 @@
 
 ## 点字段特征的命名与选用
 
-- `RVV…Layout` 是类型特征，用 `::value` 读取编译期判断。名称写出字段组和访问条件。`RVVXYZFloatLayout` 和 `RVVNormalFloatLayout` 核对注册的单个 `float` 字段，并提供该点型的字节偏移。`RVVXYZAoSFloatLayout` 还核对结构体数组（AoS）的访问条件，包括 PCL 注册所用的底层类型（POD）、记录步长和字段对齐。[字段特征实现](../../../../topic/common/rvv-point-kernel/patch/README.md#字段特征与读写入口)
-- `RVVXYZNormalFloatLayout` 用于同一条记录包含 XYZ 和法线的点型，例如 `pcl::PointNormal`。它从 `XYZLayout` 和 `NormalLayout` 取得坐标和法线的字节偏移。`XYZLayout::value` 已覆盖 XYZ 的字段类型和布局，组合检查再核对法线字段的类型及偏移对齐。
+结构体数组（AoS）描述点记录在内存中的排列方式。同一份点云可以先查字段类型，再查按字节偏移读写所需的布局条件。下列特征均用 `::value` 取得编译期判断。[字段特征实现](../../../../topic/common/rvv-point-kernel/patch/README.md#字段特征与读写入口)
+
+| 特征 | 检查内容 | 提供的偏移 |
+| --- | --- | --- |
+| `RVVXYZFloatFields` | 注册的 XYZ 各为一个 `float` | `kX`、`kY`、`kZ` |
+| `RVVNormalFloatFields` | 注册的三个法线分量各为一个 `float` | `kNormalX`、`kNormalY`、`kNormalZ` |
+| `RVVXYZFloatLayout` | XYZ 字段类型、底层类型的标准布局、点与底层类型等大、步长及字段偏移对齐 | XYZ 偏移 |
+| `RVVXYZNormalFloatLayout` | XYZ 布局、法线字段类型及其偏移对齐 | XYZ 与法线偏移 |
+
+例如给三个单精度坐标加上一个字节的前置标签，强制紧凑排列后，XYZ 位于 1、5、9 字节，记录步长为 13 字节。此时 `RVVXYZFloatFields` 为真，`RVVXYZFloatLayout` 为假。[编译断言](../../../../topic/common/rvv-point-kernel/test/src/compile_api.cpp)
+
+迁移已有调用时，原先只需要注册字段类型和偏移的代码应使用 `RVVXYZFloatFields`。名称 `RVVXYZFloatLayout` 现在包含额外的布局要求。若还需要保证实际点类型自身的标准布局和对齐，可按下文使用 `kRVVAlignedFloatFields`。
+
+`RVVXYZNormalFloatLayout` 用于同一条记录包含 XYZ 和法线的点型，例如 `pcl::PointNormal`。它从 `XYZLayout` 和 `NormalLayout` 取得坐标和法线的字节偏移。`XYZLayout::value` 已覆盖 XYZ 的字段类型和布局，组合检查再核对法线字段的类型及偏移对齐。
 
 ```cpp
 static constexpr bool value =
@@ -62,7 +74,9 @@ static_assert(pcl::rvv::kRVVAlignedFloatFields<
 static_assert(!pcl::rvv::kRVVAlignedFloatFields<pcl::PointXY, fields::x, fields::y, fields::z>);
 ```
 
-- 组合已命名的布局时，直接读取对应 `Layout::value`。`kRVVXYZAoSPointCompatible` 和 `kRVVXYZNormalPointCompatible` 是这两个布局判断的既有布尔入口。`kRVVXYZPointCompatible` 检查 C++ 的 `x/y/z` 成员和标准布局，供依赖成员访问的读写入口使用。其内部实现名为 `XYZFloatMemberLayout`，名称中的 `Member` 明确检查对象。
+- `kRVVXYZLayoutCompatible` 和 `kRVVXYZNormalPointCompatible` 分别对应 XYZ 布局和 XYZ 与法线的组合布局。
+- `kRVVXYZPointCompatible` 检查 C++ 的 `x/y/z` 成员类型和标准布局，调用方另行核对实际访存要求。
+- 自定义点型的访问函数和注册字段由点型作者保持一致。[自定义点型的约定](../../../workflow/point-access.md#自定义点型的约定)
 - 一个算法从两份云读取数据时，按每份云实际访问的字段判断点型。索引位宽、合法范围和回退由算法入口决定。[法线平面计数的分流](../../sample_consensus/normal-plane/count-within-distance/tutorial.md#在公开入口分流)
 
 ## 可区分字段的点数组
@@ -106,9 +120,39 @@ static_assert(!pcl::rvv::kRVVAlignedFloatFields<pcl::PointXY, fields::x, fields:
 
 - 默认模拟器配置的向量寄存器位宽为 256 位。`e32m2` 用两个寄存器组成一组，每个元素 32 位，最多容纳 16 个元素。64 点的加载用例跨多个满块，37 点的索引用例覆盖部分长度块[^topic-defaults]<sup>,</sup>[^indexed-store]。
 
+### 按后续计算选择 m1 或 m2
+
+点到平面最小二乘用单精度建行，再把每个通道的贡献加进双精度累加器。在 256 位向量配置下，`e32,m1` 一次最多放 8 个坐标，扩宽后的 `e64,m2` 刚好也放 8 个数。两边通道一一对应，所以源点和目标点调用 `strided_load3_f32m1`，批长取自 `__riscv_vsetvl_e32m1`。[整云调用](../../registration/point-to-plane-lls/estimate-rigid-transformation/tutorial.md#按字段加载并形成一批行)
+
+两个跨步入口都接收本批第一条记录的地址。假设步长为 20 字节，偏移为 4、8、12，分段指令从基址加 4 开始。若请求 4、12、16 或 12、8、4，函数按给定顺序分别取三列。即使三个字段在内存中相邻，倒序请求也要逐字段读取。[m1 的三组断言](../../../mirror/topic/common/rvv-point-kernel/test/src/case/test_strided_load3_m1.cpp.md)
+
 ## 索引加载的字节偏移
 
-- 索引加载按每个通道的字节偏移取点。`indexed_load3_f32m2()` 当前调用 `indexed_load3_fields_f32m2()`，三个 `gather_load_f32m2()` 共享同一偏移向量，各自加上字段偏移。下面摘录该函数的取数部分。
+索引向量决定每个通道从哪条点记录读取，模板中的三个偏移决定取这条记录的哪些字段。点号可以跳跃或重复。只要同一条记录中的三个字段按请求顺序紧挨着，就可以用一条分段指令取出它们。
+
+| 入口 | 选择条件 | 典型指令 |
+| --- | --- | --- |
+| `indexed_load3_f32m2` | 编译期比较三项字节偏移，连续时选分段，其余选逐字段 | 下列两种之一 |
+| `indexed_load3_seg_f32m2` | 调用方已保证连续，传入首字段地址 | 一条 `vluxseg3ei32.v` |
+| `indexed_load3_fields_f32m2` | 固定逐字段，传入记录基址和三个偏移 | 三条 `vluxei32.v` |
+
+例如，记录前有一个四字节标签时，偏移 4、8、12 仍然连续。分段基址要加 4，否则第一列会读到标签。若偏移是 4、12、16，则需跳过偏移 8 处的字段。同样的判断适用于法线。通用入口和跨步入口都使用编译期条件，不按点数或索引顺序在循环内切换。[加载实现](../../../../topic/common/rvv-point-kernel/patch/v1/rvv_point_load.hpp.patch)
+
+~~~cpp
+constexpr bool kTightlyPacked =
+    (kYOff == kXOff + sizeof(float)) && (kZOff == kYOff + sizeof(float));
+
+if constexpr (kTightlyPacked) {
+  const auto* seg_base = reinterpret_cast<const float*>(base_u8 + kXOff);
+  indexed_load3_seg_f32m2(seg_base, v_off_bytes, vl, vx, vy, vz);
+}
+else {
+  indexed_load3_fields_f32m2<T, kXOff, kYOff, kZOff>(
+      base_u8, v_off_bytes, vl, vx, vy, vz);
+}
+~~~
+
+逐字段入口中的三个 `gather_load_f32m2()` 共享同一偏移向量，各自加上字段偏移。
 
 ~~~cpp
   vx = gather_load_f32m2<T, kXOff>(base_u8, v_off_bytes, vl);
@@ -121,19 +165,22 @@ static_assert(!pcl::rvv::kRVVAlignedFloatFields<pcl::PointXY, fields::x, fields:
 
 ### 按字段标签选择读取指令
 
-- 工作台的 `pcl_rvv_workbench::indexed_load3_f32m2()` 让调用方传入三个字段标签。它调用 `rvv_point_traits.h` 的字段组检查，再用注册偏移确定三个字段是否紧邻。法线平面的给定角度性能程序用它读取 XYZ。[字段组检查](../../../../topic/common/rvv-point-kernel/patch/README.md#字段特征与读写入口) · [读取入口](../../../../topic/common/rvv-point-kernel/include/rvv_point_load_candidate.hpp)
+- 工作台的 `pcl_rvv_workbench::indexed_load3_f32m2()` 让调用方传入三个字段标签。它使用 `rvv_point_traits.h` 检查字段组，再把注册偏移交给 PCL 公共入口。法线平面的给定角度性能程序用它读取 XYZ。[字段组检查](../../../../topic/common/rvv-point-kernel/patch/README.md#字段特征与读写入口) · [读取入口](../../../../topic/common/rvv-point-kernel/include/rvv_point_load_candidate.hpp)
 
 ~~~cpp
-if constexpr (offset1 == offset0 + sizeof(float) && offset2 == offset1 + sizeof(float)) {
-  pcl::rvv_load::indexed_load3_seg_f32m2(
-      reinterpret_cast<const float*>(base + offset0), offsets, vl, v0, v1, v2);
-} else {
-  pcl::rvv_load::indexed_load3_fields_f32m2<PointT, offset0, offset1, offset2>(
-      base, offsets, vl, v0, v1, v2);
-}
+pcl::rvv_load::indexed_load3_f32m2<PointT, offset0, offset1, offset2>(
+    base, offsets, vl, v0, v1, v2);
 ~~~
 
-- 用 `[1,0,1]` 读取点型 `{x,gap,y,z}` 时，每个通道按点内偏移 0、8、12 读出 XYZ，跳过中间的填充值。相同的索引读 `pcl::Normal` 的三个连续法线字段时，编译器选用第一条分支。两次都逐通道核对返回值。[单项命令](../../../../topic/common/rvv-point-kernel/doc/test-command.md#三字段加载与写回)
+- 用 `[1,0,1]` 读取点型 `{x,gap,y,z}` 时，每个通道按点内偏移 0、8、12 读出 XYZ，跳过中间的填充值。相同的索引读 `pcl::Normal` 的三个连续法线字段时，编译器选用分段加载。两次都逐通道核对返回值。[单项命令](../../../../topic/common/rvv-point-kernel/doc/test-command.md#三字段加载与写回)
+
+### 连续字段何时仍可选逐字段加载
+
+Jupiter 上的独立测试中，跨步加载有 11/11 档分段更快，索引加载有 7/11 档分段更快。索引加载在 131,072 到 1,048,576 点的四档由逐字段胜出。这四档的结论只适用于已测的点型、索引分布和循环。[独立加载对照](report.md#5-讨论与结论) · [公共入口复核](report.md#五处调用改用公共入口后的复核)
+
+布局只决定分段访问是否可行。算法还要保留哪些中间量，会影响连续寄存器组的分配。法线平面计数曾在只改法线加载时多出三次向量寄存器组的栈保存和三次读回。用标量平面系数做点积后，这组栈访问消失。[完整计数对照](../../sample_consensus/normal-plane/count-within-distance/report.md#字段读取方式的选择)
+
+新调用可先用通用入口。若准备固定使用逐字段加载，先用相同点型和索引替换为显式入口，检查最终循环的加载指令和栈访问，再在同一块板上按轮比较完整函数。测量程序保留两个显式入口，便于独立复验。
 
 ## 跨步写回与三字段元组
 
@@ -173,7 +220,7 @@ if constexpr (offset1 == offset0 + sizeof(float) && offset2 == offset1 + sizeof(
 ## 运行范围与编译合同
 
 - 两项字段特征测试检查点内字段偏移和 32 位字节偏移能表示的最大点索引，由两种构建执行。显式侧另外验证三、四字段读写、字段标签、法线、连续数组和掩码。掩码用例选中块内奇数通道，检查写入值和其余位置的原值[^topic-make]<sup>,</sup>[^masked-store]。
-- `compile_api.cpp` 的十二项 `static_assert` 随两个模式检查代表类型的字段合同。例如 PointXY 缺少 z，PointXYZI 注册 intensity。启用 RVV 时还实例化字段、加载及存储模板[^compile-api]。[按行为查测试及筛选](../../../../topic/common/rvv-point-kernel/doc/test-command.md) · [逐源编译与日志](../../topic-make/tutorial.md)
+- `compile_api.cpp` 的 15 项 `static_assert` 随两个模式检查代表类型的字段和布局，包括字段已注册但偏移未对齐的紧凑点型。启用 RVV 时还实例化字段、加载及存储模板[^compile-api]。[按行为查测试及筛选](../../../../topic/common/rvv-point-kernel/doc/test-command.md) · [逐源编译与日志](../../topic-make/tutorial.md)
 
 ## 性能程序的三种方法
 

@@ -6,7 +6,7 @@
 ## 选择构建版本
 
 - `TOPIC_VERSION=v0` 编译普通检测。
-- `TOPIC_VERSION=v1` 是默认值。普通模式编译 `PCL_SOURCE` 的 `dotmod.cpp`，RVV 模式编译版本补丁生成的 `dotmod.cpp`。
+- 默认验证直接窗口评分（`TOPIC_VERSION=v1`）。普通模式编译 `PCL_SOURCE` 的 `dotmod.cpp`，RVV 模式编译版本补丁生成的 `dotmod.cpp`。
 - `TOPIC_VERSION=pcl` 的两种模式都编译已接入的 PCL 源码，用于直接复验。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
 
 **日常复验。** 使用工作台配置的 PCL 源码。
@@ -16,7 +16,12 @@ make verify TOPIC=recognition/dotmod TOPIC_VERSION=v1
 make verify TOPIC=recognition/dotmod TOPIC_VERSION=pcl
 ```
 
-**从同一基线复验。** 可以把 PCL 提交 `b08aee9ac` 检出到独立目录，再把下方的 `"$pcl_base"` 换成该目录的路径。该版本已有响应缓冲复用，尚未接入 RVV 直接评分。两条命令分别检查普通实现和 V1 补丁构建。板卡采样也可用 `PCL_SOURCE` 指定同一目录。
+**从同一基线复验**
+
+- 可以把 PCL 提交 `b08aee9ac` 检出到独立目录，再把下方的 `"$pcl_base"` 换成该目录的路径。
+- 该基线已经复用响应缓冲区，仍按普通方式评分。
+- 两条命令分别检查普通实现和采用[向量评分补丁](../patch/README.md)的构建。
+- 板卡采样也可用 `PCL_SOURCE` 指定同一目录。
 
 ```bash
 make verify TOPIC=recognition/dotmod TOPIC_VERSION=v0 PCL_SOURCE="$pcl_base"

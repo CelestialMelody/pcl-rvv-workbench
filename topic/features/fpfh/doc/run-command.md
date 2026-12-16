@@ -5,7 +5,7 @@
 ## 选择构建版本
 
 - `TOPIC_VERSION=v0` 编译普通加权。
-- `TOPIC_VERSION=v1` 是默认值，普通模式从 `PCL_SOURCE` 实例化，RVV 模式从版本补丁生成的头实例化。
+- 默认验证33 箱 RVV 加权（`TOPIC_VERSION=v1`），普通模式从 `PCL_SOURCE` 实例化，RVV 模式从版本补丁生成的头实例化。
 - `TOPIC_VERSION=pcl` 的两种模式都读已接入的 PCL 源码，用于直接复验。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
 
 **日常复验。** 使用工作台配置的 PCL 源码。
@@ -15,7 +15,12 @@ make verify TOPIC=features/fpfh TOPIC_VERSION=v1
 make verify TOPIC=features/fpfh TOPIC_VERSION=pcl
 ```
 
-**从同一基线复验。** 可以把 PCL 提交 `9b98b6ec1` 检出到独立目录，再把下方的 `"$pcl_base"` 换成该目录的路径。该版本已有原生加权用例，尚未接入 FPFH 的 RVV 加权。两条命令分别检查普通实现和 V1 补丁构建。板卡采样也可用 `PCL_SOURCE` 指定同一目录。
+**从同一基线复验**
+
+- 可以把 PCL 提交 `9b98b6ec1` 检出到独立目录，再把下方的 `"$pcl_base"` 换成该目录的路径。
+- 该基线已包含原生加权用例，使用普通 FPFH 加权。
+- 两条命令分别检查普通实现和采用[向量加权补丁](../patch/README.md)的构建。
+- 板卡采样也可用 `PCL_SOURCE` 指定同一目录。
 
 ```bash
 make verify TOPIC=features/fpfh TOPIC_VERSION=v0 PCL_SOURCE="$pcl_base"
@@ -40,7 +45,8 @@ make verify TOPIC=features/fpfh
 ```
 
 - 预览可添加 `DRY_RUN=1`。实际构建把对象、`.command` 和测试程序写入 `build/topic/features/fpfh/<version>/<mode>/`，QEMU 与符号检查日志位于 `log/topic/features/fpfh/<run_id>/<version>/`。
-- V1 的加权声明和实现头生成到 `pcl-overlay/features/include/`。用 `<mode>/obj/weighting.o.d` 查对应模式实际读取的 `fpfh.hpp`，用 `prepare-pcl-overlay.log` 查补丁处理。[构建入口说明](../../../../doc/mirror/topic/features/fpfh/Makefile.md)
+- 应用补丁后，加权声明和实现头生成到 `pcl-overlay/features/include/`。
+- 用 `<mode>/obj/weighting.o.d` 查对应模式实际读取的 `fpfh.hpp`，用 `prepare-pcl-overlay.log` 查补丁处理。[构建入口说明](../../../../doc/mirror/topic/features/fpfh/Makefile.md)
 
 ## 性能程序与指令
 
@@ -140,7 +146,9 @@ cmp "$run_dir/summary.json" "$scratch/summary.json"
 | `board/board.log`、`board/sample.jsonl` | 实际执行顺序、部署诊断与逐条原始样本。样本增加 `max_abs_error`，为计时前后两次检查的最大绝对箱差 |
 | `board/summary.json`、`board/report.txt` | 配对统计与离线可重印的完整文本 |
 
-- `make print-run-dir TOPIC=features/fpfh` 默认显示 V1 最近的板卡批次。用 `TOPIC_VERSION=pcl` 选择直接编译 PCL 的最近批次，或用 `RUN_ID` 指定已有批次。采样失败时先查 `context.json` 和构建或 SSH 日志，再以新的 `RUN_ID` 重跑。
+- `make print-run-dir TOPIC=features/fpfh` 默认显示向量加权补丁最近的板卡批次。
+- 用 `TOPIC_VERSION=pcl` 选择直接编译 PCL 的最近批次，或用 `RUN_ID` 指定已有批次。
+- 采样失败时先查 `context.json` 和构建或 SSH 日志，再以新的 `RUN_ID` 重跑。
 
 ## 参考资料
 

@@ -82,6 +82,8 @@ const float weight_scale = static_cast<float>(normal_weight);
 
 ## 共用索引，分别算字节偏移
 
+计数入口用 `RVVXYZFloatLayout` 核对点云坐标的布局，并用 `kRVVAlignedFloatFields` 检查法线云的三个方向分量和曲率。通过后，`RVVNormalFloatFields` 提供法线分量的偏移。自定义点型应使注册偏移指向普通计数读取的相应成员。[字段特征的选用](../../../common/rvv-point-kernel/tutorial.md#点字段特征的命名与选用)
+
 `countWithinDistanceRVV()` 用 `vsetvl` 决定本段处理几项，随后只加载一次索引。对点云和法线云分别乘以自己的记录大小。以索引 1 为例，偏移分别是 `sizeof(PointT)` 和 `sizeof(NormalT)`，都指向各自数组中的第 1 条记录。[^rvv-count]。
 
 ```cpp
@@ -91,20 +93,12 @@ const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
 const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<NormalT>(index, vl);
 ```
 
-XYZ 和点法线都按注册偏移判断字段是否相邻。相邻时用一条索引分段加载。字段有间隔时按各自的基址读取。三项法线偏移是点型的编译期常量，同一种点型的每批索引都使用同一种读法。曲率单独读取，两种读法都能处理缺口、重复和乱序。[^rvv-count]。[点字段的共用加载方式](../../../common/rvv-point-kernel/tutorial.md#索引加载的字节偏移) · [法线取数复测](report.md#字段读取方式的选择)
+XYZ 和点法线都将注册偏移交给 `indexed_load3_f32m2()` 判断字段是否相邻。相邻时用一条索引分段加载。字段有间隔时按各自的基址读取。三项法线偏移是点型的编译期常量，同一种点型的每批索引都使用同一种读法。曲率单独读取，两种读法都能处理缺口、重复和乱序。[^rvv-count]。[点字段的共用加载方式](../../../common/rvv-point-kernel/tutorial.md#索引加载的字节偏移) · [法线取数复测](report.md#字段读取方式的选择)
 
 ```cpp
-if constexpr (NormalLayout::kNormalY == NormalLayout::kNormalX + sizeof(float) &&
-              NormalLayout::kNormalZ == NormalLayout::kNormalY + sizeof(float)) {
-  pcl::rvv_load::indexed_load3_seg_f32m2(
-      reinterpret_cast<const float*>(normal_base + NormalLayout::kNormalX),
-      normal_offsets, vl, nx, ny, nz);
-}
-else {
-  pcl::rvv_load::indexed_load3_fields_f32m2<
-      NormalT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
-      normal_base, normal_offsets, vl, nx, ny, nz);
-}
+pcl::rvv_load::indexed_load3_f32m2<
+    NormalT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
+    normal_base, normal_offsets, vl, nx, ny, nz);
 ```
 
 `IndexedGappedNormals` 把值为 1 的字段放在 `normal_x` 与 `normal_y` 之间。若错误地把三个连续位置当成法线，读到的方向会旋转 90°，应被统计的点就会漏计。用例按倒序跨多个向量段，核对实际实现一直读取注册字段。[布局与尾段单项](../../../../../topic/sample_consensus/normal-plane/count-within-distance/doc/test-command.md#实际点型索引和尾段)
@@ -141,6 +135,8 @@ const auto distance = __riscv_vfmacc_vv_f32m2(
     __riscv_vfrsub_vf_f32m2(weight, 1.0f, vl), euclidean, vl);
 const auto abs_distance = __riscv_vfsgnjx_vv_f32m2(distance, distance, vl);
 ```
+
+普通路径的加权求和也会用融合乘加。目标构建先算双精度几何项，再用 `fmadd.d` 加入角度项。上面的向量代码先算单精度角度项，再融合几何项。即使两边都融合了，也要检查最终计数和具体下标。[固定阈值用例](../../../../../topic/sample_consensus/normal-plane/count-within-distance/doc/test-command.md#固定阈值下的内点数) · [下标 106 的计算](../select-within-distance/tutorial.md#为什么要把阈值固定下来)
 
 ## 累加掩码并处理尾段
 

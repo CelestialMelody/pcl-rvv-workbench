@@ -3,6 +3,17 @@
 - 在工作台根执行。每条命令在 QEMU 中运行一个具名用例，默认用 `rvv` 模式。追加 `TEST_MODE=compiler-auto-vec` 可检查普通数组入口及 float32 标量对照。
 - 正式运行使用 `make verify TOPIC=common/rvv-math/acos`。默认终端按模式显示实际通过数，结果日志保存完整 GoogleTest 输出和数值诊断。附加 `TEST_DETAIL=1` 可在终端展开这些诊断。`error group=...` 记录最大误差等统计，断言失败由 GoogleTest 的 `[  FAILED  ]` 和非零退出值标记。误差超限、位型或输出类别不符、未选中任何测试会使 Make 失败。
 
+## 原生锐角回归
+
+- 两条命令各在 RVV 模式运行一项测试。第一条使用补丁生成的 `test/common/test_rvv_math.cpp`，第二条使用当前 PCL 的原生测试源。
+- `AcuteAnglePreservesNonFiniteDots` 同时检查双向量和共享标量方向两种锐角重载。
+- 点积为 NaN 或正负无穷时应得到 NaN，相邻的平行和反向单位向量都应得到零。
+
+```bash
+make verify-pcl TOPIC=common/rvv-math/acos TOPIC_VERSION=v1 TEST_FILTER=RVVMath.AcuteAnglePreservesNonFiniteDots
+make verify-pcl TOPIC=common/rvv-math/acos TOPIC_VERSION=pcl TEST_FILTER=RVVMath.AcuteAnglePreservesNonFiniteDots
+```
+
 ## 误差与端点
 
 | `TEST_FILTER` | 检查 |

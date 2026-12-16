@@ -8,7 +8,7 @@
 ## 差异从哪里产生
 
 - **混合残差。** 两条路径都用 `D = |wθ + (1 − w)g|` 和 `D < T`。`g` 是将坐标代入平面方程后的绝对值，`θ` 是点法线与平面方向的锐角，`w = w₀(1 − curvature)`。
-- **点距的计算顺序。** 普通 PCL 用 `Eigen::Vector4f` 计算点积后再加偏移 `d`，实验关闭编译器的浮点收缩。RVV 从 `d` 起做三次融合乘加，每次在乘加结束时舍入。用 `x = 1 + 2⁻²³` 构造的抵消用例使普通点距为零，RVV 保留约 `1.19e-8`，阈值 `2⁻²⁷` 两侧的归属随之不同。放大坐标后，抵消的绝对差也可能更大。[点距抵消用例](../../../../../../topic/sample_consensus/normal-plane/select-within-distance/doc/test-command.md#点距抵消)
+- **点距的计算顺序。** 普通 PCL 用 `Eigen::Vector4f` 计算点积后再加偏移 `d`，当前构建允许点积中的乘加融合，偏移仍在点积之后单独相加。RVV 从 `d` 起做三次融合乘加，每次在乘加结束时舍入。用 `x = 1 + 2⁻²³` 构造的抵消用例使普通点距为零，RVV 保留约 `1.19e-8`，阈值 `2⁻²⁷` 两侧的归属随之不同。放大坐标后，抵消的绝对差也可能更大。[点距抵消用例](../../../../../../topic/sample_consensus/normal-plane/select-within-distance/doc/test-command.md#点距抵消)
 - **法线点积。** 普通 PCL 用 `float` 向量重新归一化并做点积，随后以 `double` 调用 `std::acos`。常规 RVV 直接使用准备好的单位方向，用融合乘加求点积。点积 `c = |n·p|` 接近 1 时，反余弦导数的绝对值 `1/sqrt(1 − c²)` 增大，点积低位差可能放大成角度差。[^ordinary-angle]。
 - **角度拟合与加权。** RVV 用 `sqrt(1 − c) × Q(1 − c)` 近似反余弦，`Q` 是五次拟合多项式。普通路径用 `double` 加权，RVV 用 `float` 和融合乘加合成混合残差。点积、角度近似和加权均可贡献误差。[^acute]。
 - **阈值窄化。** 残差为 `0.125`，阈值取其下一个更大的 `double`（`0.12500000000000003`）时，普通路径选入。RVV 把阈值窄化为 `0.125f`，相等时严格 `<` 为假。保留 `double` 阈值可消除这一步差异，残差求值产生的差异仍会影响判定。[选点阈值用例](../../../../../../topic/sample_consensus/normal-plane/select-within-distance/doc/test-command.md#阈值窄化) · [计数阈值用例](../../../../../../topic/sample_consensus/normal-plane/count-within-distance/doc/test-command.md#公开入口与阈值)

@@ -81,12 +81,15 @@ def _select_series(series, indices):
     return selected
 
 
-def save_boundary_scaling_plot(stem, sizes, series, *, x_axis, y_axis, reference, details, style, lanes):
+def save_boundary_scaling_plot(stem, sizes, series, *, x_axis, y_axis, reference, details, style,
+                               lanes, scaling_sizes=None):
     """分开显示相邻向量段边界与按实际规模绘制的趋势。"""
     from vecorge_plot import Axis, PlotPanel, save_line_plot, save_two_panel_plot
 
     boundary = tuple(i for i, size in enumerate(sizes) if size <= 2 * lanes + 1)
-    scaling = tuple(i for i, size in enumerate(sizes) if size.bit_count() == 1)
+    if scaling_sizes is None:
+        scaling_sizes = {size for size in sizes if size.bit_count() == 1}
+    scaling = tuple(i for i, size in enumerate(sizes) if size in scaling_sizes)
     options = dict(y_axis=y_axis, reference=reference, details=details, style=style)
     # 自定义规模无法完整分入两侧时，在真实数值位置绘制全部档位。
     if len(scaling) < 2 or len(scaling) == len(sizes) or len(set(boundary).union(scaling)) != len(sizes):
@@ -101,14 +104,14 @@ def save_boundary_scaling_plot(stem, sizes, series, *, x_axis, y_axis, reference
             label = rf'$\mathbf{{{label}}}$'
         boundary_ticks.append((position, label))
     boundary_axis = Axis(x_axis.label, ticks=boundary_ticks)
-    scaling_sizes = [sizes[i] for i in scaling]
-    scaling_ticks = [(size, label) for size, label in (x_axis.ticks or ()) if size in scaling_sizes]
+    scaling_x = [sizes[i] for i in scaling]
+    scaling_ticks = [(size, label) for size, label in (x_axis.ticks or ()) if size in scaling_x]
     if len(scaling_ticks) < 2:
-        scaling_ticks = [(size, f'{size:,}') for size in scaling_sizes]
+        scaling_ticks = [(size, f'{size:,}') for size in scaling_x]
     scaling_axis = Axis(x_axis.label, 'log2', ticks=scaling_ticks)
     left = PlotPanel(positions, _select_series(series, boundary), boundary_axis,
                      'a  Vector-length boundaries', connect=False)
-    right = PlotPanel(scaling_sizes, _select_series(series, scaling), scaling_axis, 'b  Size scaling (log2)')
+    right = PlotPanel(scaling_x, _select_series(series, scaling), scaling_axis, 'b  Size scaling (log2)')
     return save_two_panel_plot(stem, left, right,
                                reference_label='1× (Baseline)' if reference == 1 else None, **options)
 

@@ -24,11 +24,15 @@ make help
 ### 主题命令
 
 - 点字段主题比较 AoS 点记录的跨步和索引读写，封装逐字段与分段辅助函数供调用方选择。[主题命令](topic/common/rvv-point-kernel/doc/run-command.md) · [单项测试](topic/common/rvv-point-kernel/doc/test-command.md) · [实现说明](doc/topic/common/rvv-point-kernel/tutorial.md) · [成果报告](doc/topic/common/rvv-point-kernel/report.md)
+- 整云坐标变换使用 `TOPIC=common/transforms/transform-point-cloud`，验证矩阵重载的字段复制、原地写回和短输入回退。[主题命令](topic/common/transforms/transform-point-cloud/doc/run-command.md) · [单项测试](topic/common/transforms/transform-point-cloud/doc/test-command.md) · [实现教程](doc/topic/common/transforms/transform-point-cloud/tutorial.md) · [成果报告](doc/topic/common/transforms/transform-point-cloud/report.md)
 - FPFH 的 SPFH 直方图加权合成使用 `TOPIC=features/fpfh`。[主题命令](topic/features/fpfh/doc/run-command.md) · [单项测试](topic/features/fpfh/doc/test-command.md) · [实现教程](doc/topic/features/fpfh/tutorial.md) · [成果报告](doc/topic/features/fpfh/report.md)
+- 平面整云裁剪使用 `TOPIC=filters/plane-clipper3d/clip-point-cloud3d`，验证下标追加、平面边界和子集回退。[主题命令](topic/filters/plane-clipper3d/clip-point-cloud3d/doc/run-command.md) · [单项测试](topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md) · [实现教程](doc/topic/filters/plane-clipper3d/clip-point-cloud3d/tutorial.md) · [成果报告](doc/topic/filters/plane-clipper3d/clip-point-cloud3d/report.md)
 - DOTMOD 的点积模板匹配使用 `TOPIC=recognition/dotmod`。[主题命令](topic/recognition/dotmod/doc/run-command.md) · [单项测试](topic/recognition/dotmod/doc/test-command.md) · [实现教程](doc/topic/recognition/dotmod/tutorial.md) · [成果报告](doc/topic/recognition/dotmod/report.md)
+- 整云点到平面最小二乘使用 `TOPIC=registration/point-to-plane-lls/estimate-rigid-transformation`，核对有效点对、正规方程、刚体变换矩阵和方程溢出后的回退。[主题命令](topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/run-command.md) · [单项测试](topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md) · [实现教程](doc/topic/registration/point-to-plane-lls/estimate-rigid-transformation/tutorial.md) · [成果报告](doc/topic/registration/point-to-plane-lls/estimate-rigid-transformation/report.md)
 - RVV 反余弦主题使用 `TOPIC=common/rvv-math/acos`，覆盖单列反余弦和三维锐角。[主题命令](topic/common/rvv-math/acos/doc/run-command.md) · [单项测试](topic/common/rvv-math/acos/doc/test-command.md) · [实现教程](doc/topic/common/rvv-math/acos/tutorial.md) · [成果报告](doc/topic/common/rvv-math/acos/report.md) · [镜像说明文件](doc/mirror/topic/common/rvv-math/acos/README.md)
 - 法线平面内点计数使用 `TOPIC=sample_consensus/normal-plane/count-within-distance`。[主题命令](topic/sample_consensus/normal-plane/count-within-distance/doc/run-command.md) · [单项测试](topic/sample_consensus/normal-plane/count-within-distance/doc/test-command.md) · [实现教程](doc/topic/sample_consensus/normal-plane/count-within-distance/tutorial.md) · [成果报告](doc/topic/sample_consensus/normal-plane/count-within-distance/report.md)
 - 法线平面选点使用 `TOPIC=sample_consensus/normal-plane/select-within-distance`，核对内点顺序及残差。[主题命令](topic/sample_consensus/normal-plane/select-within-distance/doc/run-command.md) · [单项测试](topic/sample_consensus/normal-plane/select-within-distance/doc/test-command.md) · [实现教程](doc/topic/sample_consensus/normal-plane/select-within-distance/tutorial.md) · [成果报告](doc/topic/sample_consensus/normal-plane/select-within-distance/report.md)
+- 球模型内点计数使用 `TOPIC=sample_consensus/sphere/count-within-distance`，核对索引取点和球壳边界。[主题命令](topic/sample_consensus/sphere/count-within-distance/doc/run-command.md) · [单项测试](topic/sample_consensus/sphere/count-within-distance/doc/test-command.md) · [实现教程](doc/topic/sample_consensus/sphere/count-within-distance/tutorial.md) · [成果报告](doc/topic/sample_consensus/sphere/count-within-distance/report.md)
 
 ### 配置与预览
 
@@ -53,6 +57,11 @@ make verify DRY_RUN=1
 ### 构建与验证
 
 - 验证工作台候选、复验已接入的 PCL 或继续试验改动时，按[补丁与源码来源流程](doc/workflow/pcl-patch.md)选择基线和构建入口。
+- 改动点云循环时，按[点云读写方式](doc/workflow/point-access.md)核对索引、字段布局和实际调用耗时。
+- 接入 PCL 前，[逐项核对](doc/workflow/pcl-patch.md#接入前逐项核对)构建、安装和测试范围。
+- 优化可能影响浮点计算或点的去留时，按[数值差异处理流程](doc/workflow/numerical-differences.md)检查边界、定位原因和验证修法。
+- 修改已有优化时，按[源库代码组织与排版](doc/workflow/code-readability.md)处理入口分流、提前退出和代码段落。
+- 同步 PCL 上游、拆分提交或发布优化分支时，查 [Git 分支与提交](doc/workflow/git-workflow.md)。
 
 - 列出所选主题的测试源文件。
 

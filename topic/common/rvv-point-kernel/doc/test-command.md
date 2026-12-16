@@ -34,6 +34,15 @@ make verify TOPIC=common/rvv-point-kernel \
   TEST_FILTER=RVVPointLoadStore.StridedThreeFieldLoadReadsEveryLane
 ```
 
+**单倍寄存器组的三字段跨步读取**[^strided-load3-m1]
+
+每行有五个数。按第 1、2、3 列读取相邻字段，再用第 1、3、4 列和第 3、2、1 列检查间隔和倒序。列号从 0 开始。17 行数据包含短尾批。
+
+```bash
+make verify TOPIC=common/rvv-point-kernel \
+  TEST_FILTER=RVVPointLoadStore.StridedThreeFieldLoadM1
+```
+
 **反向索引加载 xyz，逐通道核对源点**[^indexed-load3]
 
 ```bash
@@ -124,7 +133,7 @@ make verify TOPIC=common/rvv-point-kernel \
 
 ## 完整验证
 
-- `make list-tests` 列出各项对应的源文件。去掉 `TEST_FILTER` 后，`make verify` 依次运行普通侧 2 项字段特征、显式侧 2 项字段特征和 13 项读写检查。每次执行的测试日志按构建模式和分组命名[^topic-verify]。[结果目录](run-command.md#产物与定位)
+- `make list-tests` 列出各项对应的源文件。去掉 `TEST_FILTER` 后，`make verify` 依次运行普通侧 2 项字段特征、显式侧 2 项字段特征和 14 项读写检查。每次执行的测试日志按构建模式和分组命名[^topic-verify]。[结果目录](run-command.md#产物与定位)
 - `compile_api.cpp` 的静态断言与模板实例化随 `make build` 检查。输入和判定的推演见点字段测试教程[^compile-api]<sup>,</sup>[^test-tutorial]。
 
 ## 参考资料
@@ -133,6 +142,7 @@ make verify TOPIC=common/rvv-point-kernel \
 [^topic-verify]: [主题的用例清单、筛选规则与 QEMU 入口](../Makefile)
 [^field-offsets]: [test_field_offsets.cpp 的说明](../../../../doc/mirror/topic/common/rvv-point-kernel/test/src/case/test_field_offsets.cpp.md)
 [^index-offset-bound]: [test_index_offset_bound.cpp 的说明](../../../../doc/mirror/topic/common/rvv-point-kernel/test/src/case/test_index_offset_bound.cpp.md)
+[^strided-load3-m1]: [m1 三种布局的逐通道检查](../../../../doc/mirror/topic/common/rvv-point-kernel/test/src/case/test_strided_load3_m1.cpp.md)
 [^strided-load3]: [test_strided_load3.cpp 的说明](../../../../doc/mirror/topic/common/rvv-point-kernel/test/src/case/test_strided_load3.cpp.md)
 [^indexed-load3]: [test_indexed_load3.cpp 的说明](../../../../doc/mirror/topic/common/rvv-point-kernel/test/src/case/test_indexed_load3.cpp.md)
 [^indexed-store3]: [test_indexed_store3.cpp 的说明](../../../../doc/mirror/topic/common/rvv-point-kernel/test/src/case/test_indexed_store3.cpp.md)

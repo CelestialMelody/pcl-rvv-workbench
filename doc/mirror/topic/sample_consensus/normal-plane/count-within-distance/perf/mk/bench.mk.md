@@ -7,4 +7,4 @@ BENCH_SOURCE := $(if $(filter count-precomputed-angle%,$(BENCH)),bench_precomput
 PROGRAM_SOURCES := $(TOPIC_DIR)/perf/src/$(BENCH_SOURCE).cpp
 ```
 
-例如 `BENCH=count-precomputed-angle-ordered` 同时匹配预计算角度源码和 `%-ordered`，所以生成递增索引。性能程序在所选计数版本的 `perf/<bench>/<mode>/` 下构建。`perf-check` 在 QEMU 运行各模式的 `--check`，`perf-asm` 按模式和任务核对反汇编。V0 只执行普通模式。[共用构建入口](../../Makefile.md) · [反汇编检查](../util/inspect_binary.py.md)
+例如 `BENCH=count-precomputed-angle-ordered` 同时匹配预计算角度源码和 `%-ordered`，所以生成递增索引。性能程序在所选计数版本的 `perf/<bench>/<mode>/` 下构建。`perf-check` 在 QEMU 运行各模式的 `--check`，`perf-asm` 按模式和任务核对反汇编。普通基线只执行普通模式。[共用构建入口](../../Makefile.md) · [反汇编检查](../util/inspect_binary.py.md)

@@ -1,0 +1,3 @@
+# 由共用板卡采集器读取，显示两种构建模式的采样进度。
+compiler-auto-vec = "Ordinary C++"
+rvv = "Explicit RVV"

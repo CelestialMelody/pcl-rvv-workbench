@@ -126,6 +126,8 @@
 - 下游夹具固定权重 `0.5`、欧氏点距 `0.125`，加权距离化为 $0.5\theta+0.0625$。只有 `distance < threshold` 才计为内点，等于阈值时也在外。固定这两项后，距离变化可追溯到角度。同一个点靠近阈值时，角度差就可能改变计数[^plane]。[实测数值与八系数反例](report.md#34-点积误差如何影响下游)
 - 计时任务 `BENCH=acute` 覆盖六列坐标加载、点积、截断和角度写回。
 
+在这项锐角计时中，普通函数 `acute_auto()` 调用 `clamped_dot()`，源码已经写了两次 `std::fma`。目标程序里的两条 `fmadd.s` 与这个顺序一致。编译器对普通表达式的隐式融合开关不会拆开显式调用。法线平面里的普通加权求和则由编译器决定是否融合。[固定阈值的影响](../../../sample_consensus/normal-plane/select-within-distance/tutorial.md#为什么要把阈值固定下来)
+
 ### 保留非有限点积
 
 - 直接执行 `vfmin(abs_dot, 1)` 时，若 `abs_dot` 为 NaN，指令会返回另一个操作数 `1`，于是 `acos(1)` 得到零弧度。对 `u=1−abs_dot` 直接执行 `vfmax(u, 0)` 也会把 NaN 变成 `0`。这两种写法都会让 NaN 法线产生一个有限的零锐角[^rvv-minmax]。
@@ -169,7 +171,7 @@ return detail::acosRVVFromOneMinusDot(bounded_u, vl);
 [^accuracy]: [误差门槛和端点测试](../../../../../topic/common/rvv-math/acos/test/src/case/test_acos_accuracy.cpp)
 [^acute-test]: [单位向量、独立几何和目标 PCL 对照](../../../../../topic/common/rvv-math/acos/test/src/case/test_acute_angle.cpp)
 [^rvv-minmax]: [RISC-V 向量浮点最小值与最大值](https://docs.riscv.org/reference/isa/v20240411/unpriv/v-st-ext.html) · [单个 NaN 操作数的取值规则](https://docs.riscv.org/reference/isa/v20240411/unpriv/f-st-ext.html)
-[^pcl-acute]: [PCL 公共锐角实现](../../../../../topic/common/rvv-math/acos/patch/v1/rvv_math.hpp.patch)
+[^pcl-acute]: [PCL 公共锐角实现与配套测试](../../../../../topic/common/rvv-math/acos/patch/README.md#数学头与原生用例)
 [^nonfinite-angle]: [AcuteAngleRejectsNonFiniteDot 的输入与断言](../../../../../topic/sample_consensus/normal-plane/count-within-distance/test/src/case/test_nonfinite.cpp)
 [^plane]: [法线距离形态的阈值用例](../../../../../topic/common/rvv-math/acos/test/src/case/test_plane_distance.cpp)
 

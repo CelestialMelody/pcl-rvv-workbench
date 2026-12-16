@@ -181,12 +181,12 @@ PCL 注册点类型通过 traits 描述字段语义。RVV f32 路径通常关心
 | --- | --- | --- |
 | `pcl::rvv::RVVFieldScalar<T>` | 去掉 cv/ref，得到字段表达式的实际标量类型。 | 兼容旧 member gate 中的 `decltype(point.x)` 判断。 |
 | `pcl::rvv::RVVFloatFieldLayout<PointT, Field>` | 判断 PCL traits 注册字段是否为单个 `float`。 | 组合 xyz、normal 或其它字段语义 gate。 |
-| `pcl::rvv::RVVXYZFloatLayout<PointT>` | 判断 `x/y/z` 是否是 PCL traits 注册的单个 `float` 字段，并暴露 `kX/kY/kZ` offset。 | CEOP 这类只需要 xyz 字段语义、并由具体 helper / 本地 gate 承担底层访问前提的路径。 |
-| `pcl::rvv::RVVNormalFloatLayout<PointT>` | 核对三个注册的单 `float` 法线分量，提供 `kNormalX/Y/Z`。 | 从法线点型中获取法线字段偏移。 |
-| `pcl::rvv::RVVXYZAoSFloatLayout<PointT>` | 判断 `x/y/z` 是 PCL traits 注册的单个 `float` 字段，并检查 POD standard-layout、`sizeof(PointT)==sizeof(POD)`、stride 和字段 offset 的 float alignment；暴露 `kX/kY/kZ`。 | TEPTPL 这类 source 只直接按 AoS byte offset 读取 xyz 的 ordered-cloud-pair production 路径。 |
+| `pcl::rvv::RVVXYZFloatFields<PointT>` | 判断 `x/y/z` 是否是 PCL traits 注册的单个 `float` 字段，并暴露 `kX/kY/kZ` offset。 | CEOP 这类只需要 xyz 字段语义、并由具体 helper / 本地 gate 承担底层访问前提的路径。 |
+| `pcl::rvv::RVVNormalFloatFields<PointT>` | 核对三个注册的单 `float` 法线分量，提供 `kNormalX/Y/Z`。 | 从法线点型中获取法线字段偏移。 |
+| `pcl::rvv::RVVXYZFloatLayout<PointT>` | 判断 `x/y/z` 是 PCL traits 注册的单个 `float` 字段，并检查 POD standard-layout、`sizeof(PointT)==sizeof(POD)`、stride 和字段 offset 的 float alignment；暴露 `kX/kY/kZ`。 | TEPTPL 这类 source 只直接按 AoS byte offset 读取 xyz 的 ordered-cloud-pair production 路径。 |
 | `pcl::rvv::RVVXYZNormalFloatLayout<PointT>` | 判断 `x/y/z/normal_x/normal_y/normal_z` 是否都是单个 `float`，并检查 POD、standard-layout、`sizeof(PointT)==sizeof(POD)`、`sizeof(PointT)` 和字段 offset 的 float alignment；暴露 `kX/kY/kZ/kNX/kNY/kNZ`。 | symmetric LLS 这类直接按 AoS byte offset 读取 xyz 和 normal 的 ordered-cloud-pair production 路径。 |
 | `pcl::rvv::kRVVXYZPointCompatible<PointT>` | 旧 load/store 兼容 gate：要求成员 `x/y/z` 存在、类型都是 `float`，且 `PointT` 是 standard-layout。 | 保持 `rvv_point_load/store` 旧接口和 common 调用点语义稳定。 |
-| `pcl::rvv::kRVVXYZAoSPointCompatible<PointT>` | `RVVXYZAoSFloatLayout<PointT>::value` 的变量模板形式。 | 需要变量模板风格 strong xyz AoS gate 的调用点。 |
+| `pcl::rvv::kRVVXYZLayoutCompatible<PointT>` | `RVVXYZFloatLayout<PointT>::value` 的变量模板形式。 | 需要变量模板风格 strong xyz AoS gate 的调用点。 |
 | `pcl::rvv::kRVVXYZNormalPointCompatible<PointT>` | `RVVXYZNormalFloatLayout<PointT>::value` 的变量模板形式。 | 需要变量模板风格 gate 的调用点。 |
 | `pcl::rvv::rvvMaxU32ByteOffsetElements<PointT>()` | 返回 `UINT32_MAX / sizeof(PointT)`，即当前 32-bit byte offset helper 可表达的最大合法元素数。 | indexed gather/scatter 使用 32-bit byte offset 时的云规模 gate。 |
 
@@ -203,16 +203,16 @@ PCL 注册点类型通过 traits 描述字段语义。RVV f32 路径通常关心
 | gate 类别 | 公共 API | 证明内容 | 额外验证项 | 适用示例 |
 | --- | --- | --- | --- | --- |
 | member `x/y/z` + standard-layout | `kRVVXYZPointCompatible<PointT>` | C++ 成员 `x/y/z` 存在、成员表达式类型为 `float`、`PointT` 是 standard-layout。 | PCL traits 的 `has_xyz` / `datatype`、normal 与 `sizeof(PointT)==sizeof(POD)` 由调用方按需另行检查。 | load/store 旧兼容 gate，以及沿用旧 helper 名称的 common 调用点。 |
-| PCL traits xyz 单 float | `RVVXYZFloatLayout<PointT>` | PCL traits 注册了 `x/y/z`，且三个字段都是单个 `float`；提供当前点类型的 xyz offset。 | POD / standard-layout / `sizeof(PointT)==sizeof(POD)` 与 normal 由对应 helper 或调用方按需另行检查。 | CEOP 这类只需要 xyz 字段语义的算法 gate。底层 helper 的 standard-layout / alignment 前提仍需由 helper `static_assert` 或本地 gate 保证。 |
-| xyz 单 float + AoS layout 前提 | `RVVXYZAoSFloatLayout<PointT>` 或 `kRVVXYZAoSPointCompatible<PointT>` | PCL traits 注册了 xyz，三个字段都是单个 `float`；POD standard-layout；`sizeof(PointT)==sizeof(POD)`；stride 和字段 offset 满足 float alignment。 | normal、完整 `PointT` 输出语义、算法规模、VLEN、索引类型及输出 `Scalar` 条件另行检查。 | TEPTPL ordered-cloud-pair source 侧只读 xyz 的 production RVV 路径。 |
+| PCL traits xyz 单 float | `RVVXYZFloatFields<PointT>` | PCL traits 注册了 `x/y/z`，且三个字段都是单个 `float`；提供当前点类型的 xyz offset。 | POD / standard-layout / `sizeof(PointT)==sizeof(POD)` 与 normal 由对应 helper 或调用方按需另行检查。 | CEOP 这类只需要 xyz 字段语义的算法 gate。底层 helper 的 standard-layout / alignment 前提仍需由 helper `static_assert` 或本地 gate 保证。 |
+| xyz 单 float + AoS layout 前提 | `RVVXYZFloatLayout<PointT>` 或 `kRVVXYZLayoutCompatible<PointT>` | PCL traits 注册了 xyz，三个字段都是单个 `float`；POD standard-layout；`sizeof(PointT)==sizeof(POD)`；stride 和字段 offset 满足 float alignment。 | normal、完整 `PointT` 输出语义、算法规模、VLEN、索引类型及输出 `Scalar` 条件另行检查。 | TEPTPL ordered-cloud-pair source 侧只读 xyz 的 production RVV 路径。 |
 | xyz + normal 单 float + AoS layout 前提 | `RVVXYZNormalFloatLayout<PointT>` 或 `kRVVXYZNormalPointCompatible<PointT>` | PCL traits 注册了 xyz 和 normal，六个字段都是单个 `float`；POD standard-layout；`sizeof(PointT)==sizeof(POD)`；stride 和字段 offset 满足 float alignment。 | 具体 normal 算法的规模、VLEN、索引类型、输出语义等 dispatch 条件另行检查。 | TEPTPL target 侧、symmetric LLS ordered-cloud-pair production RVV 路径，直接按 AoS byte offset 读取 xyz 和 normal。 |
 
 选择原则：
 
 - 只是保持旧 load/store common helper 的兼容判断时，用 `kRVVXYZPointCompatible`。
-- 算法只需要 PCL 注册的 xyz 单 float 字段语义时，用 `RVVXYZFloatLayout`。
+- 算法只需要 PCL 注册的 xyz 单 float 字段语义时，用 `RVVXYZFloatFields`。
 - 算法要直接用 AoS byte offset 读取 xyz，且不读取 normal 时，用
-  `RVVXYZAoSFloatLayout`。
+  `RVVXYZFloatLayout`。
 - 算法要直接用 AoS byte offset 读取 xyz 和 normal，且依赖 POD / alignment 前提时，
   用 `RVVXYZNormalFloatLayout`。
 - 算法还有规模阈值、VLEN buffer、变换矩阵、输出顺序或表达式一致性要求时，这些仍是
@@ -235,7 +235,7 @@ source load 使用：
 - `sizeof(PointSource)`；
 - `typename pcl::traits::POD<PointSource>::type`；
 - `pcl::traits::offset<PointSource, pcl::fields::x/y/z>`，或
-  `RVVXYZAoSFloatLayout<PointSource>::kX/kY/kZ`。
+  `RVVXYZFloatLayout<PointSource>::kX/kY/kZ`。
 
 target load 使用：
 
@@ -247,7 +247,7 @@ target load 使用：
 典型入口 gate：
 
 ```cpp
-if constexpr (!pcl::rvv::RVVXYZAoSFloatLayout<PointSource>::value ||
+if constexpr (!pcl::rvv::RVVXYZFloatLayout<PointSource>::value ||
               !pcl::rvv::RVVXYZNormalFloatLayout<PointTarget>::value) {
   return false;
 }
@@ -269,7 +269,7 @@ constexpr std::size_t kZOff = pcl::traits::offset<PointT, pcl::fields::z>::value
 也可以在已经选择公共 layout gate 后使用它暴露的 offset：
 
 ```cpp
-using Layout = pcl::rvv::RVVXYZFloatLayout<PointT>;
+using Layout = pcl::rvv::RVVXYZFloatFields<PointT>;
 constexpr std::size_t kXOff = Layout::kX;
 constexpr std::size_t kYOff = Layout::kY;
 constexpr std::size_t kZOff = Layout::kZ;
@@ -326,7 +326,7 @@ cloud.size() <= rvvMaxU32ByteOffsetElements<PointT>()
 
 ### 9. 选择 Load / Store Helper
 
-- 下面的索引加载分发保留研究分支中按字段连续性选择的实现。另一版本的默认索引加载固定使用逐字段指令，见[访存实现族对照](RVV%20Load%20Store%20Strategy.zh.md#原语与自动分发)。结论随所选 PCL 源码，编译前检查对应辅助函数及其调用。
+- 公共索引加载按字段连续性选择指令。需要固定逐字段读取时可显式调用 `indexed_load3_fields_f32m2`，见[访存实现族对照](RVV%20Load%20Store%20Strategy.zh.md#原语与自动分发)。结论随所选 PCL 源码，编译前检查对应辅助函数及其调用。
 
 生产代码优先复用 `pcl::rvv_load` 和 `pcl::rvv_store` 的公共 wrapper。避免在每个算法里
 复制裸 intrinsic。
@@ -340,6 +340,7 @@ load helper 需要区分固定策略 primitive 和自动分发 wrapper：
 | `indexed_load3_f32m2` | indexed AoS dispatch，字段紧密连续时走 segment，否则走 fields。 | 是 |
 | `strided_load3_fields_f32m2` | 顺序 / strided AoS，3 次字段 load。 | 否 |
 | `strided_load3_seg_f32m2` | 顺序 / strided AoS，要求三字段连续。 | 否 |
+| `strided_load3_f32m1` | 按记录步长读取三项，按请求顺序连续时分段读取，其余布局逐字段读取。 | 是 |
 | `strided_load3_f32m2` | strided AoS dispatch，字段紧密连续时走 segment，否则走 fields。 | 是 |
 | `indexed_load_field_f32m2<PointT, Field>` | 基于 PCL field tag 的单字段 indexed gather，要求该字段是 traits 注册的单个 `float`。 | 否 |
 | `strided_load_field_f32m2<PointT, Field>` | 基于 PCL field tag 的单字段 strided load，要求该字段是 traits 注册的单个 `float`。 | 否 |
@@ -463,7 +464,7 @@ PointTarget:
 通用字段加载部分：
 
 - 不硬编码 `PointXYZ`；
-- source / target 分别判断 `RVVXYZFloatLayout`；
+- source / target 分别判断 `RVVXYZFloatFields`；
 - source / target 分别取 `sizeof`、POD 和 `x/y/z` offset；
 - 使用公共 `pcl::rvv_load::indexed_load3_fields_f32m2`；
 - 用 cloud size 和 `rvvMaxU32ByteOffsetElements` 证明 32-bit byte offset；

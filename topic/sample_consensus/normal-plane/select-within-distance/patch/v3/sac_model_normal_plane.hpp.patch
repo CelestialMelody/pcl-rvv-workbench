@@ -1,6 +1,6 @@
 --- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
 +++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
-@@ -145,4 +145,152 @@
+@@ -145,4 +145,146 @@
    return std::nullopt;
  }
 +
@@ -8,7 +8,7 @@
 +pcl::SampleConsensusModelNormalPlane<PointT, PointNT>::selectWithinDistanceRVV (
 +      const Eigen::Vector4f &coeff, float offset, double threshold, Indices &inliers)
 +{
-+  using XYZ = pcl::rvv::RVVXYZAoSFloatLayout<PointT>;
++  using XYZ = pcl::rvv::RVVXYZFloatLayout<PointT>;
 +  if constexpr (std::is_same_v<std::make_unsigned_t<index_t>, std::uint32_t> &&
 +                XYZ::value && std::is_standard_layout_v<PointT> &&
 +                alignof(PointT) >= alignof(float) &&
@@ -55,14 +55,8 @@
 +          reinterpret_cast<const std::uint32_t*>(source_indices), vl);
 +      const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
 +      vfloat32m2_t x, y, z;
-+      if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
-+        pcl::rvv_load::indexed_load3_seg_f32m2(
-+            reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, x, y, z);
-+      }
-+      else {
-+        pcl::rvv_load::indexed_load3_fields_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
-+            point_base, point_offsets, vl, x, y, z);
-+      }
++      pcl::rvv_load::indexed_load3_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
++          point_base, point_offsets, vl, x, y, z);
 +      const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
 +          x, y, z, coeff[0], coeff[1], coeff[2], offset, vl);
 +      const auto abs_x = __riscv_vfsgnjx_vv_f32m2(x, x, vl);
@@ -153,7 +147,7 @@
 +}
  #endif
 
-@@ -170,4 +318,10 @@
+@@ -170,4 +312,10 @@
    coeff[3] = 0.0f;
 
 +#if defined (__RVV10__)
@@ -164,7 +158,7 @@
 +#endif
    inliers.clear ();
    error_sqr_dists_.clear ();
-@@ -175,14 +329,28 @@
+@@ -175,14 +323,28 @@
    error_sqr_dists_.reserve (indices_->size ());
 
 +  selectWithinDistanceStandard (coeff, model_coefficients[3], threshold, indices_->data (), indices_->size (),
@@ -197,7 +191,7 @@
 +    double d_euclid = std::abs (coeff.dot (p) + offset);
 
      // Calculate the angular distance between the point normal and the plane normal
-@@ -196,7 +364,5 @@
+@@ -196,7 +358,5 @@
      if (distance < threshold)
      {
 -      // Returns the indices of the points whose distances are smaller than the threshold

@@ -1,7 +1,7 @@
 # RVV 点字段加载与写回
 
 - AoS（结构数组）中的各点按点结构大小排列。选择加载或写回前，先证明字段类型、偏移和点步长，再按固定步长或输入索引选择原语。
-- 在本工作台[运行三字段加载或写回用例](../../../topic/common/rvv-point-kernel/doc/test-command.md#三字段加载与写回)，核对源点、向量通道和目标字段。要比较逐字段指令与段指令时，从 [xyz 性能程序](../../../topic/common/rvv-point-kernel/doc/run-command.md#xyz-读写性能程序)导出各实现的符号级指令，并按[板卡测量规则](../../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与接入)采样。
+- 在本工作台[运行三字段加载或写回用例](../../../topic/common/rvv-point-kernel/doc/test-command.md#三字段加载与写回)，核对源点、向量通道和目标字段。要比较逐字段指令与段指令时，从 [xyz 性能程序](../../../topic/common/rvv-point-kernel/doc/run-command.md#xyz-读写性能程序)导出各实现的符号级指令，并按[板卡测量规则](../../../.agents/skills/pcl-workbench-validation/SKILL.md#实板采集与离线汇总)采样。
 
 ## 索引如何变成字节偏移
 
@@ -38,8 +38,8 @@ PCL 点云常用 AoS（结构数组）布局。一个 RVV 算法从点数组读�
 ### 布局合同
 
 `RVVFloatFieldLayout<PointT, Field>` 只证明一个注册字段是单 `float`。
-`RVVXYZFloatLayout<PointT>` 和 `RVVNormalFloatLayout<PointT>` 分别描述 xyz 与 normal 三元组的字段语义。
-需要直接通过字节偏移访问 AoS 时，调用方应使用 `RVVXYZAoSFloatLayout<PointT>` 或
+`RVVXYZFloatFields<PointT>` 和 `RVVNormalFloatFields<PointT>` 分别描述 xyz 与 normal 三元组的字段语义。
+需要直接通过字节偏移访问 AoS 时，调用方应使用 `RVVXYZFloatLayout<PointT>` 或
 `RVVXYZNormalFloatLayout<PointT>` 这类更强合同。
 
 布局门禁仍然不覆盖算法语义：
@@ -65,12 +65,13 @@ PCL 点云常用 AoS（结构数组）布局。一个 RVV 算法从点数组读�
 | 固定步长三字段存储 | `strided_store3_fields_f32m2` | `strided_store3_seg_f32m2` |
 | 索引三字段存储 | `scatter_store3_fields_f32m2` | `scatter_store3_seg_f32m2` |
 
-以下是研究案例中的自动 helper 分派。
+下表列出公共入口的默认选择。[索引加载与显式入口的适用条件](../../topic/common/rvv-point-kernel/tutorial.md#索引加载的字节偏移)
 
 | 自动 helper | 默认行为 |
 | --- | --- |
-| `indexed_load3_f32m2` | 始终使用三次逐字段 `vluxei32`。 |
+| `indexed_load3_f32m2` | 三字段按请求顺序连续时使用一次 `vluxseg3ei32`，其余情况使用三次 `vluxei32`。 |
 | `scatter_store3_f32m2` | 三字段连续时使用一次 `vsuxseg3ei32`；字段分离时使用三次 `vsuxei32`。 |
+| `strided_load3_f32m1` | 按 `e32,m1` 批长加载，三字段按顺序连续时用一次 `vlsseg3e32`，其余用三次 `vlse32`。 |
 | `strided_load3_f32m2` / `strided_store3_f32m2` | 保留既有的连续字段 segment、分离字段 fields 编译期选择。 |
 | 四字段 store/scatter helper | 保留既有行为，本次生产决定未改变。 |
 

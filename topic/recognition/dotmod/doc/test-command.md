@@ -39,4 +39,6 @@ make verify TOPIC=recognition/dotmod \
   TEST_FILTER=DOTMOD.AppendsDetectionsInWindowAndTemplateOrder
 ```
 
-- 完整运行及具名筛选的每侧日志都在 `log/topic/recognition/dotmod/<run_id>/<version>/verify-<mode>-detect.log`。V0 只运行普通侧。同时查看 `dotmod-<mode>.symbol` 可定位测试驱动绑定的公开入口。
+- 完整运行及具名筛选的每侧日志都在 `log/topic/recognition/dotmod/<run_id>/<version>/verify-<mode>-detect.log`。
+- 单独复跑普通基线时只运行普通模式。
+- 查看 `dotmod-<mode>.symbol` 可定位测试驱动绑定的公开入口。

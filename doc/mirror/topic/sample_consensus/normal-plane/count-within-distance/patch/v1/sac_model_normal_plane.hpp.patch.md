@@ -1,4 +1,4 @@
-# V1 法线平面计数实现头补丁
+# 按索引加载坐标与法线并统计平面内点
 
 补丁在 `impl/sac_model_normal_plane.hpp` 中接入公开计数分流，并定义 `countWithinDistanceRVV()`。循环按同一个索引读取点和法线，使用已单位化的方向求锐角，调用平面基类算几何距离，再统计小于阈值的通道。[计数实现头补丁](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/patch/v1/sac_model_normal_plane.hpp.patch) · [基类点距补丁](sac_model_plane.h.patch.md)
 

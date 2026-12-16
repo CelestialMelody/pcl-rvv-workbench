@@ -43,4 +43,6 @@ make verify TOPIC=features/fpfh TEST_FILTER=FPFHWeighting.SupportsNonDefaultBinC
 make verify TOPIC=features/fpfh TEST_FILTER='FPFHWeightingRVV.*'
 ```
 
-- 查 `log/topic/features/fpfh/<run_id>/<version>/verify-rvv-selection.log` 的用例名、断言和通过数。V0 的筛选只执行普通模式，写入 `verify-compiler-auto-vec-selection.log`。完整运行按模式写 `verify-<mode>-weighting.log`。
+- 查 `log/topic/features/fpfh/<run_id>/<version>/verify-rvv-selection.log` 的用例名、断言和通过数。
+- 单独复跑普通基线时，筛选结果写入 `verify-compiler-auto-vec-selection.log`。
+- 完整运行按模式写 `verify-<mode>-weighting.log`。

@@ -1,0 +1,3 @@
+# 由共用板卡采集器读取，用于显示方法名称。
+compiler-auto-vec = "Ordinary C++"
+rvv = "Explicit RVV"

@@ -3,7 +3,7 @@
 - 从工作台根运行。数学核和拟合系数位于工作台主题源码中。正确性对照的普通角度入口由 `PCL_SOURCE` 指定的 PCL 源码提供，可在 `config/local.mk` 或命令行覆盖。正确性驱动需 PCL 配置头、Eigen、Boost 与 RVV GoogleTest 安装。
 - `verify`、`fit` 和性能入口使用工作台的拟合实现或拟合脚本。PCL 接入的数学头通过下方的原生测试入口复验。[PCL 接入补丁清单](../patch/README.md)
 - 主题提供 `BENCH=acos` 和 `BENCH=acute`，缺省 `acos`。前者处理一列 float32，后者读取六列并计算点积、截断和角度，两者各写回一列。普通计时侧把 acos 输入升为 double，再将结果舍入到 float32。
-- 两种模式共享优化级别和含 V 的 ISA。主题设置 `-ffp-contract=off -fno-fast-math`，普通侧用 `-U__RVV10__`，显式侧用 `-D__RVV10__`。
+- 两种模式共享优化级别和含 V 的 ISA。主题设置 `-fno-fast-math` 并沿用目标编译器的默认乘加融合设置。普通侧用 `-U__RVV10__`，显式侧用 `-D__RVV10__`。
 
 ## 配置与正确性
 
@@ -19,14 +19,23 @@ make verify TOPIC=common/rvv-math/acos
 
 ## 验证 PCL 数学头
 
-**日常复验。** 使用工作台配置的 PCL 源码。V1 从 `patch/v1/` 生成 PCL 数学头和原生测试，`pcl` 直接编译已接入的源码。两条命令均在 QEMU 执行 `RVVMath` 测试套件，预期各通过 2 项。
+**日常复验**
+
+- 第一条命令用[数学函数补丁](../patch/README.md)生成 PCL 数学头和原生测试。
+- 第二条命令直接编译已接入的 PCL 源码。
+- 对接入完整的当前 PCL，两条命令均在 QEMU 执行三项 `RVVMath` 测试，包括同时调用两种锐角重载的[非有限点积回归](test-command.md#原生锐角回归)。
+- 如果所选源码只包含早期的单个重载或两项测试，想检查该版本本身可用 `TOPIC_VERSION=pcl`。要同时生成反余弦和两种锐角重载，请使用下方的接入前基线。
 
 ```bash
 make verify-pcl TOPIC=common/rvv-math/acos TOPIC_VERSION=v1
 make verify-pcl TOPIC=common/rvv-math/acos TOPIC_VERSION=pcl
 ```
 
-**从接入前的源码复验补丁。** 可以把本主题的 PCL V0 提交 `faead0519` 检出到独立目录，再把下方的 `"$pcl_base"` 换成该目录的路径。命令会从这份源码生成 V1 构建副本并运行原生测试。换用其他提交时，需要核对补丁应用、构建和测试结果。
+**从接入前的源码复验补丁**
+
+- 可以把 PCL 基线提交 `faead0519` 检出到独立目录，再把下方的 `"$pcl_base"` 换成该目录的路径。
+- 命令会从这份源码生成应用补丁后的构建副本并运行原生测试。
+- 若输入文件与已知版本都不匹配，查看本次日志目录中的 `prepare-pcl-overlay.log` 并核对源码差异。
 
 ```bash
 make verify-pcl TOPIC=common/rvv-math/acos TOPIC_VERSION=v1 PCL_SOURCE="$pcl_base"
@@ -92,10 +101,17 @@ make report-detail TOPIC=common/rvv-math/acos BENCH=acute RUN_ID="$run_id"
 make plot TOPIC=common/rvv-math/acos BENCH=acute RUN_ID="$run_id"
 ```
 
-- 采样后可用下例发布单列任务的最新批次，输出位于 `perf/report/acos/`。随正式报告提交时，通过 `RUN_ID` 选择报告对应的批次。[发布板卡证据](../../../../../doc/output/perf.md#发布板卡证据)
+- 简报旁的 PNG 和正文的 SVG 取自同一批。更新正文时，先选定任务和对应批次，再复制论文版 SVG。锐角任务将 `bench` 改为 `acute`。
 
 ```bash
-make plot TOPIC=common/rvv-math/acos BENCH=acos PUBLISH_REPORT=1
+topic=common/rvv-math/acos
+bench=acos
+run_id=$(make -s print-run-id TOPIC="$topic" BENCH="$bench")
+make plot TOPIC="$topic" BENCH="$bench" RUN_ID="$run_id" PUBLISH_REPORT=1
+run_dir=$(make -s print-run-dir TOPIC="$topic" BENCH="$bench" RUN_ID="$run_id")
+for figure in "$run_dir"/plot/paper/*.svg; do
+  cp "$figure" "doc/topic/$topic/img/$bench-${figure##*/}"
+done
 ```
 
 - 用已有的 `RUN_ID` 可离线重绘。`board/plot/paper` 和 `board/plot/detail` 提供 PNG、SVG、PDF。四张图分别比较耗时、相对标准库的配对加速比、Powell 的系数个数和两组六系数。左图按档位展示段长边界的独立点，粗体刻度为整段规模。右图以实际的 `log2` 间距连接二次幂规模。点为中位数，误差棒取逐轮最小值和最大值，自定义规模无法完整分入两侧时用真实坐标绘制单图。

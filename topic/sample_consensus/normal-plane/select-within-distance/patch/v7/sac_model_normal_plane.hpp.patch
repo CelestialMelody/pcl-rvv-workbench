@@ -1,6 +1,6 @@
 --- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
 +++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
-@@ -146,10 +146,103 @@
+@@ -146,10 +146,89 @@
      }
      return count;
    }
@@ -11,7 +11,7 @@
 +pcl::SampleConsensusModelNormalPlane<PointT, PointNT>::selectWithinDistanceRVV (
 +      const Eigen::Vector4f &coeff, float offset, double threshold, Indices &inliers)
 +{
-+  using XYZ = pcl::rvv::RVVXYZAoSFloatLayout<PointT>;
++  using XYZ = pcl::rvv::RVVXYZFloatLayout<PointT>;
 +  if constexpr (std::is_same_v<std::make_unsigned_t<index_t>, std::uint32_t> &&
 +                XYZ::value && std::is_standard_layout_v<PointT> &&
 +                alignof(PointT) >= alignof(float) &&
@@ -42,30 +42,16 @@
 +          reinterpret_cast<const std::uint32_t*>(source_indices), vl);
 +      const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
 +      vfloat32m2_t x, y, z;
-+      if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
-+        pcl::rvv_load::indexed_load3_seg_f32m2(
-+            reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, x, y, z);
-+      }
-+      else {
-+        pcl::rvv_load::indexed_load3_fields_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
-+            point_base, point_offsets, vl, x, y, z);
-+      }
++      pcl::rvv_load::indexed_load3_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
++          point_base, point_offsets, vl, x, y, z);
 +      const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
 +          x, y, z, coeff[0], coeff[1], coeff[2], offset, vl);
 +      const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<PointNT>(index, vl);
-+      using NormalLayout = pcl::rvv::RVVNormalFloatLayout<PointNT>;
++      using NormalLayout = pcl::rvv::RVVNormalFloatFields<PointNT>;
 +      vfloat32m2_t nx, ny, nz;
-+      if constexpr (NormalLayout::kNormalY == NormalLayout::kNormalX + sizeof(float) &&
-+                    NormalLayout::kNormalZ == NormalLayout::kNormalY + sizeof(float)) {
-+        pcl::rvv_load::indexed_load3_seg_f32m2(
-+            reinterpret_cast<const float*>(normal_base + NormalLayout::kNormalX), normal_offsets, vl,
-+            nx, ny, nz);
-+      }
-+      else {
-+        pcl::rvv_load::indexed_load3_fields_f32m2<
-+            PointNT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
-+            normal_base, normal_offsets, vl, nx, ny, nz);
-+      }
++      pcl::rvv_load::indexed_load3_f32m2<
++          PointNT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
++          normal_base, normal_offsets, vl, nx, ny, nz);
 +      const auto curvature = pcl::rvv_load::indexed_load_field_f32m2<PointNT, pcl::fields::curvature>(
 +          normal_base, normal_offsets, vl);
 +      // The acute angle approximation uses the supplied unit directions.
@@ -104,7 +90,7 @@
  //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
  template <typename PointT, typename PointNT> void
  pcl::SampleConsensusModelNormalPlane<PointT, PointNT>::selectWithinDistance (
-@@ -171,10 +264,16 @@
+@@ -171,10 +250,16 @@
  
    // Obtain the plane normal
    Eigen::Vector4f coeff = model_coefficients;

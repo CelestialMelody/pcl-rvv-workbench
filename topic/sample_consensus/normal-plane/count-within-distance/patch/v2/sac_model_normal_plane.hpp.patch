@@ -1,6 +1,6 @@
 --- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
 +++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
-@@ -94,52 +94,67 @@
+@@ -94,52 +94,61 @@
      const auto* index_base = reinterpret_cast<const std::uint32_t*>(indices.data());
 
 -    std::size_t count = 0;
@@ -29,7 +29,7 @@
 -      if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
 -        pcl::rvv_load::indexed_load3_seg_f32m2(
 -            reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, px, py, pz);
-+    using NormalLayout = pcl::rvv::RVVNormalFloatLayout<NormalT>;
++    using NormalLayout = pcl::rvv::RVVNormalFloatFields<NormalT>;
 +    const auto count_batches = [&](auto segment_normals) {
 +      std::size_t count = 0;
 +      for (std::size_t i = 0; i < indices.size();) {
@@ -57,14 +57,8 @@
 +        }
 +
 +        vfloat32m2_t px, py, pz;
-+        if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
-+          pcl::rvv_load::indexed_load3_seg_f32m2(
-+              reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, px, py, pz);
-+        }
-+        else {
-+          pcl::rvv_load::indexed_load3_fields_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
-+              point_base, point_offsets, vl, px, py, pz);
-+        }
++        pcl::rvv_load::indexed_load3_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
++            point_base, point_offsets, vl, px, py, pz);
 +        const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
 +            px, py, pz, plane[0], plane[1], plane[2], coefficients[3], vl);
 +        const auto curvature = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::curvature>(

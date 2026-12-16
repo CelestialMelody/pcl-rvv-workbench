@@ -2,14 +2,14 @@
 
 **测试驱动**
 
-- 主题 Makefile 将 15 个运行用例和 `compile_api.cpp` 交给共享构建规则。`compiler-auto-vec`（关闭显式 RVV）只编译两份字段特征用例与接口检查。`rvv`（启用显式 RVV）编译全部 15 份源文件，其中两项索引读取测试共用一份源码[^source]<sup>,</sup>[^make-guide]。
-- 测试头从 `test/include/` 读取，按标签加载入口从主题的 `include/` 读取。V1 两侧的接口测试读 `pcl-overlay/common/include/`，`TOPIC_VERSION=pcl` 直接读所选 PCL。生成配置和 GoogleTest 来自支撑安装[^source]。[点字段补丁](../../../../../topic/common/rvv-point-kernel/patch/README.md) · [加载候选](include/rvv_point_load_candidate.hpp.md)
-- `list-tests` 列出运行用例的源文件。`verify` 默认在两个驱动中各跑两项特征检查，并在 `rvv` 驱动中跑十三项读写检查。填写 `TEST_FILTER` 后，从 `rvv` 驱动筛选，匹配为空时验证失败。可[按行为选择单项测试](../../../../../topic/common/rvv-point-kernel/doc/test-command.md#按行为选择)[^source]。
+- 主题 Makefile 将 16 个运行用例和 `compile_api.cpp` 交给共享构建规则。`compiler-auto-vec`（关闭显式 RVV）只编译两份字段特征用例与接口检查。`rvv`（启用显式 RVV）编译全部 16 份源文件，其中两项索引读取测试共用一份源码[^source]<sup>,</sup>[^make-guide]。
+- 测试头从 `test/include/` 读取，按标签加载入口从主题的 `include/` 读取。从补丁构建点字段接口时，两侧的测试读 `pcl-overlay/common/include/`，`TOPIC_VERSION=pcl` 直接读所选 PCL。生成配置和 GoogleTest 来自支撑安装[^source]。[点字段补丁](../../../../../topic/common/rvv-point-kernel/patch/README.md) · [加载候选](include/rvv_point_load_candidate.hpp.md)
+- `list-tests` 列出运行用例的源文件。`verify` 默认在两个驱动中各跑两项特征检查，并在 `rvv` 驱动中跑十四项读写检查。填写 `TEST_FILTER` 后，从 `rvv` 驱动筛选，匹配为空时验证失败。可[按行为选择单项测试](../../../../../topic/common/rvv-point-kernel/doc/test-command.md#按行为选择)[^source]。
 
 **性能程序**
 
 - `list-benches` 从 `perf/src/bench_*.cpp` 列出 ID。`perf-build`、`perf-check`、`perf-asm` 分别把 `BENCH` 转成程序名 `bench_<ID>`，将 `build`、`verify`、`asm` 交给子 Make，沿用同一 `RUN_ID`[^source]<sup>,</sup>[^bench-build]。
-- V0 的 `build` 和 `verify` 交给所选 `BENCH` 的普通读写程序。V1 的显式侧读补丁生成的头，普通侧编译已有的 C++ 循环。性能验证覆盖实际写回和读取的字段。[^source]
+- 只测普通读写时， `build` 和 `verify` 交给所选 `BENCH` 的普通读写程序。比较普通循环与向量读写时，显式侧读补丁生成的头，普通侧编译已有的 C++ 循环。性能验证覆盖实际写回和读取的字段。[^source]
 - `perf-summary` 从 `SAMPLE_FILE` 读取逐行 JSON，按 `compiler-auto-vec` 基线与 `field-wise`、`segment` 两个候选汇总。采集和离线查看由 `board.mk` 提供[^source]<sup>,</sup>[^board-build]。
 
 ## 参考资料

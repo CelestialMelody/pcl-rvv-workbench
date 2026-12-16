@@ -46,7 +46,7 @@ TEST_DIR := $(TOPIC_DIR)/test
 CASE_DIR := $(TEST_DIR)/src/case
 TEST_SOURCES := $(addprefix $(CASE_DIR)/,\
   test_field_offsets.cpp test_index_offset_bound.cpp \
-  test_strided_load3.cpp test_indexed_load3.cpp test_indexed_store3.cpp \
+  test_strided_load3.cpp test_strided_load3_m1.cpp test_indexed_load3.cpp test_indexed_store3.cpp \
   test_indexed_normal3.cpp test_strided_store3.cpp test_intensity_field.cpp \
   test_normal_field.cpp test_curvature_indexed.cpp test_strided_store4.cpp \
   test_indexed_store4.cpp test_contiguous_store.cpp test_masked_store.cpp)

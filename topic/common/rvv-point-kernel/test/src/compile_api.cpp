@@ -16,19 +16,32 @@
 #include <cstdint>
 #include <limits>
 
-static_assert(pcl::rvv::RVVXYZFloatLayout<pcl::PointXYZ>::value,
+// 三个坐标都注册为单个 float，但首项位于偏移 1，不能按对齐的点记录访问。
+#pragma pack(push, 1)
+struct PackedKernelPoint {
+  char label;
+  float x, y, z;
+};
+#pragma pack(pop)
+
+POINT_CLOUD_REGISTER_POINT_STRUCT(PackedKernelPoint, (float, x, x)(float, y, y)(float, z, z))
+
+static_assert(pcl::rvv::RVVXYZFloatFields<PackedKernelPoint>::value);
+static_assert(!pcl::rvv::RVVXYZFloatLayout<PackedKernelPoint>::value);
+static_assert(!pcl::rvv::kRVVXYZLayoutCompatible<PackedKernelPoint>);
+static_assert(pcl::rvv::RVVXYZFloatFields<pcl::PointXYZ>::value,
               "PointXYZ registers single-float x/y/z");
 static_assert(pcl::rvv::kRVVXYZPointCompatible<pcl::PointXYZI>,
-              "PointXYZI also registers single-float x/y/z");
-static_assert(!pcl::rvv::RVVXYZFloatLayout<pcl::PointXY>::value,
+              "PointXYZI has standard layout and float x/y/z members");
+static_assert(!pcl::rvv::RVVXYZFloatFields<pcl::PointXY>::value,
               "PointXY has no z field");
-static_assert(pcl::rvv::RVVXYZAoSFloatLayout<pcl::PointXYZ>::value,
+static_assert(pcl::rvv::RVVXYZFloatLayout<pcl::PointXYZ>::value,
               "PointXYZ is a standard-layout AoS point with aligned float fields");
 static_assert(pcl::rvv::kRVVXYZNormalPointCompatible<pcl::PointNormal>,
               "PointNormal registers single-float x/y/z and normal_x/y/z");
 static_assert(pcl::rvv::RVVXYZNormalFloatLayout<pcl::PointXYZINormal>::value,
               "PointXYZINormal has AoS single-float xyz and normal fields");
-static_assert(pcl::rvv::RVVNormalFloatLayout<pcl::Normal>::value,
+static_assert(pcl::rvv::RVVNormalFloatFields<pcl::Normal>::value,
               "Normal registers single-float normal fields");
 static_assert(
     pcl::rvv::RVVFloatFieldLayout<pcl::PointXYZI, pcl::fields::intensity>::value,
@@ -141,6 +154,9 @@ instantiate_all_load_apis(const std::uint8_t* base_u8,
   pcl::rvv_load::contiguous_seg3_load_f32m2(contiguous, vl, vx, vy, vz);
   pcl::rvv_load::indexed_load3_f32m2<pcl::PointXYZI, kX, kY, kZ>(
       base_u8, offsets, vl, vx, vy, vz);
+  vfloat32m1_t x1, y1, z1;
+  pcl::rvv_load::strided_load3_f32m1<sizeof(pcl::PointXYZI), kX, kY, kZ>(
+      base_u8, __riscv_vsetvl_e32m1(vl), x1, y1, z1);
   pcl::rvv_load::strided_load3_f32m2<sizeof(pcl::PointXYZI), kX, kY, kZ>(
       base_u8, vl, vx, vy, vz);
 }

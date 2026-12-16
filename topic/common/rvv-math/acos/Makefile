@@ -14,7 +14,7 @@ MATH_SOURCE := $(TOPIC_DIR)/src/acos.cpp
 MATH_INCLUDES := $(TOPIC_DIR)/include
 MATH_FILES := $(TOPIC_DIR)/include/acos_coefficients.hpp
 override BUILD_MODES := compiler-auto-vec rvv
-MATH_FLAGS := -ffp-contract=off -fno-fast-math
+MATH_FLAGS := -fno-fast-math
 override MODE_FLAGS_compiler-auto-vec := -U__RVV10__ $(MATH_FLAGS)
 override MODE_FLAGS_rvv := -D__RVV10__ $(MATH_FLAGS)
 

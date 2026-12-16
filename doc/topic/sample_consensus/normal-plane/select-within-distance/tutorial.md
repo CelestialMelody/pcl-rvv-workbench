@@ -70,22 +70,14 @@ const auto index = __riscv_vle32_v_u32m2(
 const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
 ```
 
-`PointXYZI` 中相邻的 `x/y/z` 通过一次分段索引加载读出。法线云使用相同的点号，各记录的字节偏移按 `sizeof(PointNT)` 重新计算。选点和计数在编译期按法线字段相邻性选择读法。相邻的三个分量由一条分段指令取得，有间隔时按字段读取，曲率单独加载。[^kernel]<sup>,</sup>[^count]。[完整调用的取数对照](../../../common/rvv-point-kernel/report.md#在法线平面调用中复核)
+`PointXYZI` 中相邻的 `x/y/z` 通过一次分段索引加载读出。法线云使用相同的点号，各记录的字节偏移按 `sizeof(PointNT)` 重新计算。选点和计数把三项偏移交给[公共加载助手](../../../common/rvv-point-kernel/tutorial.md#索引加载的字节偏移)，由它在编译期选择读法。相邻的三个分量由一条分段指令取得，有间隔时按字段读取，曲率单独加载。[^kernel]<sup>,</sup>[^count]。[完整调用的取数对照](../../../common/rvv-point-kernel/report.md#在法线平面调用中复核)
 
 ```cpp
-using NormalLayout = pcl::rvv::RVVNormalFloatLayout<PointNT>;
+using NormalLayout = pcl::rvv::RVVNormalFloatFields<PointNT>;
 vfloat32m2_t nx, ny, nz;
-if constexpr (NormalLayout::kNormalY == NormalLayout::kNormalX + sizeof(float) &&
-              NormalLayout::kNormalZ == NormalLayout::kNormalY + sizeof(float)) {
-  pcl::rvv_load::indexed_load3_seg_f32m2(
-      reinterpret_cast<const float*>(normal_base + NormalLayout::kNormalX), normal_offsets, vl,
-      nx, ny, nz);
-}
-else {
-  pcl::rvv_load::indexed_load3_fields_f32m2<
-      PointNT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
-      normal_base, normal_offsets, vl, nx, ny, nz);
-}
+pcl::rvv_load::indexed_load3_f32m2<
+    PointNT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
+    normal_base, normal_offsets, vl, nx, ny, nz);
 ```
 
 `distRVV_f32m2()` 用已加载的 XYZ、`coeff` 和 `offset` 计算 `g`。下面的锐角调用将同一组三个系数与读取的点法线配对。索引 `17` 的反向法线经绝对点积得到零锐角。[^kernel]。
@@ -115,6 +107,14 @@ const auto selected = __riscv_vmflt_vf_f32m2_b16(abs_distance, float_threshold, 
 公共锐角函数保留 NaN。某项残差为 NaN 时，`vmflt` 为它写入 0。有限残差接近阈值时也使用这条比较，阈值窄化或残差舍入可能改变归属。[^kernel]<sup>,</sup>[^rvv]。[数值判定和研究记录](deferred/threshold-recheck.md#差异从哪里产生)
 
 非单位法线用例以 $z=0$ 为模型平面。点就在平面上，法线为 `(3,0,4)`，曲率为 0，基础法线权重为 0.5。普通公式归一化得到 `(0.6,0,0.8)`，残差为 $0.5\arccos(0.8)\approx0.322$。直接 RVV 的点积为 4，截到 1 后锐角和残差均为零。阈值设为 0.1，普通模式落选，RVV 选中索引 `0`。同批写回的用例还核对了 NaN 排除，以及非单位输入和重复索引混合时的顺序。[非单位法线用例](../../../../../topic/sample_consensus/normal-plane/select-within-distance/test/src/case/test_non_unit_normal.cpp) · [混合输入用例](../../../../../topic/sample_consensus/normal-plane/select-within-distance/test/src/case/test_mixed_order.cpp)
+
+## 为什么要把阈值固定下来
+
+用原生点云的下标 106 做个试验。基础法线权重取 0.1，把阈值固定在 `0.06682077746737787`。普通 PCL 的点距、角度和权重在两次构建中都一样。差别出现在最后的加权求和。
+
+关闭隐式融合时，两个乘积各自舍入再相加，得到 `0.066820777467377857`，略小于阈值。目标 Release 先算几何项，再用 `fmadd.d` 把角度项乘进去并相加，得到的值恰好等于阈值。选点用严格小于，所以前一次选中，后一次排除。
+
+这次 RVV 也排除下标 106，整份有序下标和目标普通版相同。把阈值调到下一个更大的 `double`，普通版会选入这个点，RVV 仍排除。RVV 用单精度残差和阈值，这两个相邻的双精度阈值转成单精度后相同。只查固定阈值会漏掉这个边界，只查随本次残差生成的阈值又看不出普通版换了编译设置。[原生点云用例](../../../../../topic/sample_consensus/normal-plane/select-within-distance/doc/test-command.md#原生点云的残差)
 
 ## 用同一个掩码写两份结果
 

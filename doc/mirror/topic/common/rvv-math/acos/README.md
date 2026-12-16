@@ -17,6 +17,8 @@
 
 ## 数值用例
 
+- [PCL 原生测试](patch/v1/test_rvv_math.cpp.patch.md) · 反余弦、单位方向锐角和两种重载的非有限点积
+
 - [`test/include/precision.hpp`](test/include/precision.hpp.md) · 精度夹具与统计
 - [`test/src/case/test_acos_accuracy.cpp`](test/src/case/test_acos_accuracy.cpp.md) · acos 的网格、端点和域外测试
 - [`test/src/case/test_acute_angle.cpp`](test/src/case/test_acute_angle.cpp.md) · 锐角输入合同测试

@@ -19,8 +19,8 @@ PCL_PATCH_FILES := sample_consensus/include/pcl/sample_consensus/sac_model_norma
   sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
 PCL_PATCHES := $(TOPIC_DIR)/patch/$(SELECT_VERSION)/sac_model_normal_plane.h.patch \
   $(TOPIC_DIR)/patch/$(SELECT_VERSION)/sac_model_normal_plane.hpp.patch
-PCL_BASE_PATCHES := $(TOPIC_DIR)/patch/$(SELECT_CURRENT_VERSION)/sac_model_normal_plane.h.patch \
-  $(TOPIC_DIR)/patch/$(SELECT_CURRENT_VERSION)/sac_model_normal_plane.hpp.patch
+# V1–V7 和 V8 使用不同的计数声明，按所选版本检查起始源码。
+PCL_BASE_PATCHES := $(PCL_PATCHES)
 SELECT_OVERLAY_INCLUDE = $(PCL_OVERLAY_ROOT)/sample_consensus/include
 else
 $(error unknown SELECT_VERSION '$(SELECT_VERSION)'; available: $(SELECT_VERSIONS))
@@ -44,7 +44,7 @@ EIGEN_DIR := $(DEPENDENCY_INSTALL_ROOT)/eigen/include/eigen3
 SELECT_RESIDUAL_TOLERANCE := $(if $(filter v2 v3 v4 v5 v6 v7 v8 pcl,$(SELECT_VERSION)),0.0001,0.0)
 SELECT_DIRECT_THRESHOLD := $(if $(filter v4 v5 v6 v7 v8 pcl,$(SELECT_VERSION)),1,0)
 SELECT_DIRECT_INPUT_FORMULA := $(if $(filter v7 v8 pcl,$(SELECT_VERSION)),1,0)
-SELECT_FLAGS := -DPCL_NO_PRECOMPILE -fno-fast-math -ffp-contract=off \
+SELECT_FLAGS := -DPCL_NO_PRECOMPILE -fno-fast-math \
   -DNORMAL_PLANE_SELECT_RESIDUAL_TOLERANCE=$(SELECT_RESIDUAL_TOLERANCE) \
   -DNORMAL_PLANE_SELECT_DIRECT_THRESHOLD=$(SELECT_DIRECT_THRESHOLD) \
   -DNORMAL_PLANE_SELECT_DIRECT_INPUT_FORMULA=$(SELECT_DIRECT_INPUT_FORMULA)
@@ -97,7 +97,7 @@ endif
 include $(ROOT)/mk/topic.mk
 
 ifneq ($(PROGRAM_NAME),bench_$(BENCH))
-TEST_FILTER ?= SampleConsensusModelNormalPlane.RANSAC:NormalPlaneSelect.*
+TEST_FILTER ?= SampleConsensusModelNormalPlane.RANSAC:SampleConsensusModelNormalPlane.CountAndSelectRepeatedIndices:NormalPlaneSelect.*
 TEST_ARGS := $(call sh_quote,$(PCL_TEST_DATA)) --gtest_color=no --gtest_fail_if_no_test_linked \
   --gtest_fail_if_no_test_selected $(call sh_quote,--gtest_filter=$(TEST_FILTER))
 

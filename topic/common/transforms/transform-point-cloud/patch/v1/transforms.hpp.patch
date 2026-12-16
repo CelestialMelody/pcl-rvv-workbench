@@ -1,0 +1,109 @@
+--- a/common/include/pcl/common/impl/transforms.hpp
++++ b/common/include/pcl/common/impl/transforms.hpp
+@@ -54,6 +54,14 @@
+ #include <cstddef>
+ #include <vector>
+
++#if defined(__RVV10__)
++#include <cstdint>
++#include <type_traits>
++#include <riscv_vector.h>
++#include <pcl/rvv_point_load.h>
++#include <pcl/rvv_point_store.h>
++#endif
++
+
+ namespace pcl
+ {
+@@ -213,6 +221,67 @@
+
+ #endif // !defined(__AVX__)
+ #endif // defined(__SSE2__)
++
++
++template <typename PointT, typename Scalar>
++inline void
++transformPointCloudXYZStd (const pcl::PointCloud<PointT> &cloud_in,
++                           pcl::PointCloud<PointT> &cloud_out,
++                           const Eigen::Matrix<Scalar, 4, 4> &transform)
++{
++  pcl::detail::Transformer<Scalar> tf (transform);
++  for (std::size_t i = 0; i < cloud_out.size (); ++i)
++    tf.se3 (cloud_in[i].data, cloud_out[i].data);
++}
++
++#if defined(__RVV10__)
++inline constexpr std::size_t kTransformRvvMinPoints = 16;
++
++template <typename PointT>
++inline void
++transformPointCloudXYZRVV (const pcl::PointCloud<PointT> &cloud_in,
++                           pcl::PointCloud<PointT> &cloud_out,
++                           const Eigen::Matrix4f &transform)
++{
++  const std::size_t n = cloud_out.size ();
++  if (n < kTransformRvvMinPoints)
++    return transformPointCloudXYZStd (cloud_in, cloud_out, transform);
++
++  const auto* src_base = reinterpret_cast<const std::uint8_t*> (cloud_in.data ());
++  auto* dst_base = reinterpret_cast<std::uint8_t*> (cloud_out.data ());
++
++  std::size_t i = 0;
++  while (i < n)
++  {
++    const std::size_t vl = __riscv_vsetvl_e32m2 (n - i);
++    // 原地变换先读出本批全部坐标，再写回三个结果。
++    vfloat32m2_t vx, vy, vz;
++    pcl::rvv_load::strided_load3_f32m2<
++        sizeof (PointT), offsetof (PointT, x), offsetof (PointT, y), offsetof (PointT, z)> (
++        src_base + i * sizeof (PointT), vl, vx, vy, vz);
++
++    vfloat32m2_t tx = __riscv_vfmv_v_f_f32m2 (transform (0, 3), vl);
++    tx = __riscv_vfmacc_vf_f32m2 (tx, transform (0, 0), vx, vl);
++    tx = __riscv_vfmacc_vf_f32m2 (tx, transform (0, 1), vy, vl);
++    tx = __riscv_vfmacc_vf_f32m2 (tx, transform (0, 2), vz, vl);
++
++    vfloat32m2_t ty = __riscv_vfmv_v_f_f32m2 (transform (1, 3), vl);
++    ty = __riscv_vfmacc_vf_f32m2 (ty, transform (1, 0), vx, vl);
++    ty = __riscv_vfmacc_vf_f32m2 (ty, transform (1, 1), vy, vl);
++    ty = __riscv_vfmacc_vf_f32m2 (ty, transform (1, 2), vz, vl);
++
++    vfloat32m2_t tz = __riscv_vfmv_v_f_f32m2 (transform (2, 3), vl);
++    tz = __riscv_vfmacc_vf_f32m2 (tz, transform (2, 0), vx, vl);
++    tz = __riscv_vfmacc_vf_f32m2 (tz, transform (2, 1), vy, vl);
++    tz = __riscv_vfmacc_vf_f32m2 (tz, transform (2, 2), vz, vl);
++
++    pcl::rvv_store::strided_store3_f32m2<
++        sizeof (PointT), offsetof (PointT, x), offsetof (PointT, y), offsetof (PointT, z)> (
++        dst_base + i * sizeof (PointT), vl, tx, ty, tz);
++    i += vl;
++  }
++}
++#endif
+
+ } // namespace detail
+
+@@ -236,15 +305,19 @@
+     cloud_out.sensor_origin_      = cloud_in.sensor_origin_;
+   }
+
+-  pcl::detail::Transformer<Scalar> tf (transform);
+   if (cloud_in.is_dense)
+   {
+-    // If the dataset is dense, simply transform it!
+-    for (std::size_t i = 0; i < cloud_out.size (); ++i)
+-      tf.se3 (cloud_in[i].data, cloud_out[i].data);
++#if defined(__RVV10__)
++    if constexpr (std::is_same_v<Scalar, float> &&
++                  pcl::rvv_load::kRVVXYZPointCompatible<PointT> &&
++                  pcl::rvv_store::kRVVXYZPointCompatible<PointT>)
++      return pcl::detail::transformPointCloudXYZRVV (cloud_in, cloud_out, transform);
++#endif
++    return pcl::detail::transformPointCloudXYZStd (cloud_in, cloud_out, transform);
+   }
+   else
+   {
++    pcl::detail::Transformer<Scalar> tf (transform);
+     // Dataset might contain NaNs and Infs, so check for them first,
+     // otherwise we get errors during the multiplication (?)
+     for (std::size_t i = 0; i < cloud_out.size (); ++i)

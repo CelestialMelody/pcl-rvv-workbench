@@ -1,0 +1,41 @@
+==============================================================================
+ In-place whole-cloud transform with reset
+==============================================================================
+
+Context
+  RVV implementation       Direct load and store of the point coordinate array
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 6 rounds, 20 timed and 3 warmup calls per sample
+
+Summary
+   points | rounds | auto µs/call | RVV µs/call | auto/RVV |          min..max
+  --------+--------+--------------+-------------+----------+------------------
+       15 |      6 |      0.74685 |     0.72395 |  1.0287x | 0.97472x..1.0617x
+       16 |      6 |     0.788575 |    0.277075 |  2.8836x |   2.5957x..3.204x
+       17 |      6 |     0.817725 |    0.345825 |  2.3776x |  2.0303x..2.4843x
+       33 |      6 |       1.3896 |    0.433325 |   3.213x |  2.9189x..3.3061x
+      128 |      6 |      5.00525 |     1.02605 |  4.8619x |  4.6607x..4.9896x
+      512 |      6 |      19.4627 |     3.66673 |  5.3079x |  5.1737x..5.3835x
+     2048 |      6 |      82.8539 |       18.67 |  4.3204x |   4.312x..4.5234x
+     8192 |      6 |      326.169 |     71.3288 |  4.5425x |   4.3354x..4.689x
+    32768 |      6 |       1289.7 |     301.462 |  4.2847x |  4.2132x..4.5663x
+   131072 |      6 |      5402.69 |     1730.73 |  3.1216x |  2.9645x..3.1814x
+   524288 |      6 |      21801.5 |     6310.78 |  3.4532x |  3.3585x..3.4988x
+  1000000 |      6 |      41335.2 |     11503.6 |  3.6055x |   3.5435x..3.674x
+
+Note
+  • Each sample times calls to the public 4x4 matrix overload on dense
+    PointXYZ clouds.
+  • Output capacity is preallocated. The in-place task includes resetting the
+    input on every call.
+  • All output coordinates are checked against a double-precision reference
+    outside the timer.
+  • Speedups pair the ordinary and RVV calls in each round. The range shows
+    observed extremes.
+  • Maximum absolute coordinate error: ordinary 3.1943e-06, RVV 3.1943e-06,
+    limit 2e-05.

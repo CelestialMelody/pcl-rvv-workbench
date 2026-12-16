@@ -30,7 +30,20 @@ TEST(NormalPlaneSelect, NativeCloudResiduals)
     std::vector<double> reference;
     model.getDistancesToModel(unit, reference);
     ASSERT_EQ(cloud_->size(), reference.size());
-    // 真正会碰到阈值的输入由点 106 的普通残差和相邻 double 构造。
+    // 固定目标 Release 中点 106 的残差，避免阈值和本次计算结果一起移动。
+    if (weight == 0.1) {
+      constexpr double threshold = 0.06682077746737787;
+      pcl::Indices expected, actual;
+      for (std::size_t i = 0; i < reference.size(); ++i)
+        if (reference[i] < threshold)
+          expected.push_back(static_cast<pcl::index_t>(i));
+      model.selectWithinDistance(unit, threshold, actual);
+      EXPECT_EQ(2267u, actual.size());
+      EXPECT_FALSE(std::binary_search(actual.begin(), actual.end(), 106));
+      EXPECT_EQ(expected, actual);
+    }
+
+    // 再围绕当前残差构造相邻的两个 double，检查严格小于的边界。
     const double thresholds[] = {nominal_threshold, reference[106],
         std::nextafter(reference[106], std::numeric_limits<double>::infinity())};
     for (const double threshold : thresholds) {

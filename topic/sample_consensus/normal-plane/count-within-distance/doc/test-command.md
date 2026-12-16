@@ -11,6 +11,27 @@ make verify TOPIC=sample_consensus/normal-plane/count-within-distance \
   TEST_FILTER=SampleConsensusModelNormalPlane.RANSAC
 ```
 
+## 原生重复索引测试
+
+- `CountAndSelectRepeatedIndices` 来自 PCL 的 `test/sample_consensus/test_sample_consensus_plane_models.cpp`。
+- 17 项索引中，点 18 和点 20 各出现两次。
+- 点 5 虽在平面上，但法线与平面法向垂直，加权残差约为 0.393，超过阈值 0.2。
+- 公开计数应返回 4，公开选点应按输入顺序返回 `[18, 20, 18, 20]`。
+
+```bash
+make verify TOPIC=sample_consensus/normal-plane/count-within-distance TEST_FILTER=SampleConsensusModelNormalPlane.CountAndSelectRepeatedIndices
+```
+
+## 固定阈值下的内点数
+
+工作台用例复用 PCL 驱动加载的 `sac_plane_test.pcd`。基础法线权重为 0.1，阈值固定为 `0.06682077746737787`。两种模式均应计入 2,267 项。再只传下标 106，计数应为 0。这样既检查总数，也能发现其他点的变化恰好抵消了这个点的变化。[用例](../test/src/case/test_fixed_threshold.cpp)
+
+```bash
+make verify TOPIC=sample_consensus/normal-plane/count-within-distance TEST_FILTER=NormalPlaneCount.FixedThreshold
+```
+
+## 原生 SIMD 对照
+
 - `SIMD_countWithinDistance` 先单位化随机生成的每条点法线，再单位化平面方向，最后填入平面常数项。上游对 SSE 和 AVX 的断言由相应平台宏控制，此处两种 RISC-V 构建运行普通部分。RVV 的逐点和总数比较由下方的工作台用例执行。
 
 ```bash

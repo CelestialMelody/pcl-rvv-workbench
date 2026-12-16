@@ -1,5 +1,7 @@
 # 法线平面主题的构建入口
 
+`COUNT_FLAGS` 同时用于正确性和性能构建。两种模式都保留 `-fno-fast-math`，让编译器按目标默认设置决定是否融合普通表达式中的乘加。
+
 - 根 Make 通过 `TOPIC=sample_consensus/normal-plane/count-within-distance` 载入本文件。`build` 和 `verify` 用 `PCL_SOURCE` 下的原生平面测试源文件和工作台新增用例构建 `test_normal_plane`。运行时用同一 PCL 源树中的 `test/sac_plane_test.pcd`。[^make]
 - 性能脚本由 Make 用 `TOPIC_PYTHON` 启动，工作台根加入本次调用的 `PYTHONPATH`。板卡工作流接收 `TOPIC`、`BENCH` 和 `COUNT_VERSION`，用于定位源码、记录运行条件和查找生成物。[^make]<sup>,</sup>[^bench]
 - `list-benches` 列出四个公开计数任务和两个预计算角度任务。`perf-build`、`perf-check` 和 `perf-asm` 将 `BENCH` 交给性能构建片段，由它选择编译的源码与索引布局。[性能构建片段](perf/mk/bench.mk.md)

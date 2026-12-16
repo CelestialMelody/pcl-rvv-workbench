@@ -11,6 +11,17 @@ make verify TOPIC=sample_consensus/normal-plane/select-within-distance \
   TEST_FILTER=SampleConsensusModelNormalPlane.RANSAC
 ```
 
+## 原生重复索引测试
+
+- `CountAndSelectRepeatedIndices` 来自 PCL 的 `test/sample_consensus/test_sample_consensus_plane_models.cpp`。
+- 17 项索引中，点 18 和点 20 各出现两次。
+- 点 5 虽在平面上，但法线与平面法向垂直，加权残差约为 0.393，超过阈值 0.2。
+- 公开计数应返回 4，公开选点应按输入顺序返回 `[18, 20, 18, 20]`。
+
+```bash
+make verify TOPIC=sample_consensus/normal-plane/select-within-distance TEST_FILTER=SampleConsensusModelNormalPlane.CountAndSelectRepeatedIndices
+```
+
 ## 顺序与写回
 
 起始 16 项全为外点。随后反复访问同一组乱序索引并留下一个尾段内点。应按输入顺序保留九组 `{17, 33}` 和末尾 `17`，残差逐项对应 `0.09375` 与 `π/32`。RVV 模式允许混合残差绝对差至多 `1e-4`。[用例](../test/src/case/test_ordered_residuals.cpp)
@@ -40,7 +51,7 @@ make verify TOPIC=sample_consensus/normal-plane/select-within-distance \
 
 ## 原生点云的残差
 
-从 PCL 原生驱动共享的 3,283 点 PCD 取得点和法线。测试先准备单位平面系数，分别用 `0.01` 和 `0.1` 的法线权重。各组比较常用阈值、第 106 点的普通残差及它的下一个较大 `double`。常用阈值要求逐项一致。在专门构造的临界阈值下，RVV 允许第 106 点归属变化，其普通残差距阈值至多 `1e-4`。日志分别输出多选、漏选、离阈值的最大距离及最大残差误差。[用例](../test/src/case/test_native_cloud_residuals.cpp)
+从 PCL 原生驱动共享的 3,283 点 PCD 取得点和法线。测试先准备单位平面系数，分别用 `0.01` 和 `0.1` 的法线权重。各组比较常用阈值、第 106 点的普通残差及它的下一个较大 `double`。常用阈值要求逐项一致。权重 0.1 时还要单独传入固定阈值 `0.06682077746737787`，要求完整下标一致，共 2,267 项且排除下标 106。仅在根据本次残差生成的临界阈值下，RVV 允许第 106 点归属变化，其普通残差距阈值至多 `1e-4`。日志分别输出多选、漏选、离阈值的最大距离及最大残差误差。[用例](../test/src/case/test_native_cloud_residuals.cpp)
 
 ```bash
 make verify TOPIC=sample_consensus/normal-plane/select-within-distance \
@@ -67,7 +78,7 @@ make verify TOPIC=sample_consensus/normal-plane/select-within-distance \
 
 ## 点距抵消
 
-普通点积先舍入乘积，两组坐标的点距恰为零。融合乘加在这两组分别保留约 `1.19e-8` 和 `0.015625` 的点距。普通模式分别选中 `{0}` 和 `{1}`，RVV 在两组都返回空序列。第二组刻意放大坐标，用于暴露抵消误差随数据量级增长的情形。[用例](../test/src/case/test_cancellation.cpp) · [误差解释](../../../../../doc/topic/sample_consensus/normal-plane/select-within-distance/deferred/threshold-recheck.md#差异从哪里产生)
+普通路径在点积完成后才加偏移，RVV 从偏移开始融合。即使普通点积也用融合乘加，先舍入哪一项仍有区别。两组坐标在普通路径的点距都恰为零，RVV分别保留约 `1.19e-8` 和 `0.015625` 的点距。普通模式分别选中 `{0}` 和 `{1}`，RVV 在两组都返回空序列。第二组刻意放大坐标，用于暴露抵消误差随数据量级增长的情形。[用例](../test/src/case/test_cancellation.cpp) · [误差解释](../../../../../doc/topic/sample_consensus/normal-plane/select-within-distance/deferred/threshold-recheck.md#差异从哪里产生)
 
 ```bash
 make verify TOPIC=sample_consensus/normal-plane/select-within-distance \

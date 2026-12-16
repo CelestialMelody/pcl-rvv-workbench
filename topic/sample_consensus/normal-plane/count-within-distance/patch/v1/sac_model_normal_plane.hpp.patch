@@ -1,8 +1,8 @@
 diff --git a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
-index dc96852c2..79e805c38 100644
+index dc96852c2..892ca1b36 100644
 --- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
 +++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
-@@ -44,6 +44,108 @@
+@@ -44,6 +44,102 @@
  #include <pcl/sample_consensus/sac_model_normal_plane.h>
  #include <pcl/common/common.h> // for getAngle3D
 
@@ -21,7 +21,7 @@ index dc96852c2..79e805c38 100644
 +pcl::SampleConsensusModelNormalPlane<PointT, NormalT>::countWithinDistanceRVV(
 +    const Eigen::VectorXf& coefficients, double threshold) const
 +{
-+  using XYZ = pcl::rvv::RVVXYZAoSFloatLayout<PointT>;
++  using XYZ = pcl::rvv::RVVXYZFloatLayout<PointT>;
 +  // Indexed loads also require the point records themselves to be standard-layout
 +  // and float-aligned, in addition to the registered XYZ layout.
 +  if constexpr (std::is_same_v<std::make_unsigned_t<pcl::index_t>, std::uint32_t> &&
@@ -78,14 +78,8 @@ index dc96852c2..79e805c38 100644
 +          vl);
 +
 +      vfloat32m2_t px, py, pz;
-+      if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
-+        pcl::rvv_load::indexed_load3_seg_f32m2(
-+            reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, px, py, pz);
-+      }
-+      else {
-+        pcl::rvv_load::indexed_load3_fields_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
-+            point_base, point_offsets, vl, px, py, pz);
-+      }
++      pcl::rvv_load::indexed_load3_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
++          point_base, point_offsets, vl, px, py, pz);
 +      const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
 +          px, py, pz, plane[0], plane[1], plane[2], coefficients[3], vl);
 +      const auto curvature = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::curvature>(
@@ -111,7 +105,7 @@ index dc96852c2..79e805c38 100644
  //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
  template <typename PointT, typename PointNT> void
  pcl::SampleConsensusModelNormalPlane<PointT, PointNT>::selectWithinDistance (
-@@ -119,9 +221,11 @@ pcl::SampleConsensusModelNormalPlane<PointT, PointNT>::countWithinDistance (
+@@ -119,9 +215,11 @@ pcl::SampleConsensusModelNormalPlane<PointT, PointNT>::countWithinDistance (
    return countWithinDistanceAVX (model_coefficients, threshold);
  #elif defined (__SSE__) && defined (__SSE2__) && defined (__SSE4_1__)
    return countWithinDistanceSSE (model_coefficients, threshold);

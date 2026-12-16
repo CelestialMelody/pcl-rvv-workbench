@@ -8,6 +8,7 @@
 ## Vecorge 通用技能
 
 - 判断何时写镜像说明文件，或撰写规则、计划、教程和报告时，用 [vecorge-documentation](.agents/skills/vecorge-documentation/SKILL.md)。
+- 从 C/C++ 源码筛选 SIMD 优化候选、评审多轮结果、安排推荐顺序或复筛模块全部暂缓项时，用 [vecorge-simd-screening](.agents/skills/vecorge-simd-screening/SKILL.md)。
 - 从零试验或迁移尚未接入的优化、建立工作台或划分函数子主题时，用 [vecorge-workbench-layout](.agents/skills/vecorge-workbench-layout/SKILL.md)。
 - 开阶段、续接上次进度、备份改稿前原件或交接时，用 [vecorge-stage-handoff](.agents/skills/vecorge-stage-handoff/SKILL.md)。
 - 优化前核对输入约定，或选择正确性用例、验收混合输入与回退、检查工具或复核性能比较时，用 [vecorge-validation](.agents/skills/vecorge-validation/SKILL.md)。

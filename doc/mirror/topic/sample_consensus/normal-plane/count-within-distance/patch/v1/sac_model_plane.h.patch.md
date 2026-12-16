@@ -1,4 +1,4 @@
-# V1 平面基类的 RVV 点距补丁
+# 在平面基类中计算向量点距
 
 补丁在 `sac_model_plane.h` 的保护区域添加 `SampleConsensusModelPlane<PointT>::distRVV_f32m2()`，与 SSE 的 `dist4()`、AVX 的 `dist8()` 同属平面基类。RVV 辅助函数接收加载好的 XYZ 向量、标量平面系数和活动向量长度，从 `d` 起做三次融合乘加并取绝对值。[平面基类头补丁](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/patch/v1/sac_model_plane.h.patch)
 

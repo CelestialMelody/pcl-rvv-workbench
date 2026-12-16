@@ -52,8 +52,8 @@ empty :=
 space := $(empty) $(empty)
 LIB_DIRS := $(PCL_LIB_DIR) $(foreach dep,gtest boost zlib libpng,$(DEPENDENCY_INSTALL_ROOT)/$(dep)/lib)
 
-# 在驱动内实例化 PCL 模板，并显式保留普通浮点运算顺序。
-COUNT_FLAGS := -DPCL_NO_PRECOMPILE -fno-fast-math -ffp-contract=off
+# 在驱动内实例化 PCL 模板，乘加融合沿用目标编译器默认设置。
+COUNT_FLAGS := -DPCL_NO_PRECOMPILE -fno-fast-math
 ifeq ($(COUNT_VERSION),v0)
 override BUILD_MODES := compiler-auto-vec
 else
