@@ -1,3 +1,4 @@
+// 文件说明：doc/mirror/topic/features/fpfh/test/src/case/test_rvv_guard.cpp.md
 // 直接检查 RVV helper 拒绝不合格输入时保留输出。make verify TOPIC=features/fpfh。
 #include <pcl/features/impl/fpfh.hpp>
 
@@ -22,6 +23,11 @@ TEST(FPFHWeightingRVV, RejectsIneligibleInputBeforeWriting)
 
   expect_decline(valid, {0, 2}, {1.0f});
   expect_decline(wrong_bins, {0}, {1.0f});
+  const Eigen::MatrixXf twelve_bins = Eigen::MatrixXf::Ones(3, 12);
+  EXPECT_FALSE(pcl::detail::weightFPFHSignature33RVV(
+      wrong_bins, valid, twelve_bins, {0}, {1.0f}, output));
+  ASSERT_EQ(output.size(), sentinel.size());
+  EXPECT_TRUE(output == sentinel);
   expect_decline(wrong_rows, {0}, {1.0f});
   // 后一个邻居越界时，前一个有效邻居也不能改写输出。
   expect_decline(valid, {0, 3}, {1.0f, 1.0f});

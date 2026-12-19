@@ -5,8 +5,12 @@
 # 文件说明：doc/mirror/topic/features/fpfh/Makefile.md
 TOPIC_DIR := $(ROOT)/topic/$(TOPIC)
 FEATURE_HEADERS := $(PCL_SOURCE_ROOT)/features/include
+FPFH_CURRENT_VERSION := v3
+TOPIC_VERSION ?= $(FPFH_CURRENT_VERSION)
+TOPIC_ADOPTED_PATCH_VERSION ?= $(FPFH_CURRENT_VERSION)
 TOPIC_VERSION_FILES := features/include/pcl/features/fpfh.h features/include/pcl/features/impl/fpfh.hpp
 include $(ROOT)/mk/topic-version.mk
+FPFH_SOURCE_VERSION := $(if $(filter pcl,$(TOPIC_VERSION)),$(TOPIC_ADOPTED_PATCH_VERSION),$(TOPIC_VERSION))
 PCL_HEADERS := $(PCL_INSTALL_ROOT)/include/pcl-1.15
 PCL_LIB_DIR := $(PCL_INSTALL_ROOT)/lib
 FLANN_LIB_DIR := $(DEPENDENCY_INSTALL_ROOT)/flann/lib
@@ -34,7 +38,9 @@ override MODE_FLAGS_rvv = -D__RVV10__ $(if $(TOPIC_PATCH_VERSION),-I$(call sh_qu
 NM ?= $(CROSS_PREFIX)nm
 NM_EXECUTABLE := $(call tool_path,$(NM))
 BINARY_INSPECTOR := $(call sh_quote,$(PYTHON_EXECUTABLE)) -B \
-  $(call sh_quote,$(TOPIC_DIR)/perf/util/inspect_binary.py) --nm $(call sh_quote,$(NM_EXECUTABLE))
+  $(call sh_quote,$(TOPIC_DIR)/perf/util/inspect_binary.py) --nm $(call sh_quote,$(NM_EXECUTABLE)) \
+  $(if $(filter v2 v3,$(FPFH_SOURCE_VERSION)),--unified-bins) \
+  $(if $(filter v3,$(FPFH_SOURCE_VERSION)),--lane-sums)
 define check_weighting
 @$(RUN_COMMAND) --phase symbol --label $(call sh_quote,$(TOPIC)/$(1)) $(PREVIEW_OPTION) \
   --log $(call sh_quote,$(TOPIC_LOG_ROOT)/weighting-symbol-$(1).log) -- \
@@ -49,8 +55,13 @@ CASE_DIR := $(TOPIC_DIR)/test/src/case
 PCL_TEST_DIR := $(PCL_SOURCE_ROOT)/test
 GTEST_ROOT := $(DEPENDENCY_INSTALL_ROOT)/gtest
 TEST_SOURCES := $(PCL_TEST_DIR)/features/test_fpfh_weighting.cpp \
-  $(CASE_DIR)/test_weighted_bins.cpp $(CASE_DIR)/test_empty_neighbors.cpp
+  $(CASE_DIR)/test_weighted_bins.cpp $(CASE_DIR)/test_empty_neighbors.cpp \
+  $(CASE_DIR)/test_variable_bins.cpp
+ifneq ($(filter v2 v3,$(FPFH_SOURCE_VERSION)),)
+RVV_TEST_SOURCE := $(CASE_DIR)/test_variable_rvv.cpp
+else
 RVV_TEST_SOURCE := $(CASE_DIR)/test_rvv_guard.cpp
+endif
 PROGRAM_SOURCES_compiler-auto-vec := $(TEST_SOURCES) $(WEIGHTING_SOURCE)
 PROGRAM_SOURCES_rvv := $(PROGRAM_SOURCES_compiler-auto-vec) $(RVV_TEST_SOURCE)
 
@@ -93,6 +104,7 @@ list-benches:
 TOPIC_HELP := $(TOPIC_VERSION_HELP) '  make list-benches       List the FPFH benchmark ID' \
   '  make perf-build         Build the weighted SPFH benchmark for the selected version' \
   '  make perf-check         Check weighted SPFH outputs in QEMU' \
+  '    FPFH_CHECK_PROFILE="B1 B2 B3 ORDER"   Check a selected bin and row-order profile' \
   '  make perf-asm           Inspect the linked weighting path and hot functions' \
   '  make check-board        Check physical RVV board and CPU affinity over SSH' \
   '  make board-benchmark    Build, deploy, measure paired rounds and show the report' \

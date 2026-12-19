@@ -1,0 +1,143 @@
+diff --git a/features/include/pcl/features/impl/fpfh.hpp b/features/include/pcl/features/impl/fpfh.hpp
+index 41b0772..d515f9b 100644
+--- a/features/include/pcl/features/impl/fpfh.hpp
++++ b/features/include/pcl/features/impl/fpfh.hpp
+@@ -45,7 +45,113 @@
+ #include <pcl/common/point_tests.h> // for pcl::isFinite
+ #include <pcl/features/pfh_tools.h>
+ 
++#if defined(__RVV10__)
++#include <riscv_vector.h>
++#endif
++
++#include <cstddef> // for std::ptrdiff_t
+ #include <set> // for std::set
++#include <type_traits> // for std::common_type_t
++
++#if defined(__RVV10__)
++namespace pcl::detail {
++
++// In a column-major matrix, adjacent bins of a row are rows floats apart.
++// Sum rounded float products in neighbor/bin order with a widening reduction.
++inline vfloat64m1_t
++accumulateFPFHSegmentRVV(const Eigen::MatrixXf& histogram,
++                         const Eigen::Index row,
++                         const float weight,
++                         float* output,
++                         vfloat64m1_t sum)
++{
++  const Eigen::Index rows = histogram.rows();
++  const Eigen::Index bins = histogram.cols();
++  const std::ptrdiff_t stride = static_cast<std::ptrdiff_t>(rows * sizeof(float));
++  for (Eigen::Index bin = 0; bin < bins;) {
++    const std::size_t vl =
++        __riscv_vsetvl_e32m2(static_cast<std::size_t>(bins - bin));
++    const vfloat32m2_t source =
++        __riscv_vlse32_v_f32m2(histogram.data() + row + bin * rows, stride, vl);
++    const vfloat32m2_t contribution = __riscv_vfmul_vf_f32m2(source, weight, vl);
++    const vfloat32m2_t accumulated = __riscv_vle32_v_f32m2(output + bin, vl);
++    sum = __riscv_vfwredosum_vs_f32m2_f64m1(contribution, sum, vl);
++    __riscv_vse32_v_f32m2(output + bin,
++                          __riscv_vfadd_vv_f32m2(accumulated, contribution, vl),
++                          vl);
++    bin += static_cast<Eigen::Index>(vl);
++  }
++  return sum;
++}
++
++inline void
++normalizeFPFHSegmentRVV(float* output, const Eigen::Index bins, const vfloat64m1_t sum)
++{
++  const double total = __riscv_vfmv_f_s_f64m1_f64(sum);
++  const double scale = total == 0.0 ? total : 100.0 / total;
++  for (Eigen::Index bin = 0; bin < bins;) {
++    const std::size_t vl =
++        __riscv_vsetvl_e32m2(static_cast<std::size_t>(bins - bin));
++    const vfloat32m2_t values = __riscv_vle32_v_f32m2(output + bin, vl);
++    const vfloat64m4_t wide = __riscv_vfwcvt_f_f_v_f64m4(values, vl);
++    const vfloat64m4_t scaled = __riscv_vfmul_vf_f64m4(wide, scale, vl);
++    __riscv_vse32_v_f32m2(output + bin,
++                          __riscv_vfncvt_f_f_w_f32m2(scaled, vl),
++                          vl);
++    bin += static_cast<Eigen::Index>(vl);
++  }
++}
++
++inline bool
++weightFPFHSignatureVariableRVV(const Eigen::MatrixXf& hist_f1,
++                               const Eigen::MatrixXf& hist_f2,
++                               const Eigen::MatrixXf& hist_f3,
++                               const pcl::Indices& indices,
++                               const std::vector<float>& dists,
++                               Eigen::VectorXf& fpfh_histogram)
++{
++  const Eigen::Index rows = hist_f1.rows();
++  const Eigen::Index bins_f1 = hist_f1.cols();
++  const Eigen::Index bins_f2 = hist_f2.cols();
++  const Eigen::Index bins_f3 = hist_f3.cols();
++  if (Eigen::MatrixXf::IsRowMajor || indices.size() != dists.size() ||
++      bins_f1 <= 0 || bins_f2 <= 0 || bins_f3 <= 0 ||
++      hist_f2.rows() != rows || hist_f3.rows() != rows)
++    return false;
++
++  using RowIndex = std::common_type_t<pcl::index_t, Eigen::Index>;
++  for (const auto index : indices) {
++    if (index < 0 || static_cast<RowIndex>(index) >= static_cast<RowIndex>(rows))
++      return false;
++  }
++
++  const Eigen::Index bins_f12 = bins_f1 + bins_f2;
++  fpfh_histogram.setZero(bins_f12 + bins_f3);
++  float* const output_f1 = fpfh_histogram.data();
++  float* const output_f2 = output_f1 + bins_f1;
++  float* const output_f3 = output_f1 + bins_f12;
++  const vfloat64m1_t zero = __riscv_vfmv_s_f_f64m1(0.0, 1);
++  vfloat64m1_t sum_f1 = zero, sum_f2 = zero, sum_f3 = zero;
++
++  for (std::size_t neighbor = 0; neighbor < indices.size(); ++neighbor) {
++    if (dists[neighbor] == 0.0f)
++      continue;
++
++    const Eigen::Index row = static_cast<Eigen::Index>(indices[neighbor]);
++    const float weight = 1.0f / dists[neighbor];
++    sum_f1 = accumulateFPFHSegmentRVV(hist_f1, row, weight, output_f1, sum_f1);
++    sum_f2 = accumulateFPFHSegmentRVV(hist_f2, row, weight, output_f2, sum_f2);
++    sum_f3 = accumulateFPFHSegmentRVV(hist_f3, row, weight, output_f3, sum_f3);
++  }
++
++  normalizeFPFHSegmentRVV(output_f1, bins_f1, sum_f1);
++  normalizeFPFHSegmentRVV(output_f2, bins_f2, sum_f2);
++  normalizeFPFHSegmentRVV(output_f3, bins_f3, sum_f3);
++  return true;
++}
++
++} // namespace pcl::detail
++#endif
+ 
+ //////////////////////////////////////////////////////////////////////////////////////////////
+ template <typename PointInT, typename PointNT, typename PointOutT> bool
+@@ -110,8 +216,24 @@ template <typename PointInT, typename PointNT, typename PointOutT> void
+ pcl::FPFHEstimation<PointInT, PointNT, PointOutT>::weightPointSPFHSignature (
+     const Eigen::MatrixXf &hist_f1, const Eigen::MatrixXf &hist_f2, const Eigen::MatrixXf &hist_f3,
+     const pcl::Indices &indices, const std::vector<float> &dists, Eigen::VectorXf &fpfh_histogram)
++{
++#if defined(__RVV10__)
++  if (pcl::detail::weightFPFHSignatureVariableRVV(
++          hist_f1, hist_f2, hist_f3, indices, dists, fpfh_histogram))
++    return;
++#endif
++  weightPointSPFHSignatureStandard (
++      hist_f1, hist_f2, hist_f3, indices, dists, fpfh_histogram);
++}
++
++//////////////////////////////////////////////////////////////////////////////////////////////
++template <typename PointInT, typename PointNT, typename PointOutT> void
++pcl::FPFHEstimation<PointInT, PointNT, PointOutT>::weightPointSPFHSignatureStandard (
++    const Eigen::MatrixXf &hist_f1, const Eigen::MatrixXf &hist_f2, const Eigen::MatrixXf &hist_f3,
++    const pcl::Indices &indices, const std::vector<float> &dists, Eigen::VectorXf &fpfh_histogram)
+ {
+   assert (indices.size () == dists.size ());
++
+   // @TODO: use arrays
+   double sum_f1 = 0.0, sum_f2 = 0.0, sum_f3 = 0.0;
+   float weight = 0.0, val_f1, val_f2, val_f3;

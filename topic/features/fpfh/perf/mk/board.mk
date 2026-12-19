@@ -31,6 +31,7 @@ board-benchmark: check-paired-version
 	  $(foreach lib,$(FPFH_RUNTIME_LIBS),--library $(call sh_quote,$(lib))) $(PREVIEW_OPTION)
 
 report report-detail plot print-run-id print-run-dir:
-	@$(board_cmd) $@ $(board_store) $(board_use) $(PREVIEW_OPTION) $(PUBLISH_REPORT_OPTION)
+	@$(board_cmd) $@ $(board_store) $(board_use) $(PREVIEW_OPTION) \
+	  $(if $(filter $(FPFH_CURRENT_VERSION),$(TOPIC_VERSION)),$(PUBLISH_REPORT_OPTION))
 
 plot: export MPLCONFIGDIR ?= $(ROOT)/build/cache/matplotlib

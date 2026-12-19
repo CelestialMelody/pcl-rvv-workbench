@@ -2,6 +2,7 @@
 
 输入为编译模式和测试或性能程序路径。make verify 核对本地入口，
 make perf-asm 还将生产分流和热点写入对应模式的反汇编日志。
+文件说明见 doc/mirror/topic/features/fpfh/perf/util/inspect_binary.py.md。
 """
 
 import argparse
@@ -30,7 +31,7 @@ def inspect(args):
     standard = select(names, 'weightPointSPFHSignatureStandardE', required=args.mode == 'rvv')
     dynamic = symbol_names(args.nm, args.binary, '-D')
     if entry in dynamic or standard in dynamic:
-        raise ValueError('the public entry and Standard must link to the local production object')
+        raise ValueError('the weighting entries must link to the local production object')
     print(f'{args.mode}: local weightPointSPFHSignature in {args.binary}')
     if not args.objdump:
         return
@@ -41,15 +42,33 @@ def inspect(args):
     if standard:
         print(disassemble_function(args.objdump, args.binary, standard))
     if args.mode == 'rvv':
-        hot = entry_asm
-        if helper and helper in entry_asm:
-            helper_asm = disassemble_function(args.objdump, args.binary, helper)
-            print(helper_asm)
-            hot += helper_asm
-        expected = ('vlse32.v', 'vfmacc.vf', 'vfmul.vf', 'vse32.v')
-        missing = [op for op in expected if not re.search(rf'\b{re.escape(op)}\s', hot)]
-        if missing:
-            raise ValueError(f'RVV path is missing expected instructions: {", ".join(missing)}')
+        if args.unified_bins:
+            if helper:
+                raise ValueError('unexpected fixed-bin weighting helper')
+            variable_asm = entry_asm
+            for key in ('weightFPFHSignatureVariableRVV', 'accumulateFPFHSegmentRVV',
+                        'normalizeFPFHSegmentRVV', 'weightFPFHSegmentRVV'):
+                emitted = select(names, key, required=False)
+                if emitted:
+                    helper_asm = disassemble_function(args.objdump, args.binary, emitted)
+                    print(helper_asm)
+                    variable_asm += helper_asm
+            reductions = ('vfwadd.wv', 'vfredosum.vs') if args.lane_sums else ('vfwredosum.vs',)
+            expected = ('vlse32.v', 'vfmul.vf', 'vfadd.vv',
+                        'vfwcvt.f.f.v', 'vfncvt.f.f.w', 'vse32.v', *reductions)
+            missing = [op for op in expected if not re.search(rf'\b{re.escape(op)}\s', variable_asm)]
+            if missing:
+                raise ValueError(f'variable-bin path is missing instructions: {", ".join(missing)}')
+        else:
+            hot = entry_asm
+            if helper and helper in entry_asm:
+                helper_asm = disassemble_function(args.objdump, args.binary, helper)
+                print(helper_asm)
+                hot += helper_asm
+            expected = ('vlse32.v', 'vfmacc.vf', 'vfmul.vf', 'vse32.v')
+            missing = [op for op in expected if not re.search(rf'\b{re.escape(op)}\s', hot)]
+            if missing:
+                raise ValueError(f'RVV path is missing expected instructions: {", ".join(missing)}')
     elif helper:
         raise ValueError('explicit RVV helper is present in the compiler-auto-vec binary')
 
@@ -59,6 +78,8 @@ def main():
     parser.add_argument('--nm', required=True)
     parser.add_argument('--objdump')
     parser.add_argument('--mode', choices=('compiler-auto-vec', 'rvv'), required=True)
+    parser.add_argument('--unified-bins', action='store_true')
+    parser.add_argument('--lane-sums', action='store_true')
     parser.add_argument('binary')
     args = parser.parse_args()
     try:

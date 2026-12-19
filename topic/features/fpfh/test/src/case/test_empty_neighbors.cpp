@@ -1,3 +1,4 @@
+// 文件说明：doc/mirror/topic/features/fpfh/test/src/case/test_empty_neighbors.cpp.md
 // 用已分配的输出核对空邻域和全零距离的重置。make verify TOPIC=features/fpfh。
 #include "estimator.hpp"
 

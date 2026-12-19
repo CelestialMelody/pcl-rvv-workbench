@@ -1,3 +1,4 @@
+// 文件说明：doc/mirror/topic/features/fpfh/test/src/case/test_weighted_bins.cpp.md
 // 用可手算的错序行和零距离邻居核对 33 个输出箱。make verify TOPIC=features/fpfh。
 #include "estimator.hpp"
 
