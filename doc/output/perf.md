@@ -88,7 +88,7 @@
 [^collector]: [主机采集器的样本接收、校验与写盘](../../util/lib/python/perf/board.py)
 [^workflow]: [主机工作流的采样计划、汇总校验和离线读取](../../topic/common/rvv-point-kernel/perf/util/workflow.py)
 [^bench-entry]: [测量程序的预热、计时和正确性检查](../../topic/common/rvv-point-kernel/perf/include/xyz_bench.hpp)
-[^testing-policy]: [主题性能测量与接入规则](../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与接入)
+[^testing-policy]: [主题性能测量与接入规则](../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与测试接入)
 [^timer]: [目标硬件计时器](../../util/lib/cpp/perf/timer.hpp)
 [^summarizer]: [配对分组、每点耗时及中位数实现](../../util/lib/python/perf/summary.py)
 [^summary-cli]: [本机复算命令的输入与原子写回](../../util/perf/summarize.py)

@@ -164,4 +164,4 @@ rm -rf -- "<workbench>/build/pcl/rvv" \
 [^compile-guide]: [PCL 测试的模板编译、共享库与符号绑定](compilation.md)
 [^warnings]: [PCL 编译告警与 OpenMP 指令核对](warnings.md)
 [^command-wrapper]: [终端阶段结果、完整日志与退出状态](../../../util/env/command.sh)
-[^test-policy]: [正确性验证和性能采样边界](../../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与接入)
+[^test-policy]: [正确性验证和性能采样边界](../../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与测试接入)

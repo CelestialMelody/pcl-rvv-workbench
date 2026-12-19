@@ -614,4 +614,4 @@ file "${RV_INSTALL_DIR}"/pcl-riscv/lib/libpcl_common.so*
 
 ## 参考资料
 
-[^current-baseline]: [基线、指令集和性能测量范围](../../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与接入)
+[^current-baseline]: [基线、指令集和性能测量范围](../../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与测试接入)

@@ -32,4 +32,4 @@ python3 util/mk/record_command.py --check --output build/command-demo/sample.o.c
 
 [^command-record]: [命令文本生成、比较和替换](../../../../util/mk/record_command.py)
 [^make-build]: [构建中的命令记录与头依赖](../../mk/topic.mk.md#检查与增量构建)
-[^make-tutorial]: [按对象跟踪命令及链接集合](../../../topic/topic-make/tutorial.md#命令记录与链接集合)
+[^make-tutorial]: [按对象跟踪命令及链接集合](../../../topic/topic-make/build.md#命令记录与链接集合)

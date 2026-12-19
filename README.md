@@ -21,6 +21,8 @@
 make help
 ```
 
+- [从 Make 命令到板卡报告和图表](doc/topic/topic-make/tutorial.md)以法线平面内点计数为例，依次讲解[构建](doc/topic/topic-make/build.md)、[实板采集](doc/topic/topic-make/board-benchmark.md)、[报告复算](doc/topic/topic-make/report.md)和[离线绘图](doc/topic/topic-make/plot.md)。
+
 ### 主题命令
 
 - 点字段主题比较 AoS 点记录的跨步和索引读写，封装逐字段与分段辅助函数供调用方选择。[主题命令](topic/common/rvv-point-kernel/doc/run-command.md) · [单项测试](topic/common/rvv-point-kernel/doc/test-command.md) · [实现说明](doc/topic/common/rvv-point-kernel/tutorial.md) · [成果报告](doc/topic/common/rvv-point-kernel/report.md)

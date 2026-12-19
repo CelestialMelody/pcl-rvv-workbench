@@ -37,5 +37,5 @@ make verify TOPIC=common/rvv-point-kernel DRY_RUN=1
 [^point-make]: [点字段主题声明的模式和验证入口](../topic/common/rvv-point-kernel/Makefile.md)
 [^input-check]: [输入路径、工具及输出目录检查](../util/mk/check_inputs.py.md)
 [^command-record]: [编译与链接命令记录的比较方式](../util/mk/record_command.py.md)
-[^make-tutorial]: [逐文件编译、链接及头依赖的跨文件教程](../../topic/topic-make/tutorial.md)
+[^make-tutorial]: [逐文件编译、链接及头依赖的跨文件教程](../../topic/topic-make/build.md)
 [^command-runner]: [日志与子进程退出状态的处理](../util/command/run.py.md)

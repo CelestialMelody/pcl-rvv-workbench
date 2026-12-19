@@ -23,6 +23,6 @@
 
 [^timer]: [硬件检查与 C++ 单调时钟计时](../../../../../../util/lib/cpp/perf/timer.hpp)
 [^shared-build]: [验证规则对 QEMU 环境的设置](../../../../mk/topic.mk.md#验证程序)
-[^board-test-policy]: [性能测量与接入准则](../../../../../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与接入)
+[^board-test-policy]: [性能测量与接入准则](../../../../../../.agents/skills/pcl-workbench-validation/SKILL.md#性能测量与测试接入)
 [^stride-test]: [跨步 xyz 加载的测试、样本与计时范围](../../../../../topic/common/rvv-point-kernel/tutorial.md#从样本到图)
 [^sample-output]: [逐行样本的计时字段与统计单位](../../../../../output/perf.md)
