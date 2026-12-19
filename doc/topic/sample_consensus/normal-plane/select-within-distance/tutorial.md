@@ -40,6 +40,8 @@ $$
 
 ## 输入约定与归一化
 
+选点是一次独立调用。上游法线平面模型的 SSE4.1 和 AVX2 分支只加速计数，选点仍逐点调用 `getAngle3D()`。当前 RVV 选点另有向量循环，直接使用单位方向，按序写出命中下标和残差。[^ordinary]<sup>,</sup>[^kernel]。[计数主循环与尾段](deferred/input-domain-recheck.md#计数主循环与尾段)
+
 - **平面方向。** PCL 的模型文档要求 $(a,b,c)$ 表示单位方向。RANSAC 从采样点生成系数时会把叉积除以长度。手工传入同一平面的缩放系数时，要把四个系数都除以前三项的长度，保持原来的平面位置。[^model]<sup>,</sup>[^plane-fit]。
 - **点法线。** 法线估计一般在上游从协方差求单位方向。`FeatureFromNormals` 也明确采用单位点法线惯例。法线平面模型继承的 `setInputNormals()` 只接收与点云对应的法线云，源码直接保存指针。普通选点在调用 `getAngle3D()` 时临时对两个方向做归一化，因此能按方向比较 `(1,0,1)` 这类有限、非零的非单位法线。[^normal-estimation]<sup>,</sup>[^feature-normals]<sup>,</sup>[^sac-normals]<sup>,</sup>[^angle-source]。
 - **曲率和坐标。** 法线估计的曲率来自最小特征值与特征值之和的比。平面模型的文档规定基础法线权重的范围为 `[0,1]`。普通路径直接代入曲率并用 `double` 加权，几何点积本身仍由 `float` 运算得到。RVV 路径直接读取曲率，按单精度计算加权残差。[^normal-estimation]<sup>,</sup>[^sac-normals]<sup>,</sup>[^ordinary]。
@@ -88,6 +90,8 @@ const auto angle = pcl::getAcuteAngle3DRVV_f32m2(
     __riscv_vfmv_v_f_f32m2(coeff[0], vl), __riscv_vfmv_v_f_f32m2(coeff[1], vl),
     __riscv_vfmv_v_f_f32m2(coeff[2], vl), vl);
 ```
+
+这里广播的是平面的三个固定系数，点法线在调用之前已经装入向量。直接传三个标量也能得到同一组点积，当前保留广播的依据见[选点实测](report.md#法线读取方式的选择)和[两个锐角重载](../../../common/rvv-math/acos/tutorial.md#两个方向怎样传给锐角函数)。
 
 ## 让比较决定掩码
 

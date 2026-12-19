@@ -105,6 +105,8 @@ pcl::rvv_load::indexed_load3_f32m2<
 
 ## 直接使用单位方向
 
+SSE4.1、AVX2 和 RVV 的计数主循环都要求点法线与平面法向已归一化，直接用三分量点积求锐角。普通计数在求角时临时归一化两个方向。[各实现的求角方式](../select-within-distance/deferred/input-domain-recheck.md#计数主循环与尾段)
+
 PCL 将平面前三个系数定义为单位方向。法线估计与原生 SIMD 用例在上游准备点法线。设第 $i$ 项的法线为 $(n_{ix},n_{iy},n_{iz})$，平面的单位方向为 $(a,b,c)$。计数用点积 $t_i$ 和 $u_i$ 求锐角的近似值。$Q$ 是公共数学函数使用的拟合多项式。[^model]<sup>,</sup>[^acute]<sup>,</sup>[^rvv-count]。[输入约定与兼容范围](../select-within-distance/tutorial.md#输入约定与归一化)
 
 $$
@@ -113,7 +115,7 @@ u_i = \max(0,1-|t_i|),\qquad
 \theta_i \approx \sqrt{u_i}\,Q(u_i).
 $$
 
-计数直接把三个平面分量传给接受标量的锐角重载。用 `vfmul.vf` 和两次 `vfmacc.vf` 算点积，可以省去把系数复制到所有通道的三个向量，为分段加载留出寄存器。有限点积才进行上式中的截断，非有限项仍产生 NaN 角度。[^rvv-count]<sup>,</sup>[^acute]。
+计数直接把三个平面分量传给接受标量的锐角重载。用 `vfmul.vf` 和两次 `vfmacc.vf` 算点积，源码无需显式广播三个系数。实际寄存器分配要看完整循环的反汇编。有限点积才进行上式中的截断，非有限项仍产生 NaN 角度。[^rvv-count]<sup>,</sup>[^acute]。[与选点的传参对照](../../../common/rvv-math/acos/tutorial.md#两个方向怎样传给锐角函数)
 
 ```cpp
 const auto angle = pcl::getAcuteAngle3DRVV_f32m2(
@@ -139,6 +141,8 @@ const auto abs_distance = __riscv_vfsgnjx_vv_f32m2(distance, distance, vl);
 普通路径的加权求和也会用融合乘加。目标构建先算双精度几何项，再用 `fmadd.d` 加入角度项。上面的向量代码先算单精度角度项，再融合几何项。即使两边都融合了，也要检查最终计数和具体下标。[固定阈值用例](../../../../../topic/sample_consensus/normal-plane/count-within-distance/doc/test-command.md#固定阈值下的内点数) · [下标 106 的计算](../select-within-distance/tutorial.md#为什么要把阈值固定下来)
 
 ## 累加掩码并处理尾段
+
+例如要统计 9 个点，SSE4.1 计算两组 4 点，AVX2 计算一组 8 点，两者都把最后 1 点交给普通计数。最后一点随普通求角执行归一化。RVV 则按剩余点数设置 `vl`，末批继续用同一套向量公式。[尾段分流与输入约定](../select-within-distance/deferred/input-domain-recheck.md#计数主循环与尾段)
 
 `vmflt` 比较每项的残差与 `float_threshold`，产生掩码 `within`。`vcpop.m` 将掩码中的 1 计入 `count`。两项示例使 `i` 增加 2，`count` 增加 1。即使同一段全是外点，也要推进 `i`。[^rvv-count]<sup>,</sup>[^rvv]。
 

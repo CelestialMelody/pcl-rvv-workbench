@@ -1,5 +1,7 @@
 # 运行法线平面内点计数验证
 
+- [Make 流程总览](../../../../../doc/topic/topic-make/tutorial.md)用本主题的连续访问任务串起[构建与验证](../../../../../doc/topic/topic-make/build.md)、[实板采集](../../../../../doc/topic/topic-make/board-benchmark.md)、[报告复算](../../../../../doc/topic/topic-make/report.md)和[绘图](../../../../../doc/topic/topic-make/plot.md)。
+
 ## 准备
 
 - 从工作台根目录运行。沿用交叉工具链、QEMU、PCL 支撑安装与依赖配置。本主题用 GNU `patch` 生成 PCL 实现头的构建副本。Make 读取 `PATCH`，默认从 `PATH` 查找 `patch`。[工作台配置](../../../../../README.md#配置与预览)
@@ -121,17 +123,19 @@ done
 ## 回看样本和重绘
 
 - 省略 `RUN_ID` 时，`BENCH` 和 `COUNT_VERSION` 共同选择对应任务和版本的最近一次采样尝试。`report-detail` 核对样本并输出逐轮统计，`plot` 同时导出单次调用耗时和配对加速比。通过下方的 `bench` 选择已采样的任务，任务名可用 `make list-benches` 查阅。
+- 下例用 `PUBLISH_REPORT=0` 只重绘批次内的图，会替换该批次的同名图。要保留原图，可[在副本中重绘](../../../../../doc/topic/topic-make/plot.md#在副本中重绘)。
 
 ```bash
 topic=sample_consensus/normal-plane/count-within-distance
 bench=count-contiguous
 version=pcl
 run_id=$(make -s print-run-id TOPIC="$topic" BENCH="$bench" COUNT_VERSION="$version")
+make report TOPIC="$topic" BENCH="$bench" COUNT_VERSION="$version" RUN_ID="$run_id"
 make report-detail TOPIC="$topic" BENCH="$bench" COUNT_VERSION="$version" RUN_ID="$run_id"
-make plot TOPIC="$topic" BENCH="$bench" COUNT_VERSION="$version" RUN_ID="$run_id"
+make plot TOPIC="$topic" BENCH="$bench" COUNT_VERSION="$version" RUN_ID="$run_id" PUBLISH_REPORT=0
 ```
 
-- 发布正式报告的附件时，给现行源码或默认补丁构建对应批次的重绘命令加 `PUBLISH_REPORT=1`。主题的 `perf/report/<BENCH>/` 保存脱敏简报，正文旁的 `doc/topic/<TOPIC>/img/<BENCH>/` 保存论文版 SVG。历史补丁的重绘输出保存在该运行目录。[发布板卡证据](../../../../../doc/output/perf.md#发布板卡证据)
+- `PUBLISH_REPORT` 默认是 `1`。使用 `COUNT_VERSION=pcl` 或当前默认补丁版本时，省略 `PUBLISH_REPORT=0` 会同时更新报告附件。可先用 [`DRY_RUN=1` 预览位置](../../../../../doc/topic/topic-make/plot.md#重绘会改动哪些文件)。主题的 `perf/report/<BENCH>/` 保存脱敏简报，正文旁的 `doc/topic/<TOPIC>/img/<BENCH>/` 保存论文版 SVG。历史补丁的重绘输出保存在该运行目录。[发布板卡证据](../../../../../doc/output/perf.md#发布板卡证据)
 
 - 默认产物位于 `log/topic/<TOPIC>/<run_id>/board/`。从 `sample.jsonl` 查询逐轮输入和耗时，从 `context.json` 查询版本、源码校验值、设备和编译条件，从 `summary.json` 查询配对统计。在 `plot/paper/` 和 `plot/detail/` 查看两个版式。
 - 默认档位在左子图按离散位置显示向量段边界，右子图按实际规模显示趋势，两个子图都显示 16、32 项作为对照。完整逐轮结果可用 `report-detail` 查阅。[^plot]

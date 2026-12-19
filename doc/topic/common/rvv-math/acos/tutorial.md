@@ -128,6 +128,23 @@
 
 在这项锐角计时中，普通函数 `acute_auto()` 调用 `clamped_dot()`，源码已经写了两次 `std::fma`。目标程序里的两条 `fmadd.s` 与这个顺序一致。编译器对普通表达式的隐式融合开关不会拆开显式调用。法线平面里的普通加权求和则由编译器决定是否融合。[固定阈值的影响](../../../sample_consensus/normal-plane/select-within-distance/tutorial.md#为什么要把阈值固定下来)
 
+### 两个方向怎样传给锐角函数
+
+先确认两个方向都已单位化，再根据第二个方向在本批内是否相同选择重载。若长度没有保证，见[一般方向的求角条件](deferred/non-unit-directions.md)。
+
+法线平面计数和选点都先把一批点法线读成 `nx、ny、nz` 三个向量。两处的平面方向 `(a,b,c)` 都固定，区别在于传给 `getAcuteAngle3DRVV_f32m2` 的后三个方向分量怎样表示。
+
+| 传参方式 | 以 x 分量为例 | 点积使用的指令 |
+| --- | --- | --- |
+| [计数直接传标量](../../../sample_consensus/normal-plane/count-within-distance/tutorial.md#直接使用单位方向) | `a` 是所有活跃通道共用的 `float` | `vfmul.vf` 和两次 `vfmacc.vf` |
+| [选点先广播](../../../sample_consensus/normal-plane/select-within-distance/tutorial.md#用一次索引加载取齐字段) | `x2 = __riscv_vfmv_v_f_f32m2(a, vl)`，每个活跃通道都有 `x2[i] = a` | `vfmul.vv` 和两次 `vfmacc.vv` |
+
+同样广播 `b、c` 后，向量重载每个通道计算的点积与标量重载相同。若每个点要与各自不同的第二个方向配对，就需要为各通道分别提供方向分量。
+
+广播只复制系数，不改变方向长度。两个重载共用反余弦多项式，但下面的截断写法不同，比较传参开销时要固定截断方式。
+
+计数只汇总掩码中置位的个数，选点还要保留原下标和残差以便压缩和写回。同时需要保留哪些值、寄存器够不够用，取决于编译器怎样安排整个循环。已有 [计数对照](../../../sample_consensus/normal-plane/count-within-distance/report.md#字段读取方式的选择)和[选点对照](../../../sample_consensus/normal-plane/select-within-distance/report.md#法线读取方式的选择)在同一板上得到不同选择。
+
 ### 保留非有限点积
 
 - 直接执行 `vfmin(abs_dot, 1)` 时，若 `abs_dot` 为 NaN，指令会返回另一个操作数 `1`，于是 `acos(1)` 得到零弧度。对 `u=1−abs_dot` 直接执行 `vfmax(u, 0)` 也会把 NaN 变成 `0`。这两种写法都会让 NaN 法线产生一个有限的零锐角[^rvv-minmax]。

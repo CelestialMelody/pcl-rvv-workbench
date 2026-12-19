@@ -4,6 +4,10 @@ PCL 的 `SampleConsensusModelSphere::countWithinDistance()` 接收球心、半�
 
 ## 普通路径
 
+这里的 `SACMODEL_SPHERE` 只读取点坐标，不读取点法线，也不调用角度函数。点到球心的长度用于判断球壳，不能先把坐标差单位化。
+
+另一个模型 `SACMODEL_NORMAL_SPHERE` 还要比较点法线与径向量的夹角，见[法线球的判定例子](../../../common/rvv-math/acos/deferred/non-unit-directions.md#法线球的判定例子)。
+
 构造模型时可以给出有效的点下标。整云模式生成连续索引。公开入口先验证模型系数和用户设置的限制，然后选择对应架构的实现。普通计数通过 `(*indices_)[i]` 取得点下标，再从 `input_` 读对应的坐标。索引向量中出现两次的下标会参与两次判定。[^api]
 
 对球心 $c$、半径 $r$、非负阈值 $t$，先求点 $p$ 的平方距离 $d^2=\lVert p-c\rVert^2$。计算内界 $L$ 时，若 $r\le t$ 则取零，其余情况为 $(r-t)^2$。外界 $U=(r+t)^2$。这让循环可以用平方距离比较。普通路径用双精度求界限，再将两个界限转为 `float`。在闭区间 $[L,U]$ 内时计数加一。[^api]

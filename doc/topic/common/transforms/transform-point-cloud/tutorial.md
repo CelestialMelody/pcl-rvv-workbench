@@ -107,6 +107,8 @@ if constexpr (std::is_same_v<Scalar, float> && std::is_standard_layout_v<PointT>
 
 满足布局和矩阵要求后，稠密且至少有 16 点的整云进入向量循环。短云、双精度矩阵和非稠密输入按普通路径处理。[边界用例](../../../../../topic/common/transforms/transform-point-cloud/doc/test-command.md#短输入和回退) · [布局用例](../../../../../topic/common/transforms/transform-point-cloud/doc/test-command.md#坐标区与对齐)
 
+非稠密输入中，无效点所占比例和分布会影响普通循环能跳过多少工作。[非稠密路径的复验条件](deferred/non-dense.md)
+
 ```cpp
 const std::size_t n = cloud_out.size ();
 const auto* src_base = cloud_in.data ();
