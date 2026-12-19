@@ -1,0 +1,32 @@
+Plane inlier count: installed PCL library before and after adoption
+Milk-V(M1) Jupiter, CPU 4, Linux 6.6.63, VLEN 256, performance governor, 1.6 GHz
+GCC 16.1.1, Eigen 5.0.1, Release -O3 -DNDEBUG, rv64gcv_zvl256b, lp64d
+Both PCL library builds enable __RVV10__; the earlier library uses ordinary C++ for plane count.
+The adopted library uses explicit RVV. Both are pre-instantiated, with matching plane compilation flags.
+Each sample times the full public count call. Input and checks are outside the timer.
+6 paired batches, 220 samples, 5 rounds and 5 warmup calls; axis: 200 timed calls, others: 30.
+Times are medians in us/call; speedups are within-round ordinary/RVV medians and observed extremes.
+
+benchmark              indices   inliers   ordinary us        RVV us   speedup           min..max
+axis-identity            65536     17296       678.209       324.188    2.0920   2.0825..  2.1043
+axis-adjacent-swap       65536     17296       678.253       363.666    1.8644   1.8628..  1.8698
+identity                    64        39      0.805567        0.5875    1.3795   1.3688..  3.8354
+identity                  1024       615       11.7432       6.69313    1.7637   1.6961..  2.7667
+identity                 65536     39322       714.054       406.113    1.7546   1.6015..  1.8047
+identity                262144    157287       2851.29       1594.38    1.7893   1.7176..  1.8068
+identity               1000000    600000       10837.6       5979.24    1.8162   1.8081..  1.8261
+ordered-subset              64        39      0.833333      0.579167    1.3953   1.3434..  1.5121
+ordered-subset            1024       615       11.8973        8.3723    1.4336   1.4145..  1.6363
+ordered-subset           65536     39322       803.978       1040.72    0.7801   0.7370..  0.8250
+ordered-subset          262144    157287       3226.11       4837.14    0.6670   0.6643..  0.6681
+ordered-subset         1000000    600000       12265.7       19406.4    0.6310   0.6267..  0.6334
+shuffled-subset             64        38      0.809733      0.566667    1.4216   1.3783..  1.4546
+shuffled-subset           1024       614       26.7711       22.1822    1.2426   0.9921..  1.2875
+shuffled-subset          65536     39409       13825.5       13470.1    1.0280   1.0208..  1.0303
+shuffled-subset         262144    157292         57083         55802    1.0231   1.0165..  1.0246
+shuffled-subset        1000000    600108        225667        220990    1.0218   1.0172..  1.0231
+boundary-mixed              64        40      0.805533      0.590267    1.3598   1.3177..  1.4090
+boundary-mixed            1024       640       11.6057         6.632    1.7577   1.7191..  1.7786
+boundary-mixed           65536     40960       721.246       405.425    1.7708   1.6667..  1.7874
+boundary-mixed          262144    163840        2844.8       1631.49    1.7423   1.7281..  1.7759
+boundary-mixed         1000000    625000       10840.7       6033.05    1.7948   1.7705..  1.8047

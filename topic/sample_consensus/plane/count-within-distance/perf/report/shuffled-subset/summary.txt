@@ -1,0 +1,39 @@
+==============================================================================
+ Plane inlier count – shuffled-subset
+==============================================================================
+
+Context
+  version                  v3
+  implementation           RVV, corrected distance and segment gather
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 6 rounds, 30 timed and 5 warmup calls per sample
+
+Summary
+  indices | inliers | rounds | auto µs/call | RVV µs/call | auto/RVV |           min..max
+  --------+---------+--------+--------------+-------------+----------+-------------------
+        8 |       5 |      6 |     0.236817 |    0.297917 | 0.80195x | 0.72643x..0.88945x
+       15 |       9 |      6 |       0.3146 |     0.29655 |  1.0631x |   1.0185x..1.0861x
+       16 |      10 |      6 |     0.307633 |    0.308333 |  1.0176x |   0.94759x..1.119x
+       17 |       9 |      6 |     0.354867 |    0.372917 |  0.9547x | 0.88409x..0.98453x
+       64 |      38 |      6 |     0.768767 |     0.53265 |  1.4598x |   1.3899x..1.4922x
+      256 |     159 |      6 |      2.63405 |     1.53682 |  1.7137x |     1.636x..1.762x
+     1024 |     614 |      6 |      26.3898 |     21.4787 |   1.229x |   1.1524x..1.3105x
+     8192 |    4902 |      6 |      966.893 |     979.965 | 0.96911x |  0.92568x..1.1306x
+    65536 |   39409 |      6 |      13794.4 |     13433.7 |   1.027x |   1.0261x..1.0306x
+   262144 |  157292 |      6 |      56889.9 |     55505.9 |  1.0234x |    1.021x..1.0275x
+  1000000 |  600108 |      6 |       227567 |      222129 |  1.0231x |   1.0167x..1.0364x
+
+Note
+  • PointXYZI, Odd indices are shuffled and every 17th entry (starting at 16)
+    repeats its predecessor.
+  • Timer covers each public virtual count call, model validation, all
+    coordinate loads and count reduction.
+  • Cloud, indices, coefficients, independent expected count, warmup and
+    output checks are outside the timer.
+  • Speedups pair ordinary and explicit RVV within each round. Ranges show
+    observed extremes.

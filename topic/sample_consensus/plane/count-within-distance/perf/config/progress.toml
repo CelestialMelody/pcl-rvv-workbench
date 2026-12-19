@@ -1,0 +1,4 @@
+# 板卡采集器用这些名称显示当前测量方法。
+# 说明见 doc/mirror/topic/sample_consensus/plane/count-within-distance/perf/config/progress.toml.md。
+compiler-auto-vec = "Ordinary C++"
+rvv = "Explicit RVV"
