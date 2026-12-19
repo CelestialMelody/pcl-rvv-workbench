@@ -1,0 +1,7 @@
+--- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_sphere.hpp
++++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_sphere.hpp
+@@ -405,3 +405,3 @@
+     vfloat32m2_t v_pz;
+-    pcl::rvv_load::indexed_load3_f32m2<
++    pcl::rvv_load::indexed_load3_fields_f32m2<
+         PointT, Layout::kX, Layout::kY, Layout::kZ>(

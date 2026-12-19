@@ -18,6 +18,10 @@ if (!data.correct(method.name))
 
 - `iterations` 次完整遍历在同一个计时窗口内。校验通过且耗时为正时，程序输出一行含 `total_ns` 的 JSON。校验或运行错误返回 1，参数不合法返回 2。样本的字段和统计口径见结果说明[^source]<sup>,</sup>[^output]。
 
+**研究输入的样本**
+
+- 显式索引研究构建调用自己的规模与边界检查，并继续使用同一 `measure()`。当数据类型声明 `record_index_context` 时，计时结束并验证 XYZ 后追加点型、记录大小、对齐、XYZ 偏移、顺序、种子和原始点号摘要。
+
 ## 参考资料
 
 [^source]: [共用程序入口、计时和样本输出](../../../../../../../topic/common/rvv-point-kernel/perf/include/xyz_bench.hpp)

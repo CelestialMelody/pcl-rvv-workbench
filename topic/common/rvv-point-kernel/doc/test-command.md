@@ -1,5 +1,17 @@
 # 点字段测试的单项验证命令
 
+## 主机汇总与板端协议
+
+从工作台根目录运行。用合成样本核对默认矩阵、可选 indexed、单批与联合复测、重复组和错误来源。协议测试在主机检查两程序与三程序的文件接收、模式分派、回放文件和资源清理。
+
+```bash
+make access-tests TOPIC=common/rvv-point-kernel TOPIC_VERSION=pcl
+```
+
+[汇总负例](../../../../doc/mirror/topic/common/rvv-point-kernel/perf/test/test_access_results.py.md) · [协议用例](../../../../doc/mirror/topic/common/rvv-point-kernel/perf/test/test_access_protocol.py.md) · [目标程序验证](run-command.md#点字段访问矩阵)
+
+## 读写接口用例
+
 **在哪里执行**
 
 - 在工作台根目录按要检查的行为选择并复制一个代码块。各条命令显式选择点字段主题，可在使用其他默认主题的工作副本中直接复制[^topic-defaults]。

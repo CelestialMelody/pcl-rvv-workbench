@@ -120,21 +120,25 @@ def measure(command, env):
         process.stdout.close()
 
 
-def collect(board, lengths):
+def collect(board, lengths, modes=MODES, allow_trace=False):
     cpu = board['cpu']
     affinity = ['taskset', '-c', str(cpu)]
-    if (not isinstance(lengths, dict) or tuple(lengths)[:len(MODES)] != MODES or
+    if (not isinstance(lengths, dict) or tuple(lengths)[:len(modes)] != modes or
             any(type(value) is not int or value <= 0 for value in lengths.values()) or
-            any(not re.fullmatch(r'lib/lib[\w.+-]+', name, re.ASCII)
-                for name in tuple(lengths)[len(MODES):])):
+            any(not re.fullmatch(r'lib/lib[\w.+-]+', name, re.ASCII) and
+                not (allow_trace and name == 'data/trace.bin')
+                for name in tuple(lengths)[len(modes):])):
         raise ValueError('invalid deployment file list')
     # 每次连接使用私有目录。支撑库只影响本次启动的进程。
     with tempfile.TemporaryDirectory(prefix='.pcl-rvv-bench-', dir=Path.home()) as directory:
         root = Path(directory)
         env = None
-        if len(lengths) > len(MODES):
+        if any(name.startswith('lib/') for name in lengths):
             (root / 'lib').mkdir()
             env = dict(os.environ, LD_LIBRARY_PATH=str(root / 'lib'))
+        if 'data/trace.bin' in lengths:
+            (root / 'data').mkdir()
+            env = dict(env or os.environ, PCL_POINT_ACCESS_TRACE=str(root / 'data/trace.bin'))
         hashes = {}
         signal.alarm(60)
         for name, length in lengths.items():
@@ -148,13 +152,13 @@ def collect(board, lengths):
                     artifact.write(block)
                     digest.update(block)
                     length -= len(block)
-            if name in MODES:
+            if name in modes:
                 path.chmod(0o700)
             hashes[name] = digest.hexdigest()
         signal.alarm(0)
         # 独立读取本次绑核的向量寄存器位宽，时间区间在各测量进程内。
         board['vlen_bits'] = int(subprocess.check_output(
-            [*affinity, str(root / 'rvv'), '--vlen'], timeout=5, text=True, env=env))
+            [*affinity, str(root / modes[-1]), '--vlen'], timeout=5, text=True, env=env))
         board['environment'] = environment(cpu)
         print(json.dumps({'ready': board, 'deployment': root.name, 'sha256': hashes}), flush=True)
         while True:
@@ -166,7 +170,7 @@ def collect(board, lengths):
             if not request:
                 raise EOFError('controller disconnected')
             mode, method, points, iterations, number, warmup = request.decode('ascii').split()
-            if mode not in MODES:
+            if mode not in modes:
                 raise ValueError('unknown executable')
             measure([*affinity, str(root / mode), '--measure',
                      method, points, iterations, number, warmup], env)
@@ -187,6 +191,11 @@ def main(arguments):
         print(json.dumps(board), flush=True)
     elif mode == 'collect' and len(sizes) == 1:
         collect(board, json.loads(sizes[0]))
+    elif mode == 'collect-study' and len(sizes) == 2:
+        modes = tuple(json.loads(sizes[1]))
+        if modes not in (MODES, ('compiler-auto-vec', 'current', 'field-wise'), ('compiler-auto-vec', 'segment', 'field-wise')):
+            raise ValueError('invalid study executable modes')
+        collect(board, json.loads(sizes[0]), modes, allow_trace=True)
     else:
         raise ValueError('invalid board worker request')
 

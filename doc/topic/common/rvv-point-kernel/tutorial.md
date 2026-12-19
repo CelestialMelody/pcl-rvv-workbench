@@ -2,7 +2,7 @@
 
 - PCL 常用结构体数组（AoS）保存点云。`vector` 中相邻的是整条点记录，例如 `{x0,y0,z0,…}` 后面接 `{x1,y1,z1,…}`。点字段特征（traits）描述每个字段的类型及它在记录内的字节偏移。RVV 读出多个点后，将同一字段放到一个向量里。
 - 本主题用同一批点比较逐字段和分段两种读写方法，并把它们封装为可以单独选择的辅助函数。选择时先看调用方怎样给出点地址，再看点内字段是否相邻。读写原语的测试和计时可作为调用方选择的依据。
-- 执行入口见[主题命令](../../../../topic/common/rvv-point-kernel/doc/run-command.md)。验证结果和实板观察见[成果报告](report.md)。
+- 执行入口见[主题命令](../../../../topic/common/rvv-point-kernel/doc/run-command.md)。四项读写基准见[成果报告](report.md#4-结果)。比较直接顺序、恒等与乱序索引时，可查[七型耗时图和比值图](report.md#直接顺序的七种点型)。
 
 ## 选点方式与字段读写
 
@@ -220,7 +220,7 @@ Jupiter 上的独立测试中，跨步加载有 11/11 档分段更快，索引�
 ## 运行范围与编译合同
 
 - 两项字段特征测试检查点内字段偏移和 32 位字节偏移能表示的最大点索引，由两种构建执行。显式侧另外验证三、四字段读写、字段标签、法线、连续数组和掩码。掩码用例选中块内奇数通道，检查写入值和其余位置的原值[^topic-make]<sup>,</sup>[^masked-store]。
-- `compile_api.cpp` 的 15 项 `static_assert` 随两个模式检查代表类型的字段和布局，包括字段已注册但偏移未对齐的紧凑点型。启用 RVV 时还实例化字段、加载及存储模板[^compile-api]。[按行为查测试及筛选](../../../../topic/common/rvv-point-kernel/doc/test-command.md) · [逐源编译与日志](../../topic-make/tutorial.md)
+- `compile_api.cpp` 的 15 项 `static_assert` 随两个模式检查代表类型的字段和布局，包括字段已注册但偏移未对齐的紧凑点型。启用 RVV 时还实例化字段、加载及存储模板[^compile-api]。[按行为查测试及筛选](../../../../topic/common/rvv-point-kernel/doc/test-command.md) · [逐源编译与日志](../../topic-make/build.md)
 
 ## 性能程序的三种方法
 

@@ -5,6 +5,7 @@
 #pragma once
 
 #include <pcl/point_types.h>
+#include "xyz_index_input.hpp"
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -51,27 +52,74 @@ point_index(std::size_t index, const std::vector<std::uint32_t>& offsets)
   return index;
 }
 
-template <bool Indexed>
+// Built-in XYZ layouts share coordinates but carry different non-XYZ fields.
+template <class PointT>
+PointT
+make_xyz_point(std::size_t index)
+{
+  const float p = static_cast<float>(index);
+  PointT point{};
+  point.x = p + 0.25f;
+  point.y = -(p + 0.5f);
+  point.z = p + 0.75f;
+  point.data[3] = 1.0f;
+  if constexpr (std::is_same_v<PointT, pcl::PointXYZI> ||
+                std::is_same_v<PointT, pcl::PointXYZINormal>)
+    point.intensity = -(p + 1.0f);
+  if constexpr (std::is_same_v<PointT, pcl::PointXYZRGB> ||
+                std::is_same_v<PointT, pcl::PointXYZRGBA> ||
+                std::is_same_v<PointT, pcl::PointXYZRGBNormal>)
+    point.rgba = 0xa5000000u | (static_cast<std::uint32_t>(index) & 0xffffffu);
+  if constexpr (std::is_same_v<PointT, pcl::PointNormal> ||
+                std::is_same_v<PointT, pcl::PointXYZRGBNormal> ||
+                std::is_same_v<PointT, pcl::PointXYZINormal>) {
+    point.normal_x = -p - 2.0f;
+    point.normal_y = p + 3.0f;
+    point.normal_z = -p - 4.0f;
+    point.data_n[3] = 5.0f;
+    point.curvature = p + 6.0f;
+  }
+  return point;
+}
+
+template <bool Indexed, class PointT = Point, IndexOrder Order = IndexOrder::legacy>
 struct LoadData {
+  static constexpr bool record_index_context = Indexed && Order != IndexOrder::legacy;
   using Kernel = std::conditional_t<Indexed,
-      void (*)(const Point*, const std::uint32_t*, std::size_t, float*, float*, float*),
-      void (*)(const Point*, std::size_t, float*, float*, float*)>;
+      void (*)(const PointT*, const std::uint32_t*, std::size_t, float*, float*, float*),
+      void (*)(const PointT*, std::size_t, float*, float*, float*)>;
 
   explicit LoadData(std::size_t n)
   : points(n), x(n + 2, guard), y(n + 2, guard), z(n + 2, guard)
   {
-    if constexpr (Indexed)
-      offsets = make_offsets(n);
-    for (std::size_t i = 0; i < n; ++i) {
-      const float p = static_cast<float>(i);
-      points[i] = Point(p + 0.25f, -(p + 0.5f), p + 0.75f, -(p + 1.0f));
+    if constexpr (Indexed) {
+      if constexpr (record_index_context) {
+        indices = make_point_indices(n, Order);
+        offsets = make_byte_offsets<PointT>(indices, n);
+      }
+      else {
+        // Keep the original benchmark's stride permutation and allocation path.
+        static_assert(std::is_same_v<PointT, Point>);
+        offsets = make_offsets(n);
+      }
     }
+    initialize_points();
+  }
+
+  // A subset may have repeated indices and need not be as long as the cloud.
+  LoadData(std::size_t n, std::vector<std::uint32_t> ids)
+  : points(n), x(ids.size() + 2, guard), y(ids.size() + 2, guard),
+    z(ids.size() + 2, guard), indices(std::move(ids))
+  {
+    static_assert(record_index_context);
+    offsets = make_byte_offsets<PointT>(indices, n);
+    initialize_points();
   }
 
   void run(Kernel extract)
   {
     if constexpr (Indexed)
-      extract(points.data(), offsets.data(), points.size(), x.data() + 1, y.data() + 1, z.data() + 1);
+      extract(points.data(), offsets.data(), offsets.size(), x.data() + 1, y.data() + 1, z.data() + 1);
     else
       extract(points.data(), points.size(), x.data() + 1, y.data() + 1, z.data() + 1);
   }
@@ -84,20 +132,47 @@ struct LoadData {
 
   bool correct(std::string_view method) const
   {
-    return check_field(method, x, &Point::x, 'x') && check_field(method, y, &Point::y, 'y') &&
-           check_field(method, z, &Point::z, 'z');
+    if constexpr (record_index_context) {
+      for (std::size_t i = 0; i < indices.size(); ++i) {
+        if (indices[i] >= points.size() || offsets[i] != indices[i] * sizeof(PointT)) {
+          std::cerr << "index/byte offset mismatch at " << i << '\n';
+          return false;
+        }
+      }
+    }
+    return check_field(method, x, &PointT::x, 'x') && check_field(method, y, &PointT::y, 'y') &&
+           check_field(method, z, &PointT::z, 'z');
+  }
+
+  void write_sample_context(std::ostream& stream, std::string_view point_type) const
+  {
+    static_assert(record_index_context);
+    stream << ",\"point_type\":\"" << point_type << "\",\"point_bytes\":" << sizeof(PointT)
+           << ",\"point_alignment\":" << alignof(PointT)
+           << ",\"xyz_offsets\":[" << offsetof(PointT, x) << ',' << offsetof(PointT, y)
+           << ',' << offsetof(PointT, z) << ']'
+           << ",\"index_order\":\"" << order_name(Order) << "\",\"seed\":" << shuffle_seed
+           << ",\"index_digest\":" << index_digest(indices);
   }
 
 private:
+  void initialize_points()
+  {
+    for (std::size_t i = 0; i < points.size(); ++i)
+      points[i] = make_xyz_point<PointT>(i);
+  }
+
   bool check_field(std::string_view method, const std::vector<float>& output,
-                   float Point::*member, char field) const
+                   float PointT::*member, char field) const
   {
     if (output.front() != guard || output.back() != guard) {
       std::cerr << "output boundary changed: method=" << method << " field=" << field << '\n';
       return false;
     }
-    for (std::size_t i = 0; i < points.size(); ++i) {
-      const float expected = points[point_index<Indexed>(i, offsets)].*member;
+    for (std::size_t i = 0; i < output.size() - 2; ++i) {
+      // The study references the original point IDs, independently of byte offsets.
+      const auto index = record_index_context ? indices[i] : point_index<Indexed>(i, offsets);
+      const float expected = points[index].*member;
       if (output[i + 1] != expected) {
         std::cerr << "field mismatch: method=" << method << " point=" << i << " field=" << field
                   << " expected=" << expected << " actual=" << output[i + 1] << '\n';
@@ -108,12 +183,14 @@ private:
   }
 
   std::vector<std::uint32_t> offsets;
-  std::vector<Point> points;
+  std::vector<PointT> points;
   std::vector<float> x, y, z;
+  std::vector<std::uint32_t> indices;
 };
 
 template <bool Indexed>
 struct StoreData {
+  static constexpr bool record_index_context = false;
   using Kernel = std::conditional_t<Indexed,
       void (*)(Point*, const std::uint32_t*, std::size_t, const float*, const float*, const float*),
       void (*)(Point*, std::size_t, const float*, const float*, const float*)>;

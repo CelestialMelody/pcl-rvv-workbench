@@ -1,0 +1,80 @@
+{
+  "kind": "plane",
+  "groups": [
+    {
+      "group": "repeat-plane-odd-65536",
+      "part": "repeat",
+      "points": 65536,
+      "iterations": 32,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "plane-PointXYZI",
+          "access": "odd",
+          "cloud_points": 131072,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "current",
+            "field-wise"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 0
+        }
+      ],
+      "reason": "historical sparse odd regression"
+    },
+    {
+      "group": "repeat-plane-odd-1048576",
+      "part": "repeat",
+      "points": 1048576,
+      "iterations": 8,
+      "warmup": 1,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "plane-PointXYZI",
+          "access": "odd",
+          "cloud_points": 2097152,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "current",
+            "field-wise"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 0
+        }
+      ],
+      "reason": "million sparse regression and field variance"
+    },
+    {
+      "group": "repeat-plane-stride16",
+      "part": "repeat",
+      "points": 65536,
+      "iterations": 32,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "plane-PointXYZI",
+          "access": "stride16",
+          "cloud_points": 1048576,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "current",
+            "field-wise"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 0
+        }
+      ],
+      "reason": "field-wise candidate large slowdown and current near parity with ordinary"
+    }
+  ]
+}

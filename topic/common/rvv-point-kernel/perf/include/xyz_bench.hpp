@@ -19,7 +19,8 @@ struct Method {
 template <class Data>
 __attribute__((noipa)) bool
 measure(std::string_view benchmark, const Method<Data>& method, std::size_t points,
-        std::size_t iterations, std::size_t round, std::size_t warmup)
+        std::size_t iterations, std::size_t round, std::size_t warmup,
+        std::string_view point_type)
 {
   const workbench::perf::HardwareTimer timer;
   Data data(points);
@@ -38,7 +39,10 @@ measure(std::string_view benchmark, const Method<Data>& method, std::size_t poin
   std::cout << "{\"benchmark\":\"" << benchmark << "\",\"method\":\"" << method.name
             << "\",\"round\":" << round << ",\"points\":" << points
             << ",\"iterations\":" << iterations << ",\"warmup\":" << warmup
-            << ",\"total_ns\":" << elapsed << "}" << std::endl;
+            << ",\"total_ns\":" << elapsed;
+  if constexpr (Data::record_index_context)
+    data.write_sample_context(std::cout, point_type);
+  std::cout << "}" << std::endl;
   return std::cout.good();
 }
 
@@ -52,7 +56,8 @@ parse_count(std::string_view text, std::size_t& value)
 
 template <class Data, std::size_t NumMethods>
 int
-run(std::string_view benchmark, int argc, char** argv, const Method<Data> (&methods)[NumMethods])
+run(std::string_view benchmark, int argc, char** argv, const Method<Data> (&methods)[NumMethods],
+    std::string_view point_type = {})
 try {
   const std::string_view option = argc > 1 ? std::string_view(argv[1]) : std::string_view{};
   if (argc == 2 && option == "--check") {
@@ -84,7 +89,7 @@ try {
         (argc < 7 || parse_count(argv[6], warmup))) {
       for (const auto& method : methods) {
         if (method.name == argv[2])
-          return measure(benchmark, method, points, iterations, round, warmup) ? 0 : 1;
+          return measure(benchmark, method, points, iterations, round, warmup, point_type) ? 0 : 1;
       }
     }
   }

@@ -15,6 +15,10 @@
 ## 参考资料
 
 [^source]: [主题 Makefile 的源文件集合、验证与子 Make](../../../../../topic/common/rvv-point-kernel/Makefile)
-[^make-guide]: [共享 Make 构建规则的教程](../../../../topic/topic-make/tutorial.md)
+[^make-guide]: [共享 Make 构建规则的教程](../../../../topic/topic-make/build.md)
 [^bench-build]: [性能程序的构建与检查](perf/mk/bench.mk.md)
 [^board-build]: [板卡采集与离线目标](perf/mk/board.mk.md)
+
+## 补充研究入口
+
+`access-*` 选择独立矩阵、公开平面或实际近邻捕获程序。既有四个 BENCH 的列表及入口沿用原规则。[构建](perf/mk/access_build.mk.md) · [实验流程](perf/mk/access_workflow.mk.md)

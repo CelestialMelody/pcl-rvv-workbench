@@ -1,0 +1,7 @@
+--- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_plane.hpp
++++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_plane.hpp
+@@ -103,3 +103,3 @@
+   const vuint32m2_t v_off_pt = pcl::rvv_load::byte_offsets_u32m2<PointT> (v_idx, vl);
+-  pcl::rvv_load::indexed_load3_f32m2<
++  pcl::rvv_load::indexed_load3_fields_f32m2<
+       PointT, Layout::kX, Layout::kY, Layout::kZ>(

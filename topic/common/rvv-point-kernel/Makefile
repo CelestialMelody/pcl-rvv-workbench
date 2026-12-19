@@ -20,7 +20,8 @@ PCL_REQUIRED_FILES := $(PCL_INSTALL_ROOT)/include/pcl-1.15/pcl/pcl_config.h \
   $(if $(filter pcl,$(TOPIC_VERSION)),$(addprefix $(PCL_SOURCE_ROOT)/,$(POINT_HEADERS)))
 
 # 每次共享构建规则接收一个程序。性能短命令在子 Make 中选择自己的源与模式。
-BENCHMARKS := $(patsubst bench_%,%,$(basename $(notdir $(wildcard $(TOPIC_DIR)/perf/src/bench_*.cpp))))
+ACCESS_PROGRAMS := bench_access_matrix bench_access_plane bench_access_sphere capture_access_neighbors
+BENCHMARKS := $(filter-out access_matrix access_plane access_sphere,$(patsubst bench_%,%,$(basename $(notdir $(wildcard $(TOPIC_DIR)/perf/src/bench_*.cpp)))))
 BENCH ?= strided_xyz_load
 ifneq ($(words $(BENCH)),1)
 $(error BENCH must name one of $(BENCHMARKS))
@@ -29,7 +30,9 @@ ifeq ($(filter $(BENCHMARKS),$(BENCH)),)
 $(error unknown BENCH '$(BENCH)'; available: $(BENCHMARKS))
 endif
 PROGRAM_NAME := test_point_kernel
-ifneq ($(filter $(addprefix bench_,$(BENCHMARKS)),$(PROGRAM_NAME)),)
+ifneq ($(filter $(ACCESS_PROGRAMS),$(PROGRAM_NAME)),)
+include $(TOPIC_DIR)/perf/mk/access_build.mk
+else ifneq ($(filter $(addprefix bench_,$(BENCHMARKS)),$(PROGRAM_NAME)),)
 include $(TOPIC_DIR)/perf/mk/bench.mk
 else
 ifeq ($(TOPIC_VERSION),v0)
@@ -124,4 +127,5 @@ perf-summary:
 	  --candidate field-wise --candidate segment -- $(call sh_quote,$(call root_path,$(sample_file)))
 
 include $(TOPIC_DIR)/perf/mk/board.mk
+include $(TOPIC_DIR)/perf/mk/access_workflow.mk
 endif

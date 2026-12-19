@@ -25,7 +25,7 @@ make help
 
 ### 主题命令
 
-- 点字段主题比较 AoS 点记录的跨步和索引读写，封装逐字段与分段辅助函数供调用方选择。[主题命令](topic/common/rvv-point-kernel/doc/run-command.md) · [单项测试](topic/common/rvv-point-kernel/doc/test-command.md) · [实现说明](doc/topic/common/rvv-point-kernel/tutorial.md) · [成果报告](doc/topic/common/rvv-point-kernel/report.md)
+- 点字段主题比较 AoS 点记录的跨步和索引读写，封装逐字段与分段辅助函数供调用方选择。[主题命令](topic/common/rvv-point-kernel/doc/run-command.md) · [单项测试](topic/common/rvv-point-kernel/doc/test-command.md) · [实现说明](doc/topic/common/rvv-point-kernel/tutorial.md) · [读写基准与七型实验报告](doc/topic/common/rvv-point-kernel/report.md) · [复跑矩阵](topic/common/rvv-point-kernel/doc/run-command.md#点字段访问矩阵)
 - 整云坐标变换使用 `TOPIC=common/transforms/transform-point-cloud`，验证矩阵重载的字段复制、原地写回和短输入回退。[主题命令](topic/common/transforms/transform-point-cloud/doc/run-command.md) · [单项测试](topic/common/transforms/transform-point-cloud/doc/test-command.md) · [实现教程](doc/topic/common/transforms/transform-point-cloud/tutorial.md) · [成果报告](doc/topic/common/transforms/transform-point-cloud/report.md)
 - FPFH 的 SPFH 直方图加权合成使用 `TOPIC=features/fpfh`。[主题命令](topic/features/fpfh/doc/run-command.md) · [单项测试](topic/features/fpfh/doc/test-command.md) · [实现教程](doc/topic/features/fpfh/tutorial.md) · [成果报告](doc/topic/features/fpfh/report.md)
 - 平面整云裁剪使用 `TOPIC=filters/plane-clipper3d/clip-point-cloud3d`，验证下标追加、平面边界和子集回退。[主题命令](topic/filters/plane-clipper3d/clip-point-cloud3d/doc/run-command.md) · [单项测试](topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md) · [实现教程](doc/topic/filters/plane-clipper3d/clip-point-cloud3d/tutorial.md) · [成果报告](doc/topic/filters/plane-clipper3d/clip-point-cloud3d/report.md)
@@ -95,7 +95,7 @@ make verify
 - 点字段主题 `common/rvv-point-kernel` 验证字段读写。`make list-tests` 列出用例文件，`make verify` 运行完整验证。只跑一个用例时可查[单项测试清单](topic/common/rvv-point-kernel/doc/test-command.md)。
 - 点字段性能程序测量 PointXYZI 的跨步或索引 xyz 读写，以 `BENCH` 选择任务[^xyz-benchmarks]。
 - [在真实板卡上采集样本](topic/common/rvv-point-kernel/doc/run-command.md#新建实板采集)。主题的 `perf/config/sampling.mk` 设置规模、轮数、计时和预热遍数。板端计时库在 `util/lib/cpp/perf/`，主机统计库在 `util/lib/python/perf/`[^sampling-options]<sup>,</sup>[^sample-format]。
-- 用 `make plot` [离线重绘](topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)，导出整次遍历耗时、每 1,024 点耗时和配对加速比三类图，每类都有论文版和详版[^plot-output]。
+- 用 `make plot PUBLISH_REPORT=0` [在批次目录离线重绘](topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)，导出整次遍历耗时、每 1,024 点耗时和配对加速比三类图，每类都有论文版和详版。省略 `PUBLISH_REPORT=0` 时，默认还会按主题和版本更新[报告附件](doc/output/perf.md#发布板卡证据)[^plot-output]。
 
 **构建与维护**
 

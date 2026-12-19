@@ -50,14 +50,24 @@ def load_benchmarks():
     return descriptions
 
 
-def _benchmark_description(benchmark):
+def _benchmark_description(benchmark, context=None):
     try:
-        return load_benchmarks()[benchmark]
+        description = load_benchmarks()[benchmark]
+        if context and context.get('indexed_input'):
+            info = context['indexed_input']
+            point = info['point_type']
+            order = info['index_order']
+            size = info['point_bytes']
+            description = dict(
+                title=f'{point} ({size} B), {order}',
+                operation=f'One pass reads XYZ from {point} ({size} B records) at {order} point IDs '
+                          'using precomputed byte offsets and writes three contiguous float arrays.')
+        return description
     except KeyError as error:
         raise ValueError(f'cannot load benchmark description from {BENCHMARK_CONFIG_PATH}: {error}') from error
 
 
-def load_report_text(benchmark):
+def load_report_text(benchmark, context=None):
     """读取报告文案，检查 Context 字段、标题、列数与说明。"""
     path = REPORT_TEXT_PATH
     try:
@@ -87,7 +97,7 @@ def load_report_text(benchmark):
                 raise ValueError(f'{name}.columns must contain {column_count} nonempty strings')
     except (OSError, ValueError) as error:
         raise ValueError(f'cannot load report text from {path}: {error}') from error
-    operation = _benchmark_description(benchmark)['operation']
+    operation = _benchmark_description(benchmark, context)['operation']
     text['notes'] = [note.replace('{operation}', operation) for note in text['notes']]
     return text
 
@@ -189,6 +199,10 @@ def _context_rows(summary, context, orders, fields):
             rows.extend(_order_rows(orders, label))
         elif values.get(name) not in (None, ''):
             rows.append((label, values[name]))
+    if context.get('indexed_input'):
+        info = context['indexed_input']
+        rows.append(('point layout', f"{info['point_type']}, {info['point_bytes']} B, XYZ at 0/4/8"))
+        rows.append(('index order', f"{info['index_order']}; shuffle seed {info['seed']}"))
     return rows
 
 
@@ -323,7 +337,7 @@ def _plot_configured(summary, context, run, config):
     substitutions = {name: context[name] for name in ('run_id', 'rounds', 'iterations', 'warmup')}
     substitutions.update(board=context['board']['model'], cpu=context['board']['cpu'],
                          normalized_points=f'{NORMALIZED_POINTS:,}')
-    info = _benchmark_description(context['benchmark'])
+    info = _benchmark_description(context['benchmark'], context)
     substitutions.update(benchmark_title=info['title'], operation=info['operation'])
     run_fields = _paragraphs(detail.get('context', []), substitutions, 'detail.context')
     notes = _paragraphs(detail.get('notes', []), substitutions, 'detail.notes')

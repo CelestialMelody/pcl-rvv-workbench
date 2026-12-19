@@ -180,12 +180,20 @@ def validate_summary(summary, context):
             raise ValueError('summary is missing the requested comparisons')
 
 
-def _samples_with_order(lines, orders):
+def _samples_with_order(lines, orders, context):
     for line in lines:
         # 汇总器先校验样本。之后用同一行记录对应规模和轮次内的实际顺序。
         yield line
         if line.strip():
             sample = json.loads(line)
+            indexed_input = context.get('indexed_input')
+            if indexed_input:
+                for field in ('point_type', 'point_bytes', 'point_alignment', 'xyz_offsets',
+                              'index_order', 'seed'):
+                    if sample.get(field) != indexed_input[field]:
+                        raise ValueError(f'indexed input differs at {field}')
+                if sample.get('index_digest') != indexed_input['indices'][str(sample['points'])]['index_digest']:
+                    raise ValueError('actual point sequence differs from the saved index file')
             rounds = orders.setdefault(sample['points'], {})
             rounds.setdefault(sample['round'], []).append(sample['method'])
 
@@ -193,7 +201,7 @@ def _samples_with_order(lines, orders):
 def paired_summary(run, context):
     orders = {}
     with (run / 'sample.jsonl').open(encoding='utf-8') as stream:
-        summary = summarize(_samples_with_order(stream, orders), benchmark=context['benchmark'],
+        summary = summarize(_samples_with_order(stream, orders, context), benchmark=context['benchmark'],
                             baseline=BASELINE, candidates=CANDIDATES)
     validate_summary(summary, context)
     summary['source_file'] = 'sample.jsonl'
@@ -220,7 +228,7 @@ def collect_run(args, console):
         raise ValueError('this run is not awaiting the declared sampling plan')
     try:
         from util.lib.python.perf.board import collect
-        report_text = presentation.load_report_text(args.benchmark)
+        report_text = presentation.load_report_text(args.benchmark, context)
         context['status'] = 'collecting'
         context['build'] = build_info(args.build_dir, args.pcl, run, args.benchmark, args.version)
         save(run / 'context.json', context)
@@ -276,7 +284,7 @@ def offline(args, console):
         if publication:
             console.status('info', 'preview', 'publish', console.path(publication))
     elif args.action == 'report':
-        text = presentation.load_report_text(context['benchmark'])
+        text = presentation.load_report_text(context['benchmark'], context)
         console.report(presentation.build_report(summary, context, text, orders=orders, detail=args.detail))
     else:
         previous = signal.signal(signal.SIGTERM, _terminate_plot)
@@ -284,7 +292,7 @@ def offline(args, console):
             with console.progress('plot ' + run.parent.name):
                 output, paper_pngs = presentation.plot(summary, context, run)
                 if publication:
-                    text = presentation.load_report_text(context['benchmark'])
+                    text = presentation.load_report_text(context['benchmark'], context)
                     report = presentation.build_report(summary, context, text, orders=orders)
                     publish_report(publication, report, context['run_id'], paper_pngs)
         except ImportError as error:

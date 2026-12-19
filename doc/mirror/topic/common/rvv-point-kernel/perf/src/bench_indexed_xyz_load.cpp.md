@@ -24,6 +24,11 @@ make perf-check TOPIC=common/rvv-point-kernel \
   BENCH=indexed_xyz_load
 ```
 
+**显式研究模式**
+
+- 编译参数 `XYZ_INDEXED_POINT_TYPE`、`XYZ_INDEXED_POINT_BYTES`、`XYZ_INDEXED_ORDER` 选择七种内置点型中的一种，以及递增或固定种子乱序。加载热点采用实际点型的字段偏移，普通侧以实际记录大小换算点号。
+- `check_study()` 逐个检查批长附近、所有主测和预定补测规模、重复点号以及有间隔的 XYZ 自动布局回退。研究程序的 `--indices POINTS` 导出小端 uint32 点号，`--indices-local POINTS` 导出局部换位点号。
+
 ## 参考资料
 
 [^source]: [程序入口和三个可定位的测量函数](../../../../../../../topic/common/rvv-point-kernel/perf/src/bench_indexed_xyz_load.cpp)

@@ -6,6 +6,12 @@
 
 #include <perf/timer.hpp>
 
+#if defined(XYZ_SPHERE_POINT_TYPE)
+#include "xyz_data.hpp"
+#define XYZ_SPHERE_STRING_IMPL(value) #value
+#define XYZ_SPHERE_STRING(value) XYZ_SPHERE_STRING_IMPL(value)
+#endif
+
 #include <charconv>
 #include <cmath>
 #include <iostream>
@@ -15,7 +21,15 @@
 #include <string_view>
 #include <utility>
 
+#if defined(XYZ_SPHERE_POINT_TYPE)
+using Point = pcl::XYZ_SPHERE_POINT_TYPE;
+constexpr auto point_name = XYZ_SPHERE_STRING(XYZ_SPHERE_POINT_TYPE);
+constexpr auto sphere_order = xyz_bench::IndexOrder::XYZ_SPHERE_INDEX_ORDER;
+static_assert(sizeof(Point) == XYZ_SPHERE_POINT_BYTES);
+static_assert(offsetof(Point, x) == 0 && offsetof(Point, y) == 4 && offsetof(Point, z) == 8);
+#else
 using Point = pcl::PointXYZ;
+#endif
 using Cloud = pcl::PointCloud<Point>;
 using Model = pcl::SampleConsensusModelSphere<Point>;
 
@@ -27,7 +41,13 @@ sphere_count_call(const Model& model, const Eigen::VectorXf& coefficients, doubl
 
 namespace {
 
-#ifdef __RVV10__
+#if defined(__RVV10__) && defined(XYZ_SPHERE_POINT_TYPE)
+#ifdef XYZ_SPHERE_FIELDS
+constexpr std::string_view method = "field-wise";
+#else
+constexpr std::string_view method = "segment";
+#endif
+#elif defined(__RVV10__)
 constexpr std::string_view method = "rvv";
 #else
 constexpr std::string_view method = "compiler-auto-vec";
@@ -48,9 +68,17 @@ make_cloud(std::size_t points)
   cloud->resize(points);
   for (std::size_t i = 0; i < points; ++i) {
     const float t = static_cast<float>(i % 8192) / 8192.0f;
+#if defined(XYZ_SPHERE_POINT_TYPE)
+    auto point = xyz_bench::make_xyz_point<Point>(i);
+    point.x = center_x + 2.0f * std::sin(t * 17.0f);
+    point.y = center_y + 1.2f * std::cos(t * 19.0f);
+    point.z = center_z + 0.8f * std::sin(t * 23.0f);
+    (*cloud)[i] = point;
+#else
     (*cloud)[i] = Point(center_x + 2.0f * std::sin(t * 17.0f),
                         center_y + 1.2f * std::cos(t * 19.0f),
                         center_z + 0.8f * std::sin(t * 23.0f));
+#endif
   }
   return cloud;
 }
@@ -58,11 +86,16 @@ make_cloud(std::size_t points)
 pcl::Indices
 make_indices(std::size_t points)
 {
+#if defined(XYZ_SPHERE_POINT_TYPE)
+  const auto ids = xyz_bench::make_point_indices(points, sphere_order);
+  return pcl::Indices(ids.begin(), ids.end());
+#else
   pcl::Indices indices(points);
   std::iota(indices.begin(), indices.end(), 0);
   for (std::size_t i = 1; i < points; i += 4)
     std::swap(indices[i - 1], indices[i]);
   return indices;
+#endif
 }
 
 std::size_t
@@ -147,7 +180,16 @@ measure(std::size_t points, std::size_t iterations, std::size_t round, std::size
             << "\",\"points\":" << points << ",\"round\":" << round
             << ",\"iterations\":" << iterations << ",\"warmup\":" << warmup
             << ",\"total_ns\":" << elapsed << ",\"inliers\":" << count
-            << ",\"expected_inliers\":" << input.expected << "}\n";
+            << ",\"expected_inliers\":" << input.expected;
+#if defined(XYZ_SPHERE_POINT_TYPE)
+  const auto& ids = *input.model.getIndices();
+  const std::vector<std::uint32_t> point_ids(ids.begin(), ids.end());
+  std::cout << ",\"point_type\":\"" << point_name << "\",\"point_bytes\":" << sizeof(Point)
+            << ",\"index_order\":\"" << xyz_bench::order_name(sphere_order) << "\""
+            << ",\"seed\":" << xyz_bench::shuffle_seed
+            << ",\"index_digest\":" << xyz_bench::index_digest(point_ids);
+#endif
+  std::cout << "}\n";
 }
 
 } // namespace
@@ -166,6 +208,27 @@ try {
     }
     return std::cout.good() ? 0 : 1;
   }
+#if defined(XYZ_SPHERE_POINT_TYPE)
+  if (argc == 3 && (option == "--check-size" || option == "--indices")) {
+    const auto points = parse_count(argv[2]);
+    const Input input(points);
+    input.require_count(input.call());
+    const auto& ids = *input.model.getIndices();
+    const std::vector<std::uint32_t> point_ids(ids.begin(), ids.end());
+    if (option == "--indices") {
+      static_assert(__BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__);
+      std::cout.write(reinterpret_cast<const char*>(point_ids.data()),
+                      point_ids.size() * sizeof(std::uint32_t));
+    }
+    else {
+      std::cout << "checked sphere public count method=" << method << " type=" << point_name
+                << " order=" << xyz_bench::order_name(sphere_order) << " points=" << points
+                << " inliers=" << input.call() << " expected=" << input.expected
+                << " index_digest=" << xyz_bench::index_digest(point_ids) << '\n';
+    }
+    return std::cout.good() ? 0 : 1;
+  }
+#endif
   if (argc == 2 && option == "--vlen") {
     std::cout << checked_vlen() << '\n';
     return std::cout.good() ? 0 : 1;

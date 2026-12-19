@@ -26,3 +26,7 @@ measure([*affinity, str(root / mode), '--measure',
 [^source]: [板端的运行、超时、清理和传感器读数](../../../../../../util/lib/python/perf/board_worker.py)
 [^host]: [主机的部署、请求和样本校验](board.py.md)
 [^runner]: [FPFH 测量程序的计时、校验与位宽查询](../../../../../../topic/features/fpfh/perf/src/bench_weighted_spfh.cpp)
+
+## 显式多程序研究协议
+
+点字段研究可选用 `collect-study`，传入两个默认模式或三个公开平面/球模型对照模式。可同时传输一个私有 `data/trace.bin`，将该目录内的文件路径传给研究程序。所有部署文件仍逐个计算 SHA-256，连接结束释放私有目录。原 `collect` 入口维持两程序与支撑库约定。

@@ -1,0 +1,463 @@
+{
+  "kind": "matrix",
+  "groups": [
+    {
+      "group": "repeat-PointXYZRGBA-16",
+      "part": "repeat",
+      "points": 16,
+      "iterations": 65536,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "PointXYZRGBA",
+          "access": "direct",
+          "cloud_points": 16,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 3
+        }
+      ],
+      "reason": "short direct sample had opposing round; extend timer interval"
+    },
+    {
+      "group": "repeat-PointXYZINormal-32",
+      "part": "repeat",
+      "points": 32,
+      "iterations": 65536,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "PointXYZINormal",
+          "access": "direct",
+          "cloud_points": 32,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 48,
+          "normal_bytes": 0,
+          "output_fields": 3
+        }
+      ],
+      "reason": "short direct sample had opposing round; extend timer interval"
+    },
+    {
+      "group": "repeat-PointXYZ-131072",
+      "part": "repeat",
+      "points": 131072,
+      "iterations": 16,
+      "warmup": 1,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "PointXYZ",
+          "access": "direct",
+          "cloud_points": 131072,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 16,
+          "normal_bytes": 0,
+          "output_fields": 3
+        }
+      ],
+      "reason": "large direct representative by layout with opposite round"
+    },
+    {
+      "group": "repeat-PointXYZRGBA-131072",
+      "part": "repeat",
+      "points": 131072,
+      "iterations": 16,
+      "warmup": 1,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "PointXYZRGBA",
+          "access": "direct",
+          "cloud_points": 131072,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 3
+        }
+      ],
+      "reason": "large direct representative by layout with opposite round"
+    },
+    {
+      "group": "repeat-PointNormal-131072",
+      "part": "repeat",
+      "points": 131072,
+      "iterations": 16,
+      "warmup": 1,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "PointNormal",
+          "access": "direct",
+          "cloud_points": 131072,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 48,
+          "normal_bytes": 0,
+          "output_fields": 3
+        }
+      ],
+      "reason": "large direct representative by layout with opposite round"
+    },
+    {
+      "group": "repeat-PointXYZI-65536-joint",
+      "part": "repeat",
+      "points": 65536,
+      "iterations": 16,
+      "warmup": 5,
+      "rounds": 9,
+      "cases": [
+        {
+          "workload": "PointXYZI",
+          "access": "direct",
+          "cloud_points": 65536,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 3
+        },
+        {
+          "workload": "PointXYZI",
+          "access": "identity",
+          "cloud_points": 65536,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 3
+        },
+        {
+          "workload": "PointXYZI",
+          "access": "shuffled",
+          "cloud_points": 65536,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 3
+        },
+        {
+          "workload": "PointXYZI",
+          "access": "identity",
+          "cloud_points": 1048576,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 3
+        },
+        {
+          "workload": "PointXYZI",
+          "access": "shuffled",
+          "cloud_points": 1048576,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 3
+        },
+        {
+          "workload": "PointXYZI",
+          "access": "stride16",
+          "cloud_points": 1048576,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 3
+        }
+      ],
+      "reason": "fixed-M near parity/stride16 and joint cross comparison"
+    },
+    {
+      "group": "repeat-PointXYZRGBNormal-1048576-joint",
+      "part": "repeat",
+      "points": 1048576,
+      "iterations": 4,
+      "warmup": 1,
+      "rounds": 9,
+      "cases": [
+        {
+          "workload": "PointXYZRGBNormal",
+          "access": "direct",
+          "cloud_points": 1048576,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 48,
+          "normal_bytes": 0,
+          "output_fields": 3
+        },
+        {
+          "workload": "PointXYZRGBNormal",
+          "access": "identity",
+          "cloud_points": 1048576,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 48,
+          "normal_bytes": 0,
+          "output_fields": 3
+        },
+        {
+          "workload": "PointXYZRGBNormal",
+          "access": "shuffled",
+          "cloud_points": 1048576,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 48,
+          "normal_bytes": 0,
+          "output_fields": 3
+        }
+      ],
+      "reason": "near-parity direct versus identity segmented and large shuffled reversal in same round"
+    },
+    {
+      "group": "repeat-point-normal-65536-direct",
+      "part": "repeat",
+      "points": 65536,
+      "iterations": 32,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "point-normal",
+          "access": "direct",
+          "cloud_points": 65536,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "fields-fields",
+            "segment-fields",
+            "fields-segment",
+            "segment-segment"
+          ],
+          "point_bytes": 48,
+          "normal_bytes": 0,
+          "output_fields": 6
+        }
+      ],
+      "reason": "large direct two-segment regression and combinations"
+    },
+    {
+      "group": "repeat-point-normal-curvature-65536-direct",
+      "part": "repeat",
+      "points": 65536,
+      "iterations": 32,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "point-normal-curvature",
+          "access": "direct",
+          "cloud_points": 65536,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "fields-fields",
+            "segment-fields",
+            "fields-segment",
+            "segment-segment"
+          ],
+          "point_bytes": 48,
+          "normal_bytes": 0,
+          "output_fields": 7
+        }
+      ],
+      "reason": "large direct two-segment regression, extra curvature"
+    },
+    {
+      "group": "repeat-point-normal-curvature-4096-direct",
+      "part": "repeat",
+      "points": 4096,
+      "iterations": 2048,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "point-normal-curvature",
+          "access": "direct",
+          "cloud_points": 4096,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "fields-fields",
+            "segment-fields",
+            "fields-segment",
+            "segment-segment"
+          ],
+          "point_bytes": 48,
+          "normal_bytes": 0,
+          "output_fields": 7
+        }
+      ],
+      "reason": "near parity with curvature and direct"
+    },
+    {
+      "group": "repeat-split-normal-curvature-65536-shuffled",
+      "part": "repeat",
+      "points": 65536,
+      "iterations": 16,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "split-normal-curvature",
+          "access": "shuffled",
+          "cloud_points": 65536,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "fields-fields",
+            "segment-fields",
+            "fields-segment",
+            "segment-segment"
+          ],
+          "point_bytes": 16,
+          "normal_bytes": 32,
+          "output_fields": 7
+        }
+      ],
+      "reason": "two independent arrays near parity"
+    },
+    {
+      "group": "repeat-xyzi-intensity-65536-shuffled",
+      "part": "repeat",
+      "points": 65536,
+      "iterations": 16,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "xyzi-intensity",
+          "access": "shuffled",
+          "cloud_points": 65536,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 32,
+          "normal_bytes": 0,
+          "output_fields": 4
+        }
+      ],
+      "reason": "small reverse direction with intensity"
+    },
+    {
+      "group": "repeat-split-normal-curvature-4096-shuffled",
+      "part": "repeat",
+      "points": 4096,
+      "iterations": 1024,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "split-normal-curvature",
+          "access": "shuffled",
+          "cloud_points": 4096,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "fields-fields",
+            "segment-fields",
+            "fields-segment",
+            "segment-segment"
+          ],
+          "point_bytes": 16,
+          "normal_bytes": 32,
+          "output_fields": 7
+        }
+      ],
+      "reason": "wide paired range with independent arrays"
+    },
+    {
+      "group": "repeat-neighbors-milk",
+      "part": "repeat",
+      "points": 65536,
+      "iterations": 64,
+      "warmup": 5,
+      "rounds": 12,
+      "cases": [
+        {
+          "workload": "PointXYZ",
+          "access": "neighbors",
+          "cloud_points": 13704,
+          "category": "repeat",
+          "methods": [
+            "compiler-auto-vec",
+            "field-wise",
+            "segment"
+          ],
+          "point_bytes": 16,
+          "normal_bytes": 0,
+          "output_fields": 3
+        }
+      ],
+      "reason": "actual neighbor sequence has 3/3 direction split"
+    }
+  ]
+}
