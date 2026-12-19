@@ -44,6 +44,16 @@ void checkPackedPointClipping()
   clipped = {17};
   clipper.clipPointCloud3D(cloud, clipped, subset);
   EXPECT_EQ(clipped, (pcl::Indices{17, 64, 1, 64}));
+
+  pcl::Indices long_subset;
+  pcl::Indices expected{17};
+  for (std::size_t i = 0; i < 33; ++i) {
+    long_subset.insert(long_subset.end(), {64, 2, 1, 64});
+    expected.insert(expected.end(), {64, 1, 64});
+  }
+  clipped = {17};
+  clipper.clipPointCloud3D(cloud, clipped, long_subset);
+  EXPECT_EQ(clipped, expected);
 }
 
 } // namespace

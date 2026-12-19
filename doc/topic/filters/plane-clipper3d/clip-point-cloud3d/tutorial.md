@@ -1,10 +1,10 @@
-# 平面整云裁剪的保序写回
+# 平面点云裁剪的保序写回
 
-`PlaneClipper3D<PointT>::clipPointCloud3D()` 从点云中选出平面一侧和恰在平面上的点，把它们在原云中的下标追加到调用者提供的 `clipped`。下面沿整云追加用例的一批点讲普通循环和当前的 RISC-V 向量扩展（RVV）实现。[^api]<sup>,</sup>[^append-test]
+`PlaneClipper3D<PointT>::clipPointCloud3D()` 从点云中选出平面正侧和恰在平面上的点，把命中的原云下标追加到调用者提供的 `clipped`。已接入的 RISC-V 向量扩展（RVV）实现支持整云顺序裁剪和显式索引子集，两种访问方式共用逐点判据及保序压紧写回。[^api]<sup>,</sup>[^current]
 
 ## 从普通循环读平面判据
 
-用例传入一片 257 点的 `PointXYZ` 云，平面参数为 `(2, -1, 0.5, -3)`，已有输出是 `{101, 17}`。第三个参数 `indices` 默认为空。这里的空子集表示按原云下标逐点访问。无论是整云还是显式子集，保留下标都是通过 `push_back()` 添加的。[^api]<sup>,</sup>[^append-test]
+用例传入一片 257 点的 `PointXYZ` 云，平面参数为 `(2, -1, 0.5, -3)`，已有输出是 `{101, 17}`。第三个参数 `indices` 默认为空，表示按原云下标逐点访问。普通实现由私有成员 `clipPointCloud3DStandard()` 按既有顺序调用虚函数 `clipPoint3D()`。[^append-test]<sup>,</sup>[^current]
 
 ```cpp
 for (unsigned pIdx = 0; pIdx < cloud_in.size (); ++pIdx)
@@ -12,7 +12,7 @@ for (unsigned pIdx = 0; pIdx < cloud_in.size (); ++pIdx)
     clipped.push_back (pIdx);
 ```
 
-`clipPoint3D()` 把 `(a, b, c, d)` 的前三项与点的三个坐标相乘，并把 `(ax + by) + cz` 与 `-d` 比较。构造器接受未归一化的平面参数。用例中的阈值 `-d` 为 3，比较包含等号。[^api]
+`clipPoint3D()` 把 `(a, b, c, d)` 的前三项与点的三个坐标相乘，将 `(ax + by) + cz` 与 `-d` 比较。构造器接受未归一化的平面参数。用例中的阈值为 3，比较包含等号。[^api]
 
 ```cpp
 return ((plane_params_[0] * point.x + plane_params_[1] * point.y + plane_params_[2] * point.z ) >= -plane_params_[3]);
@@ -25,7 +25,7 @@ return ((plane_params_[0] * point.x + plane_params_[1] * point.y + plane_params_
 | 31 | `(2, 1, 2)` | 4 | 保留 |
 | 32、64、127、254 | `(3, 1, 0)` | 5 | 保留 |
 
-如果传入非空子集，循环按 `indices` 提供的次序访问，每次仍把原下标追加到输出。同一用例的 `{256, 18, 17, 31, 17}` 从点 256 开始，跳过负侧的 18，并两次追加 17。[^append-test]
+传入非空索引时，普通循环按给出的次序访问，每次仍然追加原点号。同一用例传入 `{256, 18, 17, 31, 17}` 时跳过 18，并两次追加 17。[^append-test]
 
 ```cpp
 for (const auto& index : indices)
@@ -33,32 +33,43 @@ for (const auto& index : indices)
     clipped.push_back (index);
 ```
 
+输入索引与输出容器可能引用同一个数组。普通实现对这种调用另设分支，先保存原列表长度 `n`，每次将 `indices[i]` 复制为一个局部点号再判定和追加。即使追加使数组重新分配存储，也只读取原有的 `n` 项，前缀保留。[别名用例](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md#输入输出别名)
+
 ## 由逐点判定得到向量分流
 
-整云中每个点可以独立判定，结果顺序取决于遍历次序。向量实现按原云顺序分批计算，在每批内按位置从低到高收集保留项，再接到上一批末尾。调用者给出非空子集时，仍由原循环按其顺序逐点处理。[^current]
+公开入口 `clipPointCloud3D()` 根据输入选择整云或显式索引的向量助手，统一通过 `clipPointCloud3DStandard()` 执行普通回退。下面是已接入源码的分流。[^current]
 
 ```cpp
-if (indices.empty ())
-{
 #if defined(__RVV10__) && defined(__cpp_rtti)
-    // The vector store writes signed 32-bit indices.
-    if constexpr (pcl::detail::planeClipper3DHasAlignedXYZ<PointT> () &&
-                  std::is_same_v<pcl::index_t, std::int32_t>)
-      // Use the scalar loop to honor overrides of clipPoint3D in derived classes.
-      if (typeid (*this) == typeid (pcl::PlaneClipper3D<PointT>) &&
-          pcl::detail::clipPointCloud3DRVV (cloud_in, clipped, plane_params_))
+  if constexpr (pcl::detail::planeClipper3DHasAlignedXYZ<PointT> () &&
+                std::is_same_v<pcl::index_t, std::int32_t>)
+  {
+    const bool whole_cloud = indices.empty ();
+    if ((whole_cloud || indices.size () >= pcl::detail::kPlaneClipper3DMinSubsetPoints) &&
+        typeid (*this) == typeid (pcl::PlaneClipper3D<PointT>))
+    {
+      if (whole_cloud)
+      {
+        if (pcl::detail::clipPointCloud3DRVV (cloud_in, clipped, plane_params_))
+          return;
+      }
+      else if (pcl::detail::clipPointCloud3DSubsetRVV (cloud_in, clipped, indices, plane_params_))
         return;
+    }
+  }
 #endif
-    clipped.reserve (cloud_in.size ());
+  clipPointCloud3DStandard (cloud_in, clipped, indices);
 ```
 
-编译时先确认点有三个单精度坐标成员，且输出元素是有符号 32 位整数。字节取数还要求点起始地址、点步长和三个坐标偏移满足 `float` 对齐。即使对象本身已对齐，坐标偏移仍可能未对齐，例如带一字节标签并紧密排列坐标的结构。提前检查这些偏移，普通循环便能处理这种点型，编译器也能丢弃向量加载分支。[^current]<sup>,</sup>[^packed-test]
+编译时先确认点有三个单精度坐标成员，且输出元素是有符号 32 位整数。字节取数还要求对象对齐、点记录大小和三个坐标偏移满足 `float` 对齐。运行时类型信息（RTTI）确认实际对象是 `PlaneClipper3D<PointT>` 本身，让派生类继续调用它覆盖的逐点谓词。关闭 RTTI 的构建直接使用普通成员。[^current]<sup>,</sup>[^packed-test]
 
-入口先检查子集是否为空，显式子集直接进入自己的普通循环。整云分支通过运行时类型信息（RTTI）确认实际对象是 `PlaneClipper3D<PointT>` 本身，让派生类继续调用它覆盖的逐点谓词。关闭 RTTI 的构建使用普通循环。向量助手再核对点数和有符号下标上限，算例的 257 点整云符合这些条件。[^current]
+空索引尝试整云助手，助手检查原云是否达到 64 点及其点号是否可表示。非空列表达到 64 项才尝试子集助手。索引长度可以超过原云点数，因为同一点号可能重复。合法点号均须位于原云内。将其乘以点记录大小即可得到记录偏移，所以子集助手用 `rvvMaxU32ByteOffsetElements<PointT>()` 约束原云点数为 `floor(UINT32_MAX / sizeof(PointT))`。16 字节 PointXYZ 的上限为 268,435,455 点。超出该界限的云、别名输入或者最坏输出长度无法表示的调用都走普通成员。[点云读写约定](../../../../workflow/point-access.md)
 
 ## 读出一批坐标并计算掩码
 
-`old_size` 保存已有输出长度，算例中是 2。向量助手先把输出扩到 `old_size + n`，得到可写空间，然后取出首个可写地址 `out = clipped.data() + old_size`。`kept` 数已经追加的下标，`i` 数已经访问的输入点，两者初始都是零。[^current]
+两个向量助手都从 `old_size = clipped.size()` 开始，调整输出长度到 `old_size + n` 并取得首个可写地址。子集助手在扩容前额外核对 `n <= clipped.max_size() - old_size`。`i` 记录已经访问的项数，`kept` 记录实际追加量，循环按剩余项数设置 `vl`。板卡的向量寄存器宽 256 位，`e32,m2` 每批最多包含 16 个单精度值。[^current]
+
+### 整云的跨步加载
 
 ```cpp
 const std::size_t vl = __riscv_vsetvl_e32m2 (n - i);
@@ -72,29 +83,23 @@ pcl::rvv_load::strided_load3_f32m2<sizeof (PointT),
                                    offsetof (PointT, z)> (chunk, vl, vx, vy, vz);
 ```
 
-`vl` 是本次实际处理的点数。板卡的向量寄存器宽 256 位，`e32,m2` 的一批最多容纳 16 个单精度值。第二批从 `i=16` 开始读 16 点。`chunk` 指向点 16，`PointXYZ` 在该构建中的记录步长为 16 字节，三个坐标偏移为 0、4、8。三个坐标紧挨着，助手从点 16 的 x 开始，按 16 字节步长用一条 `vlsseg3e32.v` 把这批点的三个坐标分别放进 `vx`、`vy`、`vz`。第二批位置 1 对应点 17，从相对 `base` 的 272、276、280 字节处取到 `(2, 1, 0)`。[^current]<sup>,</sup>[^hotspot]
+整云的 `n` 是云点数。以 257 点为例，第二批从 `i=16` 开始读取点 16 至 31。该构建的 PointXYZ 步长为 16 字节，坐标偏移为 0、4、8。相邻 XYZ 由 `vlsseg3e32.v` 一次跨步分段加载到 `vx`、`vy`、`vz`，第二批位置 1 对应原点号 17，从相对 `base` 的 272、276、280 字节处读取 `(2, 1, 0)`。[^hotspot]
 
-逐字段版直接调用 `strided_load3_fields_f32m2`，每批都分三次读。当前版改为调用 `strided_load3_f32m2`，把三个偏移交给公共助手。决定读法的 `if constexpr` 就在 PCL 的 `common/include/pcl/impl/rvv_point_load.hpp` 里。编译器针对每个点型选定一种读法。[^layout]
+逐字段读取的实现直接调用 `strided_load3_fields_f32m2`，每批分三次读。按布局读取的整云实现调用 `strided_load3_f32m2`，由公共助手在编译期判断 XYZ 是否相邻。坐标偏移为 4、8、12 字节的点型从 x 起合读，偏移为 4、12、20 字节时分别读三字段。[^layout]
+
+### 显式索引的收集加载
+
+子集的 `n` 是列表长度。PCL 原生长索引用例在 65 点云上将 `{64, 2, 1, 64}` 重复 33 次，形成 132 项。平面系数为 `(1, 0, 0, 0)`，点 1 位于平面上，点 64 位于正侧，点 2 位于负侧。[^native]
 
 ```cpp
-constexpr bool kTightlyPacked =
-    (kYOff == kXOff + sizeof(float)) && (kZOff == kYOff + sizeof(float));
-
-if constexpr (kTightlyPacked) {
-  const float* seg_base = reinterpret_cast<const float*>(base_u8 + kXOff);
-  strided_load3_seg_f32m2<kStrideBytes>(seg_base, vl, vx, vy, vz);
-}
-else {
-  strided_load3_fields_f32m2<kStrideBytes, kXOff, kYOff, kZOff>(
-      base_u8, vl, vx, vy, vz);
-}
+const vint32m2_t source = __riscv_vle32_v_i32m2 (source_indices + i, vl);
+const vuint32m2_t offsets = pcl::rvv_load::byte_offsets_u32m2<PointT> (
+    __riscv_vreinterpret_v_i32m2_u32m2 (source), vl);
 ```
 
-这里有两个独立的问题。整云从前往后读，点与点之间隔着固定的字节数，所以使用跨步加载。法线平面按传入的点号取数，使用索引加载。当前 PCL 的公共索引入口 `indexed_load3_f32m2()` 和跨步入口 `strided_load3_f32m2()` 都在内部判断三个字段是否相邻，调用处只需要提供步长或索引以及字段偏移。[^layout]
+前四个列表位置的原下标分别是 64、2、1、64，记录偏移分别为 1024、32、16、1024 字节。`indexed_load3_f32m2<PointT, offsetof (PointT, x), offsetof (PointT, y), offsetof (PointT, z)>` 以这些偏移从云数组中加载 XYZ。该助手在坐标相邻时使用 `vluxseg3ei32.v`，有间隔时按三字段的实际偏移分别索引加载。两次访问点 64 都进入各自的向量位置。[^layout]<sup>,</sup>[^current]
 
-例如，点前面有一个标签，坐标偏移为 4、8、12 字节，从偏移 4 开始就能读齐三个数。换成 4、12、20 字节，紧跟 x 的是附加字段，助手会按三个偏移分别读取。用例把附加字段设成 100，让错误地址直接改变点的去留。两种布局都满足坐标对齐条件。[布局用例](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md#坐标前面和中间有附加字段)
-
-取到三个坐标向量后，两种读法执行相同的判定。
+### 同一判据形成保留掩码
 
 ```cpp
 vfloat32m2_t distance = __riscv_vfmul_vf_f32m2 (vy, b, vl);
@@ -103,11 +108,13 @@ distance = __riscv_vfmacc_vf_f32m2 (distance, c, vz, vl);
 const vbool16_t keep = __riscv_vmfge_vf_f32m2_b16 (distance, neg_d, vl);
 ```
 
-先算 `b*y`，再用两次融合乘加将 `a*x` 和 `c*z` 依次加入。对点 17，累加值依次为 −1、3、3。末句与 `neg_d=3` 做包含等号的比较，每个位置产生一个真假值。第二批只有位置 1 和 15 为真，对应算出的 3 和 4。目标 Release 的普通判据也按同样的顺序生成机器指令。[^current]<sup>,</sup>[^hotspot]
+先算 `b*y`，再用两次融合乘加依次加入 `a*x` 和 `c*z`。对整云例的点 17，累加值依次为 −1、3、3，末句与 `neg_d=3` 做包含等号的比较，所以保留该点。目标 Release 的普通判据也按同样的顺序生成机器指令。[^current]<sup>,</sup>[^hotspot]
 
-顺序会影响接近阈值的点。消去算例令 `a*x` 的精确乘积为 $1-2^{-46}$，令 `b*y=-1` 并取零阈值。先舍入 `a*x` 会得到 1，随后相加为 0，点被保留。先算 `b*y` 并融合加入 `a*x` 会得到 $-2^{-46}$，点被排除。此前 63 点走普通循环，从 64 点起的向量路径使用分开的乘加，因此同一点会改变去留。统一次序后，三档整云与普通判据给出相同下标。[消去和边界用例](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md#平面与切换边界)
+顺序会影响接近阈值的点。消去算例令 `a*x` 的精确乘积为 $1-2^{-46}$，令 `b*y=-1` 并取零阈值。先舍入 `a*x` 后与 −1 相加得到零，点被保留。先算 `b*y` 并融合加入 `a*x` 得到 $-2^{-46}$，点被排除。统一实际 Release 的融合次序后，整云及长度跨过 64 项门槛的子集均按相同的临界判据裁剪。[消去和边界用例](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md#平面与切换边界)
 
 ## 由掩码追加原下标
+
+整云路径生成原云中的顺序点号。
 
 ```cpp
 const vuint32m2_t local = __riscv_vid_v_u32m2 (vl);
@@ -116,12 +123,19 @@ const vint32m2_t source_i32 = __riscv_vreinterpret_v_u32m2_i32m2 (source);
 const vint32m2_t compact = __riscv_vcompress_vm_i32m2 (source_i32, keep, vl);
 const std::size_t count = __riscv_vcpop_m_b16 (keep, vl);
 __riscv_vse32_v_i32m2 (out + kept, compact, count);
-
-kept += count;
-i += vl;
 ```
 
-`vid` 生成批内的 `0, 1, …, 15`，加上 `i=16` 得到原下标 `16, …, 31`。位重解释让这些可表示的下标可以用有符号存储指令写出。`vcompress` 按掩码保留的次序把 `17, 31` 移到向量开头，`vcpop` 数到 2，从 `out + kept` 写入这两项。首批全在平面外，第二批开始时 `kept` 仍为 0，所以这两项紧接 `{101, 17}`。写完后 `kept` 变为 2，`i` 变为 32。循环末尾只保留 `old_size + kept` 项，算例最终长度为 9。[^current]
+`vid` 生成批内的 `0, 1, …, 15`，整云第二批加上 `i=16` 得到原点号 16 至 31。保留掩码压紧到 `17, 31`，`vcpop` 数到 2，将两项接到已有前缀 `{101, 17}` 之后，重复的 17 依旧保留。
+
+子集路径直接压紧已经读取的原点号 `source`。
+
+```cpp
+const vint32m2_t compact = __riscv_vcompress_vm_i32m2 (source, keep, vl);
+const std::size_t count = __riscv_vcpop_m_b16 (keep, vl);
+__riscv_vse32_v_i32m2 (out + kept, compact, count);
+```
+
+长索引用例的四个列表元素 `{64, 2, 1, 64}` 形成保留掩码 `{true, false, true, true}`，压紧后得到 `{64, 1, 64}`。33 次重复访问共追加 99 个原点号，原有前缀 `{7, 1, 64}` 之后的完整输出长度为 102。指针 `out + kept` 由前几批真实命中数量推进，`i += vl` 由本批实际访问数推进，循环结束后缩减输出长度到 `old_size + kept`。[^current]<sup>,</sup>[^native]
 
 ## 用完整序列验收
 
@@ -136,13 +150,14 @@ clipper.clipPointCloud3D(cloud, clipped, subset);
 EXPECT_EQ(clipped, (pcl::Indices{101, 17, 256, 17, 31, 17}));
 ```
 
-第一个断言同时检查旧前缀、点 17 的重复追加、跨批次顺序和云末尾的点 256。第二个断言用同一组输入验证子集自己的顺序。消去和派生类用例另外检查算术舍入与虚函数分流。目标构建允许隐式融合时，逐点与向量判据的结果需要按实际编译选项复验。[^append-test] · [单项测试](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md) · [构建复验与实板结果](report.md)
+第一个断言检查整云的旧前缀、跨批顺序和云末尾，第二个断言为短显式子集的普通回退。PCL 原生 `AppendsLongRepeatedSubset` 用 132 项子集检查向量分批和输入输出别名，`HonorsDerivedPointPredicate` 用 129 项列表验证派生类继续按 `y > 0` 判定。工作台专项补测 63、64、65、129、513 项列表及不同 XYZ 布局，逐项比较结果的长度、点号及其顺序。[^native] · [单项测试](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md) · [实板报告](report.md)
 
 ## 参考资料
 
 [^api]: [PCL PlaneClipper3D 公开接口及源码](https://pointclouds.org/documentation/classpcl_1_1_plane_clipper3_d.html)
-[^layout]: [跨步加载与点内布局](../../../common/rvv-point-kernel/tutorial.md#按地址关系选指令)
-[^current]: [当前裁剪实现与构建说明](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/patch/README.md)
+[^layout]: [点字段加载与点内布局](../../../common/rvv-point-kernel/tutorial.md#按地址关系选指令)
+[^current]: [整云与索引子集分流、Standard 回退的补丁清单](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/patch/README.md)
 [^packed-test]: [未对齐点型的整云和显式子集用例](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/test/src/case/test_packed_point_layout.cpp)
 [^append-test]: [整云与显式子集追加用例](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/test/src/case/test_append_order.cpp)
+[^native]: [PCL 原生整云和长子集测试入口](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/test-command.md#原生整云和子集追加)
 [^hotspot]: [热点指令检查入口](../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/run-command.md#核对性能程序)

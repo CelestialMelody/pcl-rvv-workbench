@@ -1,0 +1,35 @@
+==============================================================================
+ Whole-cloud plane clipping · 87.5% retention
+==============================================================================
+
+Context
+  candidate                RVV with segmented XYZ loads and the Release multiply-add order
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 8 rounds, 32 timed and 8 warmup calls per sample
+  round order              auto, RVV in odd rounds / RVV, auto in even rounds
+
+Summary
+   points | retained | rounds | auto µs/call | RVV µs/call | auto/RVV |         min..max
+  --------+----------+--------+--------------+-------------+----------+-----------------
+       64 |       56 |      8 |      1.53647 |    0.360016 |  4.2751x | 3.9931x..4.4029x
+      128 |      112 |      8 |      2.99353 |    0.596375 |   5.012x | 4.7465x..5.0615x
+      256 |      224 |      8 |      5.88091 |     1.08205 |  5.4332x | 5.3786x..5.5746x
+     1024 |      896 |      8 |      23.3973 |     3.93038 |  5.9731x | 5.9094x..7.9483x
+     4096 |     3584 |      8 |      97.3375 |     18.1128 |  5.3737x | 5.0859x..5.4705x
+    16384 |    14336 |      8 |      389.854 |     80.5515 |  4.8831x | 4.5294x..5.0288x
+    65536 |    57344 |      8 |      1570.88 |     360.133 |  4.3948x | 4.2802x..4.7548x
+   262144 |   229376 |      8 |      6317.23 |     1546.78 |  4.0859x | 4.0647x..4.1401x
+  1048576 |   917504 |      8 |      25368.8 |     6267.21 |  4.0479x | 4.0283x..4.0697x
+
+Note
+  • Timing covers clearing the output length, the public clipping call and
+    accumulation of the output size.
+  • Output capacity is reserved up front. Exact ordered indices are checked
+    before and after timing.
+  • The speedup is the median of within-round ratios. The range spans the
+    observed paired ratios.

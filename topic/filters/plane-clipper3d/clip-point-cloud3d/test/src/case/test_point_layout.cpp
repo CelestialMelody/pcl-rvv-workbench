@@ -18,6 +18,16 @@ TEST(PlaneClipper3DCloud, ReadsXYZFromPointXYZI)
   pcl::Indices clipped;
   clipper.clipPointCloud3D(cloud, clipped);
   EXPECT_EQ(clipped, (pcl::Indices{1, 32, 130}));
+
+  pcl::Indices subset;
+  pcl::Indices expected{42};
+  for (std::size_t i = 0; i < 27; ++i) {
+    subset.insert(subset.end(), {130, 3, 32, 1, 130});
+    expected.insert(expected.end(), {130, 32, 1, 130});
+  }
+  clipped = {42};
+  clipper.clipPointCloud3D(cloud, clipped, subset);
+  EXPECT_EQ(clipped, expected);
 }
 
 TEST(PlaneClipper3DCloud, PreservesDoubleCoordinates)
@@ -33,4 +43,14 @@ TEST(PlaneClipper3DCloud, PreservesDoubleCoordinates)
   pcl::Indices clipped;
   clipper.clipPointCloud3D(cloud, clipped);
   EXPECT_EQ(clipped, (pcl::Indices{64}));
+
+  pcl::Indices subset;
+  pcl::Indices expected{42};
+  for (std::size_t i = 0; i < 43; ++i) {
+    subset.insert(subset.end(), {64, 0, 64});
+    expected.insert(expected.end(), {64, 64});
+  }
+  clipped = {42};
+  clipper.clipPointCloud3D(cloud, clipped, subset);
+  EXPECT_EQ(clipped, expected);
 }

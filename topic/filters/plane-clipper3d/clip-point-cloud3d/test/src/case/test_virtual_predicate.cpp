@@ -26,6 +26,17 @@ TEST(PlaneClipper3DCloud, UsesDerivedPredicateOnOrdinaryPath)
   pcl::Indices clipped;
   interface.clipPointCloud3D(cloud, clipped, pcl::Indices{3, 4});
   EXPECT_EQ(clipped, (pcl::Indices{4}));
+
+  pcl::Indices subset;
+  pcl::Indices expected{7, 8};
+  for (std::size_t i = 0; i < 43; ++i) {
+    subset.insert(subset.end(), {4, 3, 4});
+    expected.insert(expected.end(), {4, 4});
+  }
+  clipped = {7, 8};
+  interface.clipPointCloud3D(cloud, clipped, subset);
+  EXPECT_EQ(clipped, expected);
+
   clipped.clear();
   interface.clipPointCloud3D(cloud, clipped);
 #if defined(__RVV10__) && defined(PLANE_CLIP_EXPECT_LEGACY)

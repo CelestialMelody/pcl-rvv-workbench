@@ -8,6 +8,13 @@ TOPIC_INCLUDE_DIRS := $(CLIP_INCLUDES) $(ROOT)/util/lib/cpp
 TOPIC_REQUIRED_FILES := $(CLIP_FILES) $(ROOT)/util/lib/cpp/perf/timer.hpp
 TOPIC_LDLIBS := $(filter -fopenmp,$(CLIP_FLAGS)) -pthread -lm
 CLIP_DATA_FLAG := -DPLANE_CLIP_HIGH_RETENTION=$(if $(filter high-retention,$(BENCH)),1,0)
+ifneq ($(filter subset-%,$(BENCH)),)
+CLIP_ACCESS := $(word 2,$(subst -, ,$(BENCH)))
+CLIP_RETENTION := $(word 3,$(subst -, ,$(BENCH)))
+CLIP_MIN_LEVEL := $(if $(filter low,$(CLIP_RETENTION)),7,$(if $(filter high,$(CLIP_RETENTION)),1,4))
+CLIP_DATA_FLAG += $(call sh_quote,-DPLANE_CLIP_BENCHMARK="$(BENCH)") \
+  $(call sh_quote,-DPLANE_CLIP_SUBSET_ORDER="$(CLIP_ACCESS)") -DPLANE_CLIP_MIN_LEVEL=$(CLIP_MIN_LEVEL)
+endif
 override MODE_FLAGS_compiler-auto-vec += $(CLIP_DATA_FLAG)
 override MODE_FLAGS_rvv += $(CLIP_DATA_FLAG)
 
@@ -37,7 +44,7 @@ define inspect_clip
   --log $(call sh_quote,$(TOPIC_LOG_ROOT)/clip-$(1).asm) -- \
   $(TOPIC_PYTHON) $(call sh_quote,$(TOPIC_DIR)/perf/util/inspect_binary.py) \
   $(call sh_quote,$(NM_EXECUTABLE)) $(call sh_quote,$(OBJDUMP_EXECUTABLE)) \
-  $(TOPIC_VERSION) $(1) $(call sh_quote,$(call binary,$(1)))
+  $(CLIP_SOURCE_VERSION) $(1) $(call sh_quote,$(call binary,$(1)))
 endef
 
 asm: build check-asm-tools

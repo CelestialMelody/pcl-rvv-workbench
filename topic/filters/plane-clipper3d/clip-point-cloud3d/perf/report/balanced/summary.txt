@@ -3,7 +3,7 @@
 ==============================================================================
 
 Context
-  candidate                RVV with segmented XYZ loads and the Release multiply-add order
+  candidate                RVV with indexed XYZ loads and a dedicated Standard implementation
   board                    Milk-V(M1) Jupiter
   CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
   governor start/end       performance / performance
@@ -16,19 +16,19 @@ Context
 Summary
    points | retained | rounds | auto µs/call | RVV µs/call | auto/RVV |         min..max
   --------+----------+--------+--------------+-------------+----------+-----------------
-       64 |       32 |      8 |      1.50392 |    0.365891 |  4.0732x | 3.9169x..4.2767x
-      128 |       64 |      8 |      2.89195 |     0.60025 |  4.8236x | 4.5488x..17.235x
-      256 |      128 |      8 |      5.74809 |     1.05534 |   5.397x | 5.2997x..5.5866x
-     1024 |      512 |      8 |      22.4188 |     3.92517 |   5.721x | 5.6493x..6.6583x
-     4096 |     2048 |      8 |      93.1161 |     18.0718 |  5.1974x | 4.0482x..5.4601x
-    16384 |     8192 |      8 |      370.825 |     73.6465 |  5.0207x | 4.7678x..5.2807x
-    65536 |    32768 |      8 |      1493.43 |      312.93 |  4.7581x | 4.6258x..5.1002x
-   262144 |   131072 |      8 |      5966.32 |     1428.29 |  4.1733x | 4.0164x..4.2195x
-  1048576 |   524288 |      8 |      23820.1 |     5633.87 |  4.2242x | 4.1616x..4.3564x
+       64 |       32 |      8 |      1.47917 |    0.371078 |  3.9982x | 3.8329x..4.0892x
+      128 |       64 |      8 |      2.88414 |     0.59375 |  4.8767x | 4.7343x..4.9456x
+      256 |      128 |      8 |      5.74875 |     1.05534 |  5.4341x | 5.2598x..5.5772x
+     1024 |      512 |      8 |      22.3863 |     3.92517 |  5.6938x |  4.2924x..6.005x
+     4096 |     2048 |      8 |      93.0425 |     18.1688 |   5.113x | 4.7283x..5.2436x
+    16384 |     8192 |      8 |      373.841 |     74.8913 |  4.9425x | 4.7027x..5.2295x
+    65536 |    32768 |      8 |      1491.47 |     313.211 |  4.7787x |   4.63x..4.9237x
+   262144 |   131072 |      8 |       5962.7 |     1415.01 |  4.2139x |  4.1954x..4.262x
+  1048576 |   524288 |      8 |      23864.8 |     5520.64 |  4.3134x | 4.2544x..4.3764x
 
 Note
-  • Timing covers clearing the output length, the public clipping call and
-    accumulation of the output size.
+  • Timing covers resetting the output (including its prefix for subsets), the
+    public clipping call and accumulation of the appended count.
   • Output capacity is reserved up front. Exact ordered indices are checked
     before and after timing.
   • The speedup is the median of within-round ratios. The range spans the

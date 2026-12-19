@@ -1,12 +1,20 @@
-# 运行平面整云裁剪
+# 运行平面点云裁剪
 
-本主题比较 `PlaneClipper3D::clipPointCloud3D()` 的普通 C++ 循环与显式 RISC-V 向量扩展（RVV）实现。[单项测试](test-command.md) · [源码教程](../../../../../doc/topic/filters/plane-clipper3d/clip-point-cloud3d/tutorial.md) · [成果报告](../../../../../doc/topic/filters/plane-clipper3d/clip-point-cloud3d/report.md)
+本主题比较 `PlaneClipper3D::clipPointCloud3D()` 的普通 C++ 实现与显式 RISC-V 向量扩展（RVV）实现。默认版本与已接入 PCL 的整云、显式索引子集实现一致。[单项测试](test-command.md) · [源码教程](../../../../../doc/topic/filters/plane-clipper3d/clip-point-cloud3d/tutorial.md) · [成果报告](../../../../../doc/topic/filters/plane-clipper3d/clip-point-cloud3d/report.md)
 
 ## 选择实现和检查配置
 
-- 从工作台根目录运行，并在后续命令中沿用以下设置的 `topic`。
-- 用 `make help` 查看默认版本和可用目标。
-- 用 `make check-config` 核对 PCL、Eigen、Boost、GoogleTest 与交叉编译工具。[构建配置](../../../../../doc/config/topic-build.md)
+- 从工作台根目录运行。用 `make help` 查看版本及目标，用 `make check-config` 核对源码、安装、依赖与交叉编译工具。[构建配置](../../../../../doc/config/topic-build.md)
+- 按下表选择要复跑的具体裁剪行为，默认使用已接入的整云和显式索引分流实现。从补丁重放时，两种模式均读取选定的类声明和实现头。[补丁清单](../patch/README.md)
+
+| 实现行为 | `TOPIC_VERSION` | 默认测试数（普通 / RVV） |
+| --- | --- | ---: |
+| 恢复原始普通循环，允许编译器自动向量化 | `v0` | 11 / — |
+| 原研究实现，逐字段整云加载并提前尝试向量分流 | `v1` | 10 / 10 |
+| 逐字段整云加载，校正回退检查与乘加次序 | `v2` | 11 / 11 |
+| 整云按字段布局读取，显式子集走普通循环 | `v3` | 11 / 11 |
+| 整云与显式索引向量分流、独立 Standard 回退 | `v4`（默认） | 15 / 15 |
+| 直接编译已接入的 PCL 源码 | `pcl` | 15 / 15 |
 
 ```bash
 topic=filters/plane-clipper3d/clip-point-cloud3d
@@ -15,123 +23,136 @@ make check-config TOPIC="$topic"
 make verify TOPIC="$topic"
 ```
 
-- 默认比较 PCL Release 普通实现和按坐标位置选择读法的 RVV 实现（`TOPIC_VERSION=v3`）。[补丁清单](../patch/README.md)
-- `TOPIC_VERSION=v0` 只构建允许编译器自动向量化的普通模式。
-- 先尝试向量入口再判断子集时，指定 `TOPIC_VERSION=v1`，两种模式各运行 9 项。未对齐点型无法实例化，显式子集和派生类用例检查原有差异。[单项说明](test-command.md#子集点布局和虚函数)
-- 要复跑同一乘加次序下逐字段读取的对照，请用 `TOPIC_VERSION=v2`。[补丁清单](../patch/README.md)
-- 两侧默认使用相同的 `-O3`、`-DNDEBUG`、`-fopenmp` 和 `rv64gcv_zvl256b`。
-- 普通基线沿用目标 Release 的编译器默认浮点融合设置。
-- 成对性能程序的 RVV 路径需要有符号 32 位下标和运行时类型信息。
-- 增加回退检查后的逐字段读取和按布局读取两种实现的 `verify` 在 QEMU（指令集模拟器）中运行，两种模式各应通过 10 项。[各用例预期](test-command.md)
-- 只构建普通基线时，`verify` 运行 10 项。
+- 当前整云与显式索引分流的默认验证包含 12 项工作台用例和 3 项原生平面裁剪用例，两侧各 15 项。`TEST_FILTER='*'` 时各通过 17 项。[单项预期](test-command.md)
+- 两侧默认使用相同的 `-O3`、`-DNDEBUG`、`-fopenmp` 和 `rv64gcv_zvl256b`，普通侧沿用编译器默认浮点融合设置。
+- 选择补丁版本时，工作台先在构建副本撤下已接入版本，再生成两种模式共用的选定头文件。源树仍采用整云按布局读取、显式子集普通回退时，可指定 `TOPIC_ADOPTED_PATCH_VERSION=v3`。当前已接入的索引子集分流对应默认值 `v4`。[源码重放](../../../../../doc/workflow/pcl-patch.md#基线补丁的正反向检查)
 - `TEST_FILTER` 没有选中任何用例时，`verify` 返回非零。
 - 逐模式验证日志位于 `log/topic/<TOPIC>/<run_id>/<版本>/verify-<模式>-clip.log`。
 
 ## 核对性能程序
 
-- 用以下命令列出可选的测量任务。
+- 用 `make list-benches` 查看两个整云任务与 12 个显式索引子集任务。
+- `BENCH=balanced` 在默认各档保留 50% 的整云点，`BENCH=high-retention` 保留 87.5%。
+- 整云 `perf-check` 核对 1、63、64、65、513、65,536 和 1,048,576 点的完整下标序列。百万点档分别追加 524,288 和 917,504 项。
+- `perf-asm` 核对公开入口、Standard 普通成员和最终 ELF 中的向量热点。逐字段读取的整云实现使用三次跨步加载，按布局读取的 PointXYZ 整云使用三字段跨步分段加载。显式索引分流实现还检查子集索引读取、索引分段加载、两次融合乘加和压紧写回。
 
 ```bash
 make list-benches TOPIC="$topic"
+for bench in balanced high-retention; do
+  make perf-check perf-asm TOPIC="$topic" TOPIC_VERSION=v4 BENCH="$bench"
+done
 ```
 
-- `BENCH=balanced` 在默认各档保留 50% 的点。
-
-```bash
-make perf-check perf-asm TOPIC="$topic" BENCH=balanced
-```
-
-- `BENCH=high-retention` 用同一片点云和更低的判定阈值，在默认各档保留 87.5% 的点。
-
-```bash
-make perf-check perf-asm TOPIC="$topic" BENCH=high-retention
-```
-
-- `perf-check` 核对 1、63、64、65、513、65,536 和 1,048,576 点的完整下标序列。
-- 1,048,576 点档分别报告 `retained=524288` 和 `retained=917504`。
-- `perf-asm` 核对公开入口及 `PointXYZ` 热点中的两次融合乘加、掩码压紧和写回。两种逐字段实现应有三次跨步加载，按布局读取时应有一次三字段跨步分段加载。
-- 两种检查的日志位于 `log/topic/<TOPIC>/<run_id>/<版本>/perf/<BENCH>/`。
+- 复跑同一乘加次序下的逐字段整云读法时指定 `TOPIC_VERSION=v2`，复跑按坐标布局分段读法时指定 `TOPIC_VERSION=v3`。
+- 性能检查的日志位于 `log/topic/<TOPIC>/<run_id>/<版本>/perf/<BENCH>/`。
 - 为构建、验证或板卡采样目标加上 `DRY_RUN=1` 可预览实际命令。
+
+## 显式索引子集
+
+### 正确性与热点
+
+- `clipPointCloud3DStandard` 集中普通整云、显式索引和输入输出别名的处理，公开入口选择整云或显式子集的 RVV 助手。
+- 子集达到 64 个访问项时才尝试索引加载，并检查点型、索引位宽、动态类型、字节偏移和输出容量。
+- 普通与 RVV 两种性能构建均读取同一版本的头。普通侧关闭 `__RVV10__` 后调用 `clipPointCloud3DStandard`。
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=v4 TEST_FILTER='*'
+make verify TOPIC="$topic" TOPIC_VERSION=v4 CPPFLAGS=-fno-rtti \
+  TEST_FILTER='PlaneClipper3DCloud.UsesDerivedPredicateOnOrdinaryPath:PlaneClipper3DCloud.ClipsExplicitSubsetBatches:PlaneClipper3DCloud.AppendsAliasedSubset'
+```
+
+- 全选每种模式 17 项，无 RTTI 专项每种模式 3 项。[子集与别名测试](test-command.md#显式索引跨批)
+
+### 子集访问负载
+
+所有子集任务共用 1,048,576 点的 `PointXYZ` 原云，`points` 记录实际访问项数。四种访问顺序使用确定性的点号生成规则。
+
+| `BENCH` 中的访问方式 | 输入索引 |
+| --- | --- |
+| `contiguous` | 从点号 131,072 开始的连续区间 |
+| `strided` | 从点号 1 开始，步长为 4 |
+| `random` | 20 位域上的确定性置换，访问点号互不重复 |
+| `repeated` | 后半段重复前半段的置换访问 |
+
+- 后缀 `low`、`balanced` 和 `high` 对应名义保留率 12.5%、50% 和 87.5%。实际保留数由索引和阈值共同确定。
+- 每次调用恢复输出前缀 `{7, 1, 64}`，并在计时前预留 `访问数 + 3` 个下标的容量。
+- 计时包括恢复前缀、公开裁剪调用与累计追加数量。点云、索引生成及完整下标验证在计时区间外。
+- 子集 `perf-check` 在 QEMU 核对 1、63、64、65、513、65,536 和 262,144 项访问的完整输出。
+
+```bash
+bench=subset-random-balanced
+for version in pcl v4; do
+  make perf-check perf-asm TOPIC="$topic" TOPIC_VERSION="$version" BENCH="$bench"
+done
+```
 
 ## 采集板卡样本
 
-- 从本机配置读取板卡地址和核心编号。[本机配置字段](../../../../../doc/config/topic-build.md)
-- 用 `check-board` 检查板卡连接和绑核条件。
-- 等同一板卡上的其他采样完成后，再依次执行两个测量任务。
+- 从本机配置读取板卡目标和核心编号，用 `make check-board` 核对可用 RVV 核心。[本机配置字段](../../../../../doc/config/topic-build.md)
+- 等同一板卡的其他采样结束后再运行。共享板卡的本机阶段可用同一采样锁执行下列命令。
+- 整云默认从 64 至 1,048,576 点采 9 档，子集默认从 63、64、65 项到 262,144 项采 9 档，每档 8 轮配对。每条样本预热 8 次并计时 32 次。[采样配置](../perf/config/sampling.mk)
 
 ```bash
-make check-board TOPIC="$topic"
-make board-benchmark TOPIC="$topic" BENCH=balanced
-make board-benchmark TOPIC="$topic" BENCH=high-retention
+make check-board TOPIC="$topic" TOPIC_VERSION=v4
+make board-benchmark TOPIC="$topic" TOPIC_VERSION=v4 BENCH=balanced
+make board-benchmark TOPIC="$topic" TOPIC_VERSION=v4 BENCH=high-retention
+make board-benchmark TOPIC="$topic" TOPIC_VERSION=v4 BENCH=subset-random-balanced
 ```
 
-- 默认每个任务在 64 至 1,048,576 点的 9 档各采 8 个配对轮次。[采样配置](../perf/config/sampling.mk)
-- 每条样本预热 8 次并计时 32 次。
-- 计时覆盖清空输出长度、公开裁剪调用和累计保留数量。
-- 性能程序在计时前预留输出容量。
-- 性能程序在计时区间外核对完整下标。
-- 板卡批次保存到 `log/topic/<TOPIC>/release-series/<版本>/<run_id>/board/`，默认版本为 `v3`。独立目录避免按新编号读到旧版本的同名批次。
+- 整云计时包括清空输出长度、公开函数调用和累计追加量。子集在同一计时边界恢复已有前缀。
+- 子集样本额外记录 `cloud_points`（原云点数）、`visited`（实际访问项数）、`retained`（实际追加数量）、`prefix_size`（前缀长度）及 `capacity`（输出容量）。普通与 RVV 两侧逐条核对完整输出和容量。
+- 对整云与显式索引分流实现进行补丁重放或直接源码测量时，配对加速比取同轮普通 Standard 耗时除以 RVV 耗时。样本的 `total_ns / iterations` 给出每次完整调用耗时。
+- 板卡批次保存到 `log/topic/<TOPIC>/release-series/<版本>/<run_id>/board/`，默认版本为 `v4`。可设置 `BUILD_ROOT`、`LOG_ROOT` 和 `RUN_ID` 单独保留每轮验证。
 - 每批保存 `context.json`、`sample.jsonl`、`summary.json`、`report.txt`、`board.log` 和 `build/`。[样本与汇总格式](../../../../../doc/output/perf.md)
 
-单独复测 128 点档的波动时，用独立日志目录保存补测结果，保留主批的最近运行指针。
+单独复测近邻档时使用独立日志根保存该批结果。
 
 ```bash
-make board-benchmark TOPIC="$topic" BENCH=balanced BOARD_SIZES=128 BOARD_ROUNDS=16 LOG_ROOT=log/recheck
+make board-benchmark TOPIC="$topic" TOPIC_VERSION=v4 BENCH=subset-random-balanced \
+  BOARD_SIZES='63 64 65' BOARD_ROUNDS=12 BOARD_ITERATIONS=128 LOG_ROOT=log/recheck
 ```
 
 ## 回看报告与重绘
 
-- 用 `print-run-id` 获取选定版本和任务的最近一次运行编号。
-- 把 `bench` 设为 `high-retention` 可回看高保留率任务。
-- 已知运行编号时，可直接赋给 `run_id` 以回看同版本同任务的对应批次。
+- 用 `print-run-id` 获取选定版本和任务的最近一次运行编号，或指定已有 `RUN_ID`。
+- `report-detail` 和 `plot` 从该批原始样本复算并核对保存的汇总。`print-run-dir` 显示运行目录。
+- `PUBLISH_REPORT=1` 可在当前默认版本导出正式正文 SVG 和脱敏简报。设置为 0 时只向本批目录重绘。
+- 整云按布局读取、显式子集走普通循环阶段的历史图表和简报分别保存在 `img/v3/` 和 `perf/report/v3/`。当前分流实现的正式图表使用对应任务目录。[报告](../../../../../doc/topic/filters/plane-clipper3d/clip-point-cloud3d/report.md)
 
 ```bash
 bench=balanced
-run_id=$(make --no-print-directory print-run-id TOPIC="$topic" BENCH="$bench")
-make print-run-dir TOPIC="$topic" BENCH="$bench" RUN_ID="$run_id"
-make report-detail TOPIC="$topic" BENCH="$bench" RUN_ID="$run_id"
-make plot TOPIC="$topic" BENCH="$bench" RUN_ID="$run_id" PUBLISH_REPORT=1
+run_id=$(make --no-print-directory print-run-id TOPIC="$topic" TOPIC_VERSION=v4 BENCH="$bench")
+make print-run-dir TOPIC="$topic" TOPIC_VERSION=v4 BENCH="$bench" RUN_ID="$run_id"
+make report-detail TOPIC="$topic" TOPIC_VERSION=v4 BENCH="$bench" RUN_ID="$run_id"
+make plot TOPIC="$topic" TOPIC_VERSION=v4 BENCH="$bench" RUN_ID="$run_id" PUBLISH_REPORT=1
 ```
 
-- `print-run-dir` 显示对应批次的实际目录。
-- `report-detail` 和 `plot` 从原始样本复算并核对保存的汇总。
-- 图表写入同批的 `board/plot/`。[安装绘图库](../../../../../doc/config/benchmark-plot.md#安装绘图库)
-- 默认版本设置 `PUBLISH_REPORT=1` 时同时导出正文 SVG 和脱敏简报。[发布板卡证据](../../../../../doc/output/perf.md#发布板卡证据)
-- 设置 `PUBLISH_REPORT=0` 时只向本批目录重绘。
+图表写入同批的 `board/plot/`。[安装绘图库](../../../../../doc/config/benchmark-plot.md#安装绘图库) · [发布板卡证据](../../../../../doc/output/perf.md#发布板卡证据)
 
 ## 复验目标构建
 
-1. 从实际实例化该模板的 Release 编译命令核对优化等级、目标指令集与浮点融合设置。
-2. 检查普通判据的最终机器指令，确认先执行 `b*y`，再依次融合加入 `a*x` 和 `c*z`。
-3. 按同一 Release 配置编译普通实现与候选实现，并用同组消去输入复验 63、64、65 点的整云调用。
-4. 核对普通与 RVV 的完整下标序列，包括显式子集中的顺序及重复项。
+1. 从实例化模板的 Release 编译命令核对优化等级、指令集及浮点融合设置。
+2. 检查普通判据的最终机器指令，确认先计算 `b*y`，再依次融合加入 `a*x` 和 `c*z`。
+3. 用消去输入核对 63、64、65 点整云及 63、64、65、129 项显式索引的完整结果。
+4. 通过派生对象、未对齐和不兼容坐标点型、输入输出别名及无 RTTI 构建检查普通回退。
 
-- 工作台边界用例按目标 Release 判定设置预期，可用 `TEST_FILTER=PlaneClipper3DCloud.ClassifiesCancellationAtDispatchBoundary` 单独运行。[边界用例](test-command.md#平面与切换边界)
-- 实测的 Release 浮点归属和派生类行为见[成果报告](../../../../../doc/topic/filters/plane-clipper3d/clip-point-cloud3d/report.md#平面边界与派生类判据)。
-- 运行以下命令可在工作台的浮点设置下核对禁用运行时类型信息的回退。
-- 该回退用例在普通和 RVV 两种模式各应通过 1 项。
-
-```bash
-make verify TOPIC="$topic" CPPFLAGS=-fno-rtti \
-  TEST_FILTER=PlaneClipper3DCloud.UsesDerivedPredicateOnOrdinaryPath
-```
+- 浮点边界可用 `TEST_FILTER=PlaneClipper3DCloud.ClassifiesCancellationAtDispatchBoundary` 单独运行。[边界用例](test-command.md#平面与切换边界)
+- 无 RTTI 可用 `CPPFLAGS=-fno-rtti` 与 `TEST_FILTER=PlaneClipper3DCloud.UsesDerivedPredicateOnOrdinaryPath` 单独运行，两种模式各通过 1 项。
 
 ## 从已接入的源码复跑
 
-- 将 `PCL_SOURCE` 和 `PCL_INSTALL` 配置为已接入的 PCL 源码和配套安装。使用 `TOPIC_VERSION=pcl` 直接编译裁剪头和原生测试源。
-- 两种模式各运行 10 项工作台用例和 1 项[原生平面裁剪测试](test-command.md#原生整云和子集追加)。传入 `TEST_FILTER='*'` 还会运行盒裁剪和 CropBox，用例数达到 13 项。
-- `perf-asm` 应在 RVV 侧找到 `vlsseg3e32.v` 和紧凑写回指令。
+- `PCL_SOURCE` 指向已接入整云与显式索引分流的实际 PCL 源码，`PCL_INSTALL` 指向配套的 Release 安装。默认安装仍可作为工作台依赖，核对真实安装时可覆盖为独立安装路径。
+- `TOPIC_VERSION=pcl` 直接编译 PCL 声明、实现头与原生测试源。默认执行 12 项工作台用例和 3 项原生平面裁剪测试，全选额外执行 BoxClipper3D 和 CropBox。[原生测试](test-command.md#原生整云和子集追加)
 
 ```bash
 topic=filters/plane-clipper3d/clip-point-cloud3d
+make check-config TOPIC="$topic" TOPIC_VERSION=pcl
 make verify TOPIC="$topic" TOPIC_VERSION=pcl
-for bench in balanced high-retention; do
+make verify TOPIC="$topic" TOPIC_VERSION=pcl TEST_FILTER='*'
+for bench in balanced high-retention subset-random-balanced; do
   make perf-check perf-asm TOPIC="$topic" TOPIC_VERSION=pcl BENCH="$bench"
 done
 ```
 
-默认识别已按坐标间距选择读法的源码（`TOPIC_ADOPTED_PATCH_VERSION=v3`）。复跑补丁时，在构建副本中还原基线后再应用所选版本。[基线补丁的正反向检查](../../../../../doc/workflow/pcl-patch.md#基线补丁的正反向检查)
-
-```bash
-make verify TOPIC="$topic" TOPIC_VERSION=v3 TOPIC_ADOPTED_PATCH_VERSION=v3
-```
+- 当前 PCL 的原生 `filters_clipper` 是实际 CMake Release 测试目标。可从配置好的构建目录运行 `ctest --test-dir <PCL构建目录>/test/filters -R '^filters_clipper$' --no-tests=error` 核对全部 5 个原生用例。
+- 需从整云按布局读取阶段的历史源树重放显式索引分流时，传入对应 `PCL_SOURCE`，设置 `TOPIC_ADOPTED_PATCH_VERSION=v3` 和 `TOPIC_VERSION=v4`。该历史源树只含原先一个平面原生追加用例，测试数由实际测试源决定。

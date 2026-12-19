@@ -14,7 +14,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("nm")
     parser.add_argument("objdump")
-    parser.add_argument("version", choices=("v0", "v1", "v2", "v3", "pcl"))
+    parser.add_argument("version", choices=("v0", "v1", "v2", "v3", "v4", "pcl"))
     parser.add_argument("mode", choices=("compiler-auto-vec", "rvv"))
     parser.add_argument("elf")
     args = parser.parse_args()
@@ -24,9 +24,11 @@ def main():
                if "PlaneClipper3D" in symbol and "PointXYZ" in symbol
                and ("clipPointCloud3D" in symbol or "clipPoint3D" in symbol)
                and "clipPointCloud3DRVV" not in symbol]
-    if not any("clipPointCloud3D" in symbol for symbol in methods):
+    if not any("clipPointCloud3D" in symbol and "clipPointCloud3DStandard" not in symbol
+               for symbol in methods):
         parser.exit(1, "missing PlaneClipper3D<PointXYZ> public entry\n")
-    helpers = [symbol for symbol in symbols if "clipPointCloud3DRVV" in symbol]
+    helpers = [symbol for symbol in symbols if "clipPointCloud3DRVV" in symbol
+               or "clipPointCloud3DSubsetRVV" in symbol]
     bodies = [disassemble_function(args.objdump, args.elf, symbol)
               for symbol in ("clip_point_cloud_call", *methods, *helpers)]
     for body in bodies:
@@ -38,12 +40,18 @@ def main():
         if kernels or helpers:
             parser.exit(1, "explicit RVV clipping present in the ordinary build\n")
         return
-    segmented = args.version in ("v3", "pcl")
+    segmented = args.version in ("v3", "v4", "pcl")
     load, count = ("vlsseg3e32.v", 1) if segmented else ("vlse32.v", 3)
     if not any(body.count(load) >= count and re.search(r"\be32,\s*m2\b", body)
                and body.count("vfmacc.vf") >= 2
                for body in kernels):
         parser.exit(1, f"missing {args.version} {load}, plane or compaction instructions\n")
+
+    if args.version in ("v4", "pcl"):
+        subset_ops = ("vle32.v", "vluxseg3ei32.v", "vmfge.vf", "vcompress.vm", "vcpop.m", "vse32.v")
+        if not any(all(op in body for op in subset_ops) and re.search(r"\be32,\s*m2\b", body)
+                   and body.count("vfmacc.vf") >= 2 for body in bodies):
+            parser.exit(1, "missing indexed XYZ loads, plane or original-index compaction instructions\n")
 
 
 if __name__ == "__main__":

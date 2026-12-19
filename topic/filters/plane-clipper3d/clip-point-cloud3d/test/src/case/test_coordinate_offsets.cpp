@@ -39,6 +39,16 @@ void checkCoordinateOffsets(const PointT& initial)
   clipped = {42};
   clipper.clipPointCloud3D(cloud, clipped, pcl::Indices{80, 2, 16, 80, 1});
   EXPECT_EQ(clipped, (pcl::Indices{42, 80, 16, 80, 1}));
+
+  pcl::Indices subset;
+  pcl::Indices expected{42};
+  for (std::size_t i = 0; i < 27; ++i) {
+    subset.insert(subset.end(), {80, 2, 16, 80, 1});
+    expected.insert(expected.end(), {80, 16, 80, 1});
+  }
+  clipped = {42};
+  clipper.clipPointCloud3D(cloud, clipped, subset);
+  EXPECT_EQ(clipped, expected);
 }
 } // namespace
 

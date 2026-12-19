@@ -1,6 +1,6 @@
 # 按坐标间距选择读法的整云裁剪
 
-当前候选在整云裁剪的向量循环中调用 PCL 公共跨步加载助手。[补丁](../../../../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/patch/v3/plane_clipper3D.hpp.patch)
+按坐标间距选择读法的整云实现调用 PCL 公共跨步加载助手，编译时决定合读或逐字段读取。[补丁](../../../../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/patch/v3/plane_clipper3D.hpp.patch)
 
 ```cpp
 pcl::rvv_load::strided_load3_f32m2<sizeof (PointT),

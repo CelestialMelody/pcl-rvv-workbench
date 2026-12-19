@@ -1,0 +1,23 @@
+--- a/filters/include/pcl/filters/plane_clipper3D.h
++++ b/filters/include/pcl/filters/plane_clipper3D.h
+@@ -37,7 +37,7 @@
+ 
+ #pragma once
+ 
+-#include "clipper3D.h"
++#include <pcl/filters/clipper3D.h>
+ 
+ namespace pcl
+ {
+@@ -100,6 +100,11 @@
+       getDistance (const PointT& point) const;
+ 
+     private:
++      /** \brief Ordinary implementation used when the RVV path is unavailable or declines the input. */
++      void
++      clipPointCloud3DStandard (const pcl::PointCloud<PointT>& cloud_in,
++                                Indices& clipped, const Indices& indices) const;
++
+       Eigen::Vector4f plane_params_;
+   };
+ }

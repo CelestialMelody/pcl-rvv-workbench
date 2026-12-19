@@ -1,0 +1,2 @@
+benchmark	points	retained	rounds	iterations	warmup	standard_us	rvv_us	speedup	paired_min	paired_max
+high-retention	128	112	16	32	8	2.9818125	0.59440625	5.026282008192417	4.820183672433914	5.132102884201464

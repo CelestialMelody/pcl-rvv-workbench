@@ -63,6 +63,23 @@ TEST(PlaneClipper3DCloud, ClassifiesCancellationAtDispatchBoundary)
         }
         clipper.clipPointCloud3D(cloud, clipped, subset);
         EXPECT_EQ(clipped, expected);
+
+        // Repeat the same boundary points across several batches. The list can
+        // be longer than the cloud and must retain the repeated accepted indices.
+        for (std::size_t length : {63u, 64u, 65u, 129u}) {
+          SCOPED_TRACE(length);
+          pcl::Indices long_subset;
+          clipped = {9};
+          expected = {9};
+          for (std::size_t i = 0; i < length; ++i) {
+            const auto index = subset[i % subset.size()];
+            long_subset.push_back(index);
+            if (index == last || example.release_distance >= threshold)
+              expected.push_back(index);
+          }
+          clipper.clipPointCloud3D(cloud, clipped, long_subset);
+          EXPECT_EQ(clipped, expected);
+        }
       }
     }
   }

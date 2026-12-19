@@ -1,13 +1,22 @@
-# 用途：从当前 PCL 和隔离头文件副本构建整云平面裁剪。
+# 用途：从当前 PCL 和隔离头文件副本构建平面点云裁剪。
 # 输入：PCL 源码、支撑安装、主题补丁和测试源。输出：按版本保存的程序和验证日志。
 # 使用：从工作台根运行 make help TOPIC=filters/plane-clipper3d/clip-point-cloud3d。
 # 说明：doc/mirror/topic/filters/plane-clipper3d/clip-point-cloud3d/Makefile.md
 TOPIC_DIR := $(ROOT)/topic/$(TOPIC)
-CLIP_CURRENT_VERSION := v3
+CLIP_CURRENT_VERSION := v4
 TOPIC_VERSION ?= $(CLIP_CURRENT_VERSION)
 TOPIC_ADOPTED_PATCH_VERSION ?= $(CLIP_CURRENT_VERSION)
-TOPIC_VERSION_FILES := filters/include/pcl/filters/impl/plane_clipper3D.hpp
+TOPIC_VERSION_FILES := filters/include/pcl/filters/plane_clipper3D.h \
+  filters/include/pcl/filters/impl/plane_clipper3D.hpp
 include $(ROOT)/mk/topic-version.mk
+
+ifeq ($(TOPIC_VERSION),v0)
+# V0 恢复已接入补丁的两份原始头，只构建普通模式。
+PCL_PATCH_FILES := $(TOPIC_VERSION_FILES)
+PCL_BASE_PATCHES := $(sort $(wildcard $(TOPIC_PATCH_ROOT)/$(TOPIC_ADOPTED_PATCH_VERSION)/*.patch))
+PCL_PATCHES :=
+endif
+CLIP_SOURCE_VERSION := $(if $(filter pcl,$(TOPIC_VERSION)),$(TOPIC_ADOPTED_PATCH_VERSION),$(TOPIC_VERSION))
 
 TOPIC_PYTHON = env PYTHONPATH=$(call sh_quote,$(ROOT)$(if $(PYTHONPATH),:$(PYTHONPATH))) $(call sh_quote,$(PYTHON_EXECUTABLE)) -B
 FILTERS_HEADERS := $(PCL_SOURCE_ROOT)/filters/include
@@ -17,18 +26,22 @@ EIGEN_HEADERS := $(DEPENDENCY_INSTALL_ROOT)/eigen/include/eigen3
 BOOST_HEADERS := $(DEPENDENCY_INSTALL_ROOT)/boost/include
 CLIP_INCLUDES := $(FILTERS_HEADERS) $(COMMON_HEADERS) $(PCL_HEADERS) $(EIGEN_HEADERS) $(BOOST_HEADERS)
 CLIP_FILES := $(PCL_HEADERS)/pcl/pcl_config.h $(EIGEN_HEADERS)/Eigen/Core \
-  $(BOOST_HEADERS)/boost/version.hpp $(FILTERS_HEADERS)/pcl/filters/plane_clipper3D.h \
-  $(PCL_SOURCE_ROOT)/$(TOPIC_VERSION_FILES)
+  $(BOOST_HEADERS)/boost/version.hpp \
+  $(sort $(FILTERS_HEADERS)/pcl/filters/plane_clipper3D.h $(addprefix $(PCL_SOURCE_ROOT)/,$(TOPIC_VERSION_FILES)))
 ifneq ($(filter rvv,$(BUILD_MODES)),)
 CLIP_FILES += $(COMMON_HEADERS)/pcl/rvv_point_traits.h $(COMMON_HEADERS)/pcl/rvv_point_load.h
 endif
 CLIP_FLAGS := -DNDEBUG -fopenmp
 CLIP_OVERLAY_INCLUDE = $(PCL_OVERLAY_ROOT)/filters/include
-override MODE_FLAGS_compiler-auto-vec := -U__RVV10__ $(CLIP_FLAGS)
-override MODE_FLAGS_rvv = -D__RVV10__ $(CLIP_FLAGS) \
-  $(if $(TOPIC_PATCH_VERSION),-I$(call sh_quote,$(CLIP_OVERLAY_INCLUDE)))
+CLIP_OVERLAY_FLAGS = $(if $(PCL_PATCH_FILES),-I$(call sh_quote,$(CLIP_OVERLAY_INCLUDE)) \
+  $(if $(filter v0 v1 v2 v3,$(TOPIC_VERSION)),-I$(call sh_quote,$(FILTERS_HEADERS)/pcl/filters)))
+# 历史声明使用同目录引用，两个模式均读取同一个重放副本。
+override MODE_FLAGS_compiler-auto-vec = -U__RVV10__ $(CLIP_FLAGS) $(CLIP_OVERLAY_FLAGS)
+override MODE_FLAGS_rvv = -D__RVV10__ $(CLIP_FLAGS) $(CLIP_OVERLAY_FLAGS)
 
-BENCHMARKS := balanced high-retention
+CLIP_SUBSET_BENCHMARKS := $(foreach access,contiguous strided random repeated,\
+  $(foreach retention,low balanced high,subset-$(access)-$(retention)))
+BENCHMARKS := balanced high-retention $(CLIP_SUBSET_BENCHMARKS)
 BENCH ?= balanced
 ifneq ($(words $(BENCH)),1)
 $(error BENCH must name one of $(BENCHMARKS))
@@ -49,7 +62,12 @@ PROGRAM_SOURCES := $(filter-out %/test_packed_point_layout.cpp,$(PROGRAM_SOURCES
 override MODE_FLAGS_rvv += -DPLANE_CLIP_EXPECT_LEGACY
 endif
 TOPIC_INCLUDE_DIRS := $(CLIP_INCLUDES) $(GTEST_ROOT)/include
-ifeq ($(TOPIC_VERSION),pcl)
+ifeq ($(CLIP_SOURCE_VERSION),v4)
+# 原生别名用例之外继续覆盖短列表和已预留容量的情况。
+override MODE_FLAGS_compiler-auto-vec += -DPLANE_CLIP_TEST_ALIAS
+override MODE_FLAGS_rvv += -DPLANE_CLIP_TEST_ALIAS
+endif
+ifneq ($(filter pcl v4,$(TOPIC_VERSION)),)
 # 接入后的原生测试源自带 main，选取平面整云用例并保留工作台专项断言。
 PROGRAM_SOURCES += $(PCL_SOURCE_ROOT)/test/filters/test_clipper.cpp
 TOPIC_INCLUDE_DIRS += $(PCL_SOURCE_ROOT)/test/include $(DEPENDENCY_INSTALL_ROOT)/flann/include
@@ -61,7 +79,7 @@ TOPIC_REQUIRED_FILES := $(CLIP_FILES) $(GTEST_ROOT)/include/gtest/gtest.h $(GTES
   $(PCL_INSTALL_ROOT)/lib/libpcl_filters.so $(PCL_INSTALL_ROOT)/lib/libpcl_common.so
 TOPIC_LDLIBS := $(foreach d,$(CLIP_LIB_DIRS),-L$(call sh_quote,$(d)) -Wl,-rpath-link,$(call sh_quote,$(d))) \
   -lpcl_filters -lpcl_common -lgtest -fopenmp -pthread -lm
-TEST_FILTER ?= PlaneClipper3DCloud.*:PlaneClipper3D.AppendsWholeCloudAndOrderedSubset
+TEST_FILTER ?= PlaneClipper3DCloud.*:PlaneClipper3D.*
 else
 TOPIC_REQUIRED_FILES := $(CLIP_FILES) $(GTEST_ROOT)/include/gtest/gtest.h \
   $(GTEST_ROOT)/lib/libgtest.so $(GTEST_ROOT)/lib/libgtest_main.so
