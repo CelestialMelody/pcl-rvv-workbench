@@ -4,7 +4,7 @@
 
 根 `Makefile` 由 `TOPIC` 进入此文件。普通模式直接读取 PCL 源码，RVV 模式从同一源码生成选点补丁头的副本。`NORMAL_PLANE_SELECT_RESIDUAL_TOLERANCE` 指定 RVV 模式的测试及性能结果用于残差比较的容差。PCL 原生平面模型测试提供 GoogleTest 入口和 PCD（点云数据文件）读取。默认筛选原生 RANSAC、重复索引计数与选点测试和工作台的选点专项用例。
 
-`SELECT_VERSION=pcl` 直接编译已接入源码。补丁构建按 `SELECT_VERSION` 选择基线和候选。选点补丁依赖的计数声明取决于是否已将计数内核拆成独立函数。若源码已含所选版本，构建先在副本还原该版本，再应用补丁。
+`SELECT_VERSION=pcl` 直接编译已接入源码。补丁构建按 `SELECT_VERSION` 选择基线和候选。三个补丁共用拆分计数内核后的起点。若源码已含默认 V3，构建先在副本中撤下 V3，再应用所选版本。V1 和 V3 使用输入方向，V2 复算异常点。
 
 `NORMAL_PLANE_SELECT_DIRECT_THRESHOLD` 为测试选择当前直接向量比较的临界预期值。测试普通模式仍按普通 PCL 的 `double` 阈值检查。
 

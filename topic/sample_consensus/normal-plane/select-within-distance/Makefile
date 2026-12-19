@@ -2,9 +2,9 @@
 # 从工作台根运行 make help TOPIC=sample_consensus/normal-plane/select-within-distance。
 # 说明见 doc/mirror/topic/sample_consensus/normal-plane/select-within-distance/Makefile.md。
 TOPIC_DIR := $(ROOT)/topic/$(TOPIC)
-SELECT_CURRENT_VERSION := v8
+SELECT_CURRENT_VERSION := v3
 SELECT_VERSION ?= $(SELECT_CURRENT_VERSION)
-SELECT_PATCH_VERSIONS := v1 v2 v3 v4 v5 v6 v7 v8
+SELECT_PATCH_VERSIONS := v1 v2 v3
 SELECT_VERSIONS := v0 $(SELECT_PATCH_VERSIONS) pcl
 ifneq ($(words $(SELECT_VERSION)),1)
 $(error SELECT_VERSION must name one of $(SELECT_VERSIONS))
@@ -19,8 +19,8 @@ PCL_PATCH_FILES := sample_consensus/include/pcl/sample_consensus/sac_model_norma
   sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
 PCL_PATCHES := $(TOPIC_DIR)/patch/$(SELECT_VERSION)/sac_model_normal_plane.h.patch \
   $(TOPIC_DIR)/patch/$(SELECT_VERSION)/sac_model_normal_plane.hpp.patch
-# V1–V7 和 V8 使用不同的计数声明，按所选版本检查起始源码。
-PCL_BASE_PATCHES := $(PCL_PATCHES)
+# All versions start from the same header pair without selection.
+PCL_BASE_PATCHES := $(sort $(wildcard $(TOPIC_DIR)/patch/$(SELECT_CURRENT_VERSION)/*.patch))
 SELECT_OVERLAY_INCLUDE = $(PCL_OVERLAY_ROOT)/sample_consensus/include
 else
 $(error unknown SELECT_VERSION '$(SELECT_VERSION)'; available: $(SELECT_VERSIONS))
@@ -41,9 +41,9 @@ EIGEN_DIR := $(DEPENDENCY_INSTALL_ROOT)/eigen/include/eigen3
 
 # 两侧在驱动内实例化选点，采用相同的浮点和目标指令集选项。
 # 按候选选择测试和性能输出检查的预期值。
-SELECT_RESIDUAL_TOLERANCE := $(if $(filter v2 v3 v4 v5 v6 v7 v8 pcl,$(SELECT_VERSION)),0.0001,0.0)
-SELECT_DIRECT_THRESHOLD := $(if $(filter v4 v5 v6 v7 v8 pcl,$(SELECT_VERSION)),1,0)
-SELECT_DIRECT_INPUT_FORMULA := $(if $(filter v7 v8 pcl,$(SELECT_VERSION)),1,0)
+SELECT_RESIDUAL_TOLERANCE := $(if $(filter v0,$(SELECT_VERSION)),0.0,0.0001)
+SELECT_DIRECT_THRESHOLD := $(if $(filter v0,$(SELECT_VERSION)),0,1)
+SELECT_DIRECT_INPUT_FORMULA := $(if $(filter v1 v3 pcl,$(SELECT_VERSION)),1,0)
 SELECT_FLAGS := -DPCL_NO_PRECOMPILE -fno-fast-math \
   -DNORMAL_PLANE_SELECT_RESIDUAL_TOLERANCE=$(SELECT_RESIDUAL_TOLERANCE) \
   -DNORMAL_PLANE_SELECT_DIRECT_THRESHOLD=$(SELECT_DIRECT_THRESHOLD) \
@@ -75,12 +75,8 @@ empty :=
 space := $(empty) $(empty)
 LIB_DIRS := $(PCL_LIB_DIR) $(foreach dep,gtest boost zlib libpng,$(DEPENDENCY_INSTALL_ROOT)/$(dep)/lib)
 SELECT_CASES := $(sort $(wildcard $(TOPIC_DIR)/test/src/case/*.cpp))
-ifeq ($(filter v5 v6 v7 v8 pcl,$(SELECT_VERSION)),)
+ifeq ($(SELECT_VERSION),v0)
 SELECT_CASES := $(filter-out %/test_plane_direction.cpp,$(SELECT_CASES))
-endif
-ifeq ($(SELECT_VERSION),v2)
-# 这个历史候选有意按整段普通回退，调用级验收不要求保存同段的向量残差。
-SELECT_CASES := $(filter-out %/test_mixed_order.cpp,$(SELECT_CASES))
 endif
 PROGRAM_SOURCES := $(PCL_TEST_SOURCE) $(SELECT_CASES)
 TOPIC_INCLUDE_DIRS := $(TOPIC_DIR)/test/include $(SELECT_INCLUDES) $(PCL_TEST_DIR)/include $(GTEST_ROOT)/include

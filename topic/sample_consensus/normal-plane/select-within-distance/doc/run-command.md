@@ -8,7 +8,21 @@
 
 普通模式直接从所选 PCL 源码实例化选点。默认的 RVV 模式先生成补丁头副本，再沿用同一源码中的公共点字段及数学函数。复验已接入的 PCL 时，用 `SELECT_VERSION=pcl` 让两种模式都直接从源码实例化。两侧采用相同的优化等级、目标指令集和浮点编译选项。[补丁构建](../patch/README.md)
 
-复跑计数内核拆分前的选点补丁（`SELECT_VERSION=v1` 至 `v7`）时，先按[历史补丁的起始源码](../patch/README.md#历史补丁的起始源码)核对计数声明与公共字段名称，再用 `PCL_SOURCE` 指定源码并设置 `SELECT_VERSION`。
+补丁依次为 V1 从 d 开始累加并双列压缩、V2 异常点复算、V3 当前直接计算。构建从同一份计数内核已拆分的源码生成副本。默认 V3。三个版本都可执行以下验证。详见[版本与基线](../patch/README.md#历史补丁的起始源码)。
+
+```bash
+make verify TOPIC=sample_consensus/normal-plane/select-within-distance SELECT_VERSION=v1
+```
+
+```bash
+make verify TOPIC=sample_consensus/normal-plane/select-within-distance SELECT_VERSION=v2
+```
+
+```bash
+make verify TOPIC=sample_consensus/normal-plane/select-within-distance SELECT_VERSION=v3
+```
+
+三版补丁的新采样独立存放在 `log/topic/<TOPIC>/versions/<version>/`。直接复验 `pcl` 的路径不变。历史编号下保留原始记录，旧批次用当时的工作台版本回看，避免把旧 V3 识别为当前默认实现。
 
 如需复验另一份已接入的源码，将 `PCL_SOURCE` 指向它所在的目录。复验报告中的两个输入时，验证、采样和重绘都使用同一个源码选择。
 
@@ -27,7 +41,7 @@ make verify TOPIC="$topic"
 ```
 
 - 默认每种模式运行 16 项，包括原生法线平面 RANSAC、重复索引测试和 14 项选点专项用例。
-- 传入 `TEST_FILTER='*'` 可运行每种模式的全部 30 项。
+- 传入 `TEST_FILTER='*'` 可运行每种模式的全部 32 项（当前配套 PCL 测试源）。
 - QEMU 向量寄存器位宽为 256 位。终端给出构建和用例日志目录，对象旁的 `.o.command` 和 `.o.d` 分别记录编译命令和依赖头。补丁构建的 RVV 侧读取 `pcl-overlay/` 中的头文件副本，直接复验的两侧均读取 PCL 源码。[单项测试](test-command.md) · [构建镜像](../../../../../doc/mirror/topic/sample_consensus/normal-plane/select-within-distance/Makefile.md)
 
 ## 核对性能程序

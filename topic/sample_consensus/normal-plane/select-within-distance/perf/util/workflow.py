@@ -18,7 +18,7 @@ TITLES = {"select": "Normal plane selection with alternating outliers",
           "select-dense": "Normal plane selection with all inliers"}
 METHODS = {"compiler-auto-vec": dict(label="Ordinary C++", color="#46576d", marker="o"),
            "rvv": dict(label="Explicit RVV", color="#0072b2", marker="s")}
-MIXED_DISTANCE_VERSIONS = ("v2", "v3", "v4", "v5", "v6", "v7", "v8", "pcl")
+MIXED_DISTANCE_VERSIONS = ("v1", "v2", "v3", "pcl")
 
 
 def parse_sizes(text):
@@ -148,7 +148,7 @@ def plot(summary, context, run):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4 or sys.argv[2] not in TITLES or sys.argv[3] not in ("v0", "v1", *MIXED_DISTANCE_VERSIONS):
+    if len(sys.argv) < 4 or sys.argv[2] not in TITLES or sys.argv[3] not in ("v0", *MIXED_DISTANCE_VERSIONS):
         raise SystemExit(f"expected TOPIC, BENCH from {', '.join(TITLES)} and SELECT_VERSION")
     topic, benchmark, version = sys.argv[1:4]
     del sys.argv[1:4]

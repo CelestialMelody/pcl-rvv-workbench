@@ -1,16 +1,27 @@
 # 法线平面选点补丁
 
-复跑时，所选 PCL 源码应提供[按字段间距选择指令的索引加载助手](../../../../../doc/topic/common/rvv-point-kernel/tutorial.md#索引加载的字节偏移)。如果同名入口固定逐字段加载，程序可能通过数值测试却缺少预期的分段指令。
-
-主题入口从同一 PCL 源码树建立普通与 RVV 两侧的测试程序。补丁构建的 RVV 模式应用两个逐文件补丁，公开头声明私有选点成员，实现头接入分流和内核，编译器优先读取 `pcl-overlay/` 中的生成副本。已接入的源码可用 `SELECT_VERSION=pcl` 直接复验。[构建入口](../Makefile) · [运行命令](../doc/run-command.md#选择源码) · [补丁工作流程](../../../../../doc/workflow/pcl-patch.md)
+从同一份普通选点源码独立生成三个版本。用 `SELECT_VERSION` 选择一版。V0 只编译普通入口，`pcl` 直接编译已接入源码。
 
 ## 选点入口与向量循环
 
-RVV 成员在编译期选择支持的点型，内核在入口拒绝超出整次调用条件的输入。主循环读取坐标、法线与曲率，用同一阈值掩码决定索引和残差的保序写回。普通循环留在公开入口用于回退。[源码教程](../../../../../doc/topic/sample_consensus/normal-plane/select-within-distance/tutorial.md) · [公开头补丁说明](../../../../../doc/mirror/topic/sample_consensus/normal-plane/select-within-distance/patch/v8/sac_model_normal_plane.h.patch.md) · [实现头补丁说明](../../../../../doc/mirror/topic/sample_consensus/normal-plane/select-within-distance/patch/v8/sac_model_normal_plane.hpp.patch.md)
+| 版本 | 目的 | 声明和实现 |
+| --- | --- | --- |
+| V1 | 从 d 开始累加、双列压缩 | [声明](v1/sac_model_normal_plane.h.patch) · [实现](v1/sac_model_normal_plane.hpp.patch) |
+| V2 | 只复算异常点，保留其余向量结果 | [声明](v2/sac_model_normal_plane.h.patch) · [实现](v2/sac_model_normal_plane.hpp.patch) |
+| V3 | 直接计算，整批命中免压缩（默认） | [声明](v3/sac_model_normal_plane.h.patch) · [实现](v3/sac_model_normal_plane.hpp.patch) |
+
+三版向量循环都调用当前的 `pcl::getAcuteAngle3DRVV_f32m2` 求锐角。V1 复现选点的计算顺序和写回策略，点字段读取和角度拟合随公共接口更新。
+
+**V1**　沿用原向量系数和从 d 开始的三次融合乘加。用同一个掩码分别压缩下标和残差。即便整批命中也执行压缩。点云和法线云按各自布局选读法，曲率单独读取。保留当前入口的参数保护、别名回退与非有限点积处理。
+
+**V2**　对超大坐标、异常曲率和偏离单位长度的法线标记复算。按输入顺序压紧后，用普通公式重新判定这些点并收拢输出。其余点沿用向量结果。
+
+**V3**　已接入的默认实现。使用单位方向和当前公共锐角助手，按同一掩码写出下标和残差。整批命中时直接写回，混合命中时才压缩。
 
 ## 历史补丁的起始源码
 
-- 计数函数仍包含向量循环时，使用拆分前的选点补丁（`SELECT_VERSION=v1` 至 `v7`）。
-- 计数循环已拆到 `countWithinDistanceRVVKernel` 时，使用配套选点补丁（`SELECT_VERSION=v8`）。
-- 两组源码都需要使用[当前点字段名称](../../../../common/rvv-point-kernel/patch/README.md#字段特征与读写入口)，同时同步公共头和已有的计数实现。
-- 指定 `PCL_SOURCE` 后，构建按所选版本的两份补丁检查源码，可从接入该选点版本之前或刚接入该版本的状态复跑。
+以带独立计数内核的头文件为基线。构建时若已有默认选点实现，就先在构建副本反向应用 V3，再应用所选补丁。原云、法线与计数代码不随选点版本切换。三个版本都能从同一个当前 PCL 检出复跑。
+
+原八版中的预筛和整段回退仅作历史实验保留。原 V3–V6 的异常点处理由新 V2 代表，原 V7–V8 的直接计算由新 V3 代表。新 V1 复现原始双列压缩算法，旧工作台的 V1 预筛与它不同。历史数据以采样时的实现、版本及运行编号为准。
+
+[运行命令](../doc/run-command.md#选择源码) · [默认实现教程](../../../../../doc/topic/sample_consensus/normal-plane/select-within-distance/tutorial.md) · [选点测试](../doc/test-command.md)
