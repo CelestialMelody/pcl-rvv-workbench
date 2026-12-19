@@ -16,7 +16,7 @@ METHODS = {
     'rvv': dict(label='Explicit RVV', color='#0072b2', marker='s'),
 }
 RVV_LABELS = {
-    'v1': 'RVV, vector-coefficient distance replay',
+    'v1': 'RVV, widened distance comparison and field gather',
     'v2': 'RVV, corrected distance and field gather',
     'v3': 'RVV, corrected distance and segment gather',
     'pcl': 'RVV from selected PCL source',
@@ -29,6 +29,13 @@ RECORDED_VERSIONS = {'v7': 'v1', 'v8': 'v2', 'v9': 'v3'}
 def display_version(build):
     recorded = build['topic_version']
     return RECORDED_VERSIONS.get(recorded, recorded)
+
+
+def implementation_label(build):
+    version = display_version(build)
+    if version == 'v1' and not build.get('wide_comparison'):
+        return 'Historical RVV, d-first and rounded float threshold'
+    return RVV_LABELS[version]
 
 
 BENCHMARKS = ('identity', 'ordered-subset', 'shuffled-subset', 'boundary-mixed', 'axis-identity', 'axis-adjacent-swap')
@@ -54,6 +61,8 @@ def build_evidence(version, args, run):
     record_dependency(args.build_dir, run, 'rvv', unit, (
         rvv_source / declaration, rvv_source / implementation, common / 'rvv_point_traits.h',
         common / 'rvv_point_load.h', common / 'impl/rvv_point_load.hpp'))
+    if version == 'v1':
+        info['wide_comparison'] = True
     return dict(info, topic_version=version, point_type='PointXYZ' if BENCHMARK.startswith('axis-') else 'PointXYZI')
 
 
@@ -114,7 +123,7 @@ def report(summary, context, notes, *, detail=False):
     start, end = board['environment'], board['environment_end']
     return Report('Plane inlier count – ' + BENCHMARK, [
         ('run', context['run_id']), ('version', display_version(build)),
-        ('implementation', RVV_LABELS[display_version(build)]), ('board', board['model']),
+        ('implementation', implementation_label(build)), ('board', board['model']),
         ('CPU / kernel / VLEN', f'{board["cpu"]} / {board["kernel"]} / {board["vlen_bits"]} bits'),
         ('governor start/end', f'{start["governor"]} / {end["governor"]}'),
         ('frequency kHz start/end', f'{start["frequency_khz"]} / {end["frequency_khz"]}'),
@@ -155,7 +164,7 @@ def plot(summary, context, run):
 
     groups = summary['groups']
     sizes = [group['points'] for group in groups]
-    rvv_label = RVV_LABELS[display_version(context['build'])]
+    rvv_label = implementation_label(context['build'])
     ticks = [(size, f'{size:,}') for size in sizes if size in (8, 64, 1024, 8192, 65536, 1000000)]
     x_axis = Axis('Input indices', 'log2', ticks=ticks if len(ticks) >= 2 else None)
     detail = Details('Plane inlier count – ' + BENCHMARK, context=(

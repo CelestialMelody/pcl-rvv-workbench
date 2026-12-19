@@ -13,7 +13,7 @@ make verify TOPIC=sample_consensus/plane/count-within-distance
 - 当前两种模式均运行 16 项测试。[单项测试与判定依据](test-command.md)
 - 对应 RVV 对象的 `.o.d` 指向独立 `build/topic/sample_consensus/plane/count-within-distance/v3/pcl-overlay/`。普通侧读取现行 PCL 文件。核对 `.o.command` 取得实际编译参数。
 
-旧阈值和抵消问题可在原始迁移版本重现，普通侧通过，RVV 侧相应严格用例失败。
+V1 用扩宽后的距离比较原 double 阈值，并按 XYZ 先累加的次序求点积。以下两个用例应在两侧都通过。
 
 ```bash
 make verify TOPIC=sample_consensus/plane/count-within-distance TOPIC_VERSION=v1 \
@@ -89,7 +89,7 @@ flock build/jupiter-board-sampling.lock make board-benchmark \
   BENCH=axis-identity BOARD_SIZES=65536 BOARD_ROUNDS=5 BOARD_ITERATIONS=200 BOARD_WARMUP=5
 ```
 
-`axis-adjacent-swap` 使用同样条件独立采集。其他候选通过 `TOPIC_VERSION=v1|v2|v3` 和相应输入复跑已验证的任务。V1 的严格阈值反例用于正确性诊断。
+`axis-adjacent-swap` 使用同样条件独立采集。其他候选通过 `TOPIC_VERSION=v1|v2|v3` 和相应输入复跑已验证的任务。V1 的严格阈值和抵消反例继续作为回归检查。
 
 ```bash
 make print-run-id TOPIC=sample_consensus/plane/count-within-distance TOPIC_VERSION=v3 BENCH=identity
@@ -97,4 +97,4 @@ make report-detail TOPIC=sample_consensus/plane/count-within-distance TOPIC_VERS
 make plot TOPIC=sample_consensus/plane/count-within-distance TOPIC_VERSION=v3 BENCH=identity RUN_ID="<run_id>" PUBLISH_REPORT=0
 ```
 
-将 `<run_id>` 换为实际运行编号。主机从 `log/topic/sample_consensus/plane/count-within-distance/versions/<version>/<BENCH>/<run_id>/board/` 的 `sample.jsonl` 复算统计。`context.json` 中 `status=complete` 表示成功完成采集。已有同一补丁版本的正式配对样本可直接离线复算。选择正式主批时才发布图和脱敏摘要，定点诊断和其他候选可以用 `PUBLISH_REPORT=0` 独立重绘。[报告](../../../../../doc/topic/sample_consensus/plane/count-within-distance/report.md) · [原始样本字段](../../../../../doc/output/perf.md)
+将 `<run_id>` 换为实际运行编号。主机从 `log/topic/sample_consensus/plane/count-within-distance/versions/<version>/<BENCH>/<run_id>/board/` 的 `sample.jsonl` 复算统计。`context.json` 中 `status=complete` 表示成功完成采集。修正后的 V1 单独使用 `versions/v1-wide/<BENCH>/`。旧 V1 的数据只描述从 d 累加和就近转换阈值的历史版本。选择正式主批时才发布图和脱敏摘要，定点诊断和其他候选可以用 `PUBLISH_REPORT=0` 独立重绘。[报告](../../../../../doc/topic/sample_consensus/plane/count-within-distance/report.md) · [原始样本字段](../../../../../doc/output/perf.md)

@@ -4,7 +4,7 @@ include $(TOPIC_DIR)/perf/config/sampling.mk
 
 board_cmd = env PYTHONPATH=$(call sh_quote,$(ROOT))$${PYTHONPATH:+:"$$PYTHONPATH"} \
   $(call sh_quote,$(PYTHON_EXECUTABLE)) -B $(call sh_quote,$(TOPIC_DIR)/perf/util/workflow.py) $(TOPIC_VERSION) $(BENCH)
-board_log_root = $(call root_path,$(LOG_ROOT))/$(TOPIC)/versions/$(TOPIC_VERSION)/$(BENCH)
+board_log_root = $(call root_path,$(LOG_ROOT))/$(TOPIC)/versions/$(if $(filter v1,$(TOPIC_VERSION)),v1-wide,$(TOPIC_VERSION))/$(BENCH)
 board_store = --root $(call sh_quote,$(board_log_root))
 board_plan = --sizes $(call sh_quote,$(BOARD_SIZES)) --rounds $(call sh_quote,$(BOARD_ROUNDS)) \
   --iterations $(call sh_quote,$(BOARD_ITERATIONS)) --warmup $(call sh_quote,$(BOARD_WARMUP))

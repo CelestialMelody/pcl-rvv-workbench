@@ -1,5 +1,7 @@
 # 普通平面计数单项测试
 
+V1、V2、V3 使用相同的 16 项回归，不降低精度要求。V1 逐批扩宽残差后与原 double 阈值比较，V2 和 V3 在入口向上转换阈值。三者都先累加 XYZ，再加常数项。
+
 从工作台根运行 `make verify TOPIC=sample_consensus/plane/count-within-distance TOPIC_VERSION=v3`。普通和显式 RVV 构建各通过 16 项。`TOPIC_VERSION=pcl` 可直接复验已接入的源码，测试数量相同。单项以 `TEST_FILTER=PlaneCount.<用例名>` 选择，两个构建各执行一项。日志位于 `log/topic/sample_consensus/plane/count-within-distance/<run_id>/<version>/verify-<mode>-plane-count.log`。
 
 | 用例 | 输入与判定 |

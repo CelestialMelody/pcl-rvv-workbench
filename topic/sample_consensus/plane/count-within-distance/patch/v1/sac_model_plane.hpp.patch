@@ -93,7 +93,7 @@
  #else
    return countWithinDistanceStandard (model_coefficients, threshold);
  #endif
-@@ -229,6 +308,80 @@
+@@ -229,6 +308,78 @@
    return (nr_p);
  }
  
@@ -114,9 +114,6 @@
 +  const float b = model_coefficients[1];
 +  const float c = model_coefficients[2];
 +  const float d = model_coefficients[3];
-+
-+  // Cast threshold to float for vector comparison
-+  const float t = static_cast<float>(threshold);
 +
 +  // Get the raw pointer to the indices array
 +  const pcl::index_t* indices_ptr = indices_->data();
@@ -156,9 +153,10 @@
 +    // We call the pure math kernel 'distRVV' defined in the base class.
 +    const vfloat32m2_t v_dist = distRVV_f32m2(v_px, v_py, v_pz, v_a, v_b, v_c, v_d, vl);
 +
-+    // Generate a boolean mask where dist < threshold.
-+    // Equivalent to AVX: _mm256_cmp_ps(..., _CMP_LT_OQ)
-+    const vbool16_t v_mask = __riscv_vmflt_vf_f32m2_b16(v_dist, t, vl);
++    // Widen before the strict comparison. A double threshold immediately
++    // above a float residual must still include that point.
++    const auto distance = __riscv_vfwcvt_f_f_v_f64m4(v_dist, vl);
++    const vbool16_t v_mask = __riscv_vmflt_vf_f64m4_b16(distance, threshold, vl);
 +
 +    // Count the number of set bits (1s) in the mask directly.
 +    // Equivalent to AVX's complex movemask or vector accumulation, but done in one instruction.

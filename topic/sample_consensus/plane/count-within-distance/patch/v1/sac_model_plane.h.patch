@@ -15,7 +15,7 @@
  #define PCLAT(POS) ((*input_)[(*indices_)[(POS)]])
  
  #ifdef __AVX__
-@@ -327,6 +335,27 @@
+@@ -327,6 +335,26 @@
  #undef PCLAT
  
  #if defined (__RVV10__)
@@ -25,13 +25,12 @@
 +               const vfloat32m2_t &a_vec, const vfloat32m2_t &b_vec, const vfloat32m2_t &c_vec, const vfloat32m2_t &d_vec,
 +               const std::size_t vl) const
 +      {
-+        // Accumulate dot product: res = a*x + b*y + c*z + d
-+        // vfmacc performs: vd = vd + (vs1 * vs2)
-+        const vfloat32m2_t res = __riscv_vfmacc_vv_f32m2(
-+                              __riscv_vfmacc_vv_f32m2(
-+                                __riscv_vfmacc_vv_f32m2(d_vec, a_vec, x_vec, vl),
-+                                b_vec, y_vec, vl),
-+                              c_vec, z_vec, vl);
++        // Match the XYZ-first order of the ordinary RISC-V dot in the
++        // supported Release build. Keep fused multiply-add for the two products.
++        auto res = __riscv_vfmul_vv_f32m2 (b_vec, y_vec, vl);
++        res = __riscv_vfmacc_vv_f32m2 (res, a_vec, x_vec, vl);
++        res = __riscv_vfmacc_vv_f32m2 (res, c_vec, z_vec, vl);
++        res = __riscv_vfadd_vv_f32m2 (res, d_vec, vl);
 +
 +        // Compute Absolute Value: abs(res)
 +        // Use vfsgnjx (Floating-point Sign Injection - XOR).

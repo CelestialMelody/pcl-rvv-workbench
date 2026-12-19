@@ -26,7 +26,9 @@ def main():
                 parser.exit(1, 'missing indexed RVV loads in selected PCL source\n')
         else:
             required += ['vluxei32.v'] if args.version in ('v1', 'v2') else ['vluxseg3ei32.v']
-        if args.version in ('v2', 'v3'):
+        if args.version == 'v1':
+            required += ['vfwcvt.f.f.v']
+        if args.version in ('v1', 'v2', 'v3'):
             required += ['vfmul', 'vfadd']
         if any(not re.search(r'\b' + re.escape(op) + r'\b', assembly) for op in required):
             parser.exit(1, 'missing expected RVV count or field-load instructions\n')
