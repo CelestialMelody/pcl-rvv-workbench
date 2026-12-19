@@ -61,8 +61,8 @@ $$
 
 ```cpp
 constexpr float max_float = std::numeric_limits<float>::max();
-if (points.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointT>() ||
-    normals.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<NormalT>() ||
+if (!pcl::rvv::offsetsFitU32<PointT>(points.size()) ||
+    !pcl::rvv::offsetsFitU32<NormalT>(normals.size()) ||
     !(std::abs(threshold) <= max_float) || !std::isfinite(normal_weight))
   return std::nullopt;
 
@@ -82,22 +82,22 @@ const float weight_scale = static_cast<float>(normal_weight);
 
 ## 共用索引，分别算字节偏移
 
-计数入口用 `RVVXYZFloatLayout` 核对点云坐标的布局，并用 `kRVVAlignedFloatFields` 检查法线云的三个方向分量和曲率。通过后，`RVVNormalFloatFields` 提供法线分量的偏移。自定义点型应使注册偏移指向普通计数读取的相应成员。[字段特征的选用](../../../common/rvv-point-kernel/tutorial.md#点字段特征的命名与选用)
+计数入口分别检查 `XYZFields<PointT>`、`NormalFields<NormalT>` 与 `Fields<NormalT, pcl::fields::curvature>` 的 `alignedF32`。通过后，`NormalFields<NormalT>::offsets` 提供法线分量的偏移。自定义点型应使注册偏移指向普通计数读取的相应成员。[字段特征的选用](../../../common/rvv-point-kernel/tutorial.md#点字段特征的命名与选用)
 
 `countWithinDistanceRVV()` 用 `vsetvl` 决定本段处理几项，随后只加载一次索引。对点云和法线云分别乘以自己的记录大小。以索引 1 为例，偏移分别是 `sizeof(PointT)` 和 `sizeof(NormalT)`，都指向各自数组中的第 1 条记录。[^rvv-count]。
 
 ```cpp
 const std::size_t vl = __riscv_vsetvl_e32m2(indices.size() - i);
 const auto index = __riscv_vle32_v_u32m2(index_base + i, vl);
-const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
-const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<NormalT>(index, vl);
+const auto point_offsets = pcl::rvv::byte_offsets_u32m2<PointT>(index, vl);
+const auto normal_offsets = pcl::rvv::byte_offsets_u32m2<NormalT>(index, vl);
 ```
 
 XYZ 和点法线都将注册偏移交给 `indexed_load3_f32m2()` 判断字段是否相邻。相邻时用一条索引分段加载。字段有间隔时按各自的基址读取。三项法线偏移是点型的编译期常量，同一种点型的每批索引都使用同一种读法。曲率单独读取，两种读法都能处理缺口、重复和乱序。[^rvv-count]。[点字段的共用加载方式](../../../common/rvv-point-kernel/tutorial.md#索引加载的字节偏移) · [法线取数复测](report.md#字段读取方式的选择)
 
 ```cpp
 pcl::rvv_load::indexed_load3_f32m2<
-    NormalT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
+    NormalT, NormalLayout::offsets[0], NormalLayout::offsets[1], NormalLayout::offsets[2]>(
     normal_base, normal_offsets, vl, nx, ny, nz);
 ```
 

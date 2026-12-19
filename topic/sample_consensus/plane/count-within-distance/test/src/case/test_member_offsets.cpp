@@ -11,7 +11,7 @@ struct PlanePointWithAlias {
 POINT_CLOUD_REGISTER_POINT_STRUCT(PlanePointWithAlias,
     (float, registered_x, x)(float, y, y)(float, z, z))
 
-static_assert(pcl::rvv::RVVXYZFloatFields<PlanePointWithAlias>::kX != offsetof(PlanePointWithAlias, x));
+static_assert(pcl::rvv::XYZFields<PlanePointWithAlias>::offsets[0] != offsetof(PlanePointWithAlias, x));
 
 TEST(PlaneCount, RegisteredAliasFallback)
 {

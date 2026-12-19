@@ -6,7 +6,7 @@
 
 `PointToPlaneLLSRowBlock` 只存当前分块的七个单精度字段。点对有效性在准备阶段计数，分组累加时沿用已滤掉无效贡献的行字段。整云继续按连续记录加载并共享原计算公式与累加组。
 
-`pointToPlaneLLSIndexedRangeSupported` 分别检查两片原云大小、64 对门槛及最大向量批长。公共助手需要实际点型为标准布局、字段和记录对齐，注册 POD 的布局检查之外再核对实际类型。索引要求 32 位，矩阵要求 `float`。调试损失日志或拒绝向量方程时从原始配对进入普通迭代器，候选矩阵通过有限性检查后才写出。
+`pointToPlaneLLSIndexedRangeSupported` 按索引侧检查原云大小，同时检查 64 对门槛及最大向量批长。源侧索引的连续目标只按记录步长读取。公共助手需要实际点型为标准布局、字段和记录对齐，注册 POD 的布局检查之外再核对实际类型。索引要求 32 位，矩阵要求 `float`。调试损失日志或拒绝向量方程时从原始配对进入普通迭代器，候选矩阵通过有限性检查后才写出。
 
 [索引配对运行](../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/run-command.md#索引配对重载) · [三种公开重载验收](../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#索引配对重载)
 

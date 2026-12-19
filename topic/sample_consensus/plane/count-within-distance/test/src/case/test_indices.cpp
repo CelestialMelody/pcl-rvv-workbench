@@ -38,7 +38,7 @@ TEST(PlaneCount, IndicesAndTail)
 #ifdef __RVV10__
       if constexpr (sizeof(pcl::index_t) == sizeof(std::uint32_t)) {
         for (const std::size_t start : {std::size_t{0}, n / 2, n, n + 1}) {
-          using Layout = pcl::rvv::RVVXYZFloatFields<pcl::PointXYZI>;
+          using Layout = pcl::rvv::XYZFields<pcl::PointXYZI>;
           EXPECT_EQ(model.countWithinDistanceStandard(plane, 0.25, start),
                     model.template countWithinDistanceRVV<Layout>(plane, 0.25, start));
         }
@@ -79,7 +79,7 @@ TEST(PlaneCount, MixedIdentityChunks)
   check_count(model, plane, 0.25, 26);
 #ifdef __RVV10__
   if constexpr (sizeof(pcl::index_t) == sizeof(std::uint32_t)) {
-    using Layout = pcl::rvv::RVVXYZFloatFields<pcl::PointXYZI>;
+    using Layout = pcl::rvv::XYZFields<pcl::PointXYZI>;
     EXPECT_EQ(model.countWithinDistanceStandard(plane, 0.25, 8),
               model.template countWithinDistanceRVV<Layout>(plane, 0.25, 8));
   }
@@ -126,7 +126,7 @@ TEST(PlaneCount, RegularIndexStrides)
         check_count(model,plane,.25,expected);
 #ifdef __RVV10__
         if constexpr (sizeof(pcl::index_t) == sizeof(std::uint32_t)) {
-          using Layout = pcl::rvv::RVVXYZFloatFields<pcl::PointXYZI>;
+          using Layout = pcl::rvv::XYZFields<pcl::PointXYZI>;
           const std::size_t start = n / 2;
           EXPECT_EQ(model.countWithinDistanceStandard(plane,.25,start),
                     model.template countWithinDistanceRVV<Layout>(plane,.25,start));

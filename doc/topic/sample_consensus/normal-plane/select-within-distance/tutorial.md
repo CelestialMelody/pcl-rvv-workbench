@@ -71,16 +71,16 @@ const std::size_t vl = __riscv_vsetvl_e32m2(indices.size() - i);
 const auto* source_indices = indices.data() + i;
 const auto index = __riscv_vle32_v_u32m2(
     reinterpret_cast<const std::uint32_t*>(source_indices), vl);
-const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
+const auto point_offsets = pcl::rvv::byte_offsets_u32m2<PointT>(index, vl);
 ```
 
 `PointXYZI` 中相邻的 `x/y/z` 通过一次分段索引加载读出。法线云使用相同的点号，各记录的字节偏移按 `sizeof(PointNT)` 重新计算。选点和计数把三项偏移交给[公共加载助手](../../../common/rvv-point-kernel/tutorial.md#索引加载的字节偏移)，由它在编译期选择读法。相邻的三个分量由一条分段指令取得，有间隔时按字段读取，曲率单独加载。[^kernel]<sup>,</sup>[^count]。[完整调用的取数对照](../../../common/rvv-point-kernel/report.md#在法线平面调用中复核)
 
 ```cpp
-using NormalLayout = pcl::rvv::RVVNormalFloatFields<PointNT>;
+using NormalLayout = pcl::rvv::NormalFields<PointNT>;
 vfloat32m2_t nx, ny, nz;
 pcl::rvv_load::indexed_load3_f32m2<
-    PointNT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
+    PointNT, NormalLayout::offsets[0], NormalLayout::offsets[1], NormalLayout::offsets[2]>(
     normal_base, normal_offsets, vl, nx, ny, nz);
 ```
 

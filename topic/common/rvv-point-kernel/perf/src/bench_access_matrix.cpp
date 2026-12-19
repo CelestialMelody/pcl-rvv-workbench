@@ -28,21 +28,21 @@ typename Data<P,F>::Kernel choose_kernel(std::string_view method)
 template<class P,Fields F>
 void check_layout()
 {
-  static_assert(pcl::traits::offset<P,pcl::fields::x>::value==offsetof(P,x));
-  static_assert(pcl::traits::offset<P,pcl::fields::y>::value==offsetof(P,y));
-  static_assert(pcl::traits::offset<P,pcl::fields::z>::value==offsetof(P,z));
+  static_assert(pcl::rvv::XYZFields<P>::offsets[0]==offsetof(P,x));
+  static_assert(pcl::rvv::XYZFields<P>::offsets[1]==offsetof(P,y));
+  static_assert(pcl::rvv::XYZFields<P>::offsets[2]==offsetof(P,z));
   static_assert(offsetof(P,x)==0 && offsetof(P,y)==4 && offsetof(P,z)==8 && alignof(P)==16);
   using N=NormalT<P,F>;
   if constexpr (has_normal<F>) {
-    static_assert(pcl::traits::offset<N,pcl::fields::normal_x>::value==offsetof(N,normal_x));
-    static_assert(pcl::traits::offset<N,pcl::fields::normal_y>::value==offsetof(N,normal_y));
-    static_assert(pcl::traits::offset<N,pcl::fields::normal_z>::value==offsetof(N,normal_z));
+    static_assert(pcl::rvv::NormalFields<N>::offsets[0]==offsetof(N,normal_x));
+    static_assert(pcl::rvv::NormalFields<N>::offsets[1]==offsetof(N,normal_y));
+    static_assert(pcl::rvv::NormalFields<N>::offsets[2]==offsetof(N,normal_z));
     static_assert(offsetof(N,normal_y)==offsetof(N,normal_x)+4 && offsetof(N,normal_z)==offsetof(N,normal_y)+4);
   }
   if constexpr (F==Fields::intensity)
-    static_assert(pcl::traits::offset<P,pcl::fields::intensity>::value==offsetof(P,intensity));
+    static_assert(pcl::rvv::Fields<P,pcl::fields::intensity>::offsets[0]==offsetof(P,intensity));
   if constexpr (has_curvature<F>)
-    static_assert(pcl::traits::offset<N,pcl::fields::curvature>::value==offsetof(N,curvature));
+    static_assert(pcl::rvv::Fields<N,pcl::fields::curvature>::offsets[0]==offsetof(N,curvature));
 }
 
 template<class P,Fields F>

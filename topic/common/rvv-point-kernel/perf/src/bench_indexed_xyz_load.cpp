@@ -41,7 +41,7 @@ extract_xyz(const PointT* points, const std::uint32_t* offsets, std::size_t coun
     const auto bytes = __riscv_vle32_v_u32m2(offsets + i, vl);
     vfloat32m2_t vx, vy, vz;
     if constexpr (Mode == ReadMode::segment) {
-      static_assert(kY == kX + sizeof(float) && kZ == kY + sizeof(float));
+      static_assert(pcl::rvv::XYZMembers<PointT>::consecutiveF32);
       pcl::rvv_load::indexed_load3_seg_f32m2(&points[0].x, bytes, vl, vx, vy, vz);
     }
     else if constexpr (Mode == ReadMode::fields) {

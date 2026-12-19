@@ -4,9 +4,9 @@
 
 ```cpp
 pcl::rvv_load::strided_load3_f32m2<sizeof (PointT),
-                                   offsetof (PointT, x),
-                                   offsetof (PointT, y),
-                                   offsetof (PointT, z)> (chunk, vl, vx, vy, vz);
+                                   pcl::rvv::XYZMembers<PointT>::offsets[0],
+                                   pcl::rvv::XYZMembers<PointT>::offsets[1],
+                                   pcl::rvv::XYZMembers<PointT>::offsets[2]> (chunk, vl, vx, vy, vz);
 ```
 
 - `sizeof (PointT)` 决定从一个点到下一个点前进的字节数。

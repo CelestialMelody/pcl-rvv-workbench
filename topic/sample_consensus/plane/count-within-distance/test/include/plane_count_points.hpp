@@ -51,7 +51,7 @@ POINT_CLOUD_REGISTER_POINT_STRUCT(PlaneWidePoint, (float, x, x)(float, y, y)(flo
 
 namespace plane_count_test {
 template <typename PointT>
-constexpr bool field_layout = pcl::rvv::kRVVAlignedFloatFields<PointT, pcl::fields::x, pcl::fields::y, pcl::fields::z>;
+constexpr bool field_layout = pcl::rvv::XYZFields<PointT>::alignedF32;
 static_assert(field_layout<pcl::PointXYZI> && field_layout<PlanePointWithPrefix> && field_layout<PlanePointWithGaps>);
 static_assert(!field_layout<PlanePointWithUnregisteredXYZ> && !field_layout<PlanePointWithUnalignedXYZ>);
 static_assert(offsetof(PlanePointWithPrefix, x) != 0);

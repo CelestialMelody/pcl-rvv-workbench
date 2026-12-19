@@ -42,15 +42,15 @@ SSE 以 4 项为一批，将剩余至多 3 项交给 `countWithinDistanceStandar
 
 ## 当前 RVV 的入口检查
 
-打开头文件 `pcl/sample_consensus/impl/sac_model_sphere.hpp`，从 `countWithinDistance()` 的 `__RVV10__` 分支看起。这里先检查能否用 RISC-V 向量扩展（RVV）按索引读取坐标。编译期要求每个索引为 32 位，且 `kRVVAlignedFloatFields` 确认 XYZ 是已注册的单个 `float`、点是标准布局、记录和字段偏移满足对齐。向量计数是成员模板，仅在该分支成立时实例化。显式实例化整个球模型类时，无法向量读取的点型也能使用普通路径。[^patch]
+打开头文件 `pcl/sample_consensus/impl/sac_model_sphere.hpp`，从 `countWithinDistance()` 的 `__RVV10__` 分支看起。这里先检查能否用 RISC-V 向量扩展（RVV）按索引读取坐标。编译期要求每个索引为 32 位，且 `XYZFields<PointT>::alignedF32` 确认 XYZ 是已注册的单个 `float`、点是标准布局、记录和字段偏移满足对齐。向量计数是成员模板，仅在该分支成立时实例化。显式实例化整个球模型类时，无法向量读取的点型也能使用普通路径。[^patch]
 
 ```cpp
 if constexpr (sizeof(pcl::index_t) == sizeof(std::uint32_t) &&
-              pcl::rvv::kRVVAlignedFloatFields<PointT, pcl::fields::x, pcl::fields::y, pcl::fields::z>)
+              pcl::rvv::XYZFields<PointT>::alignedF32)
 {
   // Use the cloud size to bound the byte offsets of all valid indices.
-  if (input_->size () <= pcl::rvv::rvvMaxU32ByteOffsetElements<PointT> ())
-    return countWithinDistanceRVV<pcl::rvv::RVVXYZFloatFields<PointT>> (model_coefficients, threshold);
+  if (pcl::rvv::offsetsFitU32<PointT>(input_->size ()))
+    return countWithinDistanceRVV<pcl::rvv::XYZFields<PointT>> (model_coefficients, threshold);
 }
 return countWithinDistanceStandard (model_coefficients, threshold);
 ```
@@ -59,7 +59,7 @@ return countWithinDistanceStandard (model_coefficients, threshold);
 
 ### 自定义点型的两种取值方式
 
-普通计数使用 `getVector3fMap()` 返回的坐标，向量计数用 `RVVXYZFloatFields` 给出的注册字段偏移取数。自定义点型即使分开存储两套坐标，也应让它们表示同一个点。若球心在原点、半径为 1、阈值为 0.01，映射返回 `(1, 0, 0)` 而注册字段保存 `(2, 0, 0)`，前者落在球壳上，后者在球壳外。对 17 个这样的点，两条路径会分别计入 17 个和 0 个。偏移和对齐检查无法判断映射函数返回的值，保持两种读法一致是点型作者的责任。[自定义点型的约定](../../../../workflow/point-access.md#自定义点型的约定)
+普通计数使用 `getVector3fMap()` 返回的坐标，向量计数用 `XYZFields` 给出的注册字段偏移取数。自定义点型即使分开存储两套坐标，也应让它们表示同一个点。若球心在原点、半径为 1、阈值为 0.01，映射返回 `(1, 0, 0)` 而注册字段保存 `(2, 0, 0)`，前者落在球壳上，后者在球壳外。对 17 个这样的点，两条路径会分别计入 17 个和 0 个。偏移和对齐检查无法判断映射函数返回的值，保持两种读法一致是点型作者的责任。[自定义点型的约定](../../../../workflow/point-access.md#自定义点型的约定)
 
 ## 从索引到掩码计数
 
@@ -68,14 +68,14 @@ return countWithinDistanceStandard (model_coefficients, threshold);
 ```cpp
 const std::size_t vl = __riscv_vsetvl_e32m2(total_n - i);
 const vuint32m2_t v_idx = __riscv_vle32_v_u32m2(reinterpret_cast<const uint32_t*>(indices_ptr + i), vl);
-const vuint32m2_t v_off = pcl::rvv_load::byte_offsets_u32m2<PointT>(v_idx, vl);
+const vuint32m2_t v_off = pcl::rvv::byte_offsets_u32m2<PointT>(v_idx, vl);
 ```
 
 `v_idx` 的开头是 `0、2、4、6`。每个 `PointXYZ` 占 16 字节，`v_off` 对应 `0、32、64、96` 字节。第 2 号点的 x、y、z 在字节 32、36、40。虽然点号有跳跃，同一个点的三个坐标却紧挨着。这里可以按索引定位到 x，再一次读出这个点的三个分量。[取点方式](../../../common/rvv-point-kernel/tutorial.md#按地址关系选指令)
 
 ```cpp
 pcl::rvv_load::indexed_load3_f32m2<
-    PointT, Layout::kX, Layout::kY, Layout::kZ>(
+    PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(
     points_base, v_off, vl, v_px, v_py, v_pz);
 ```
 

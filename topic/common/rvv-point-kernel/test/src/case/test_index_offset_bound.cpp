@@ -21,8 +21,10 @@
 TEST(RVVPointTraits, BoundsTheIndexedOffsetRepresentation)
 {
   // 由点步长推得 32 位字节偏移可表示的元素上界。
-  EXPECT_EQ(pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointXYZ>(),
-            std::numeric_limits<std::uint32_t>::max() / sizeof(pcl::PointXYZ));
-  EXPECT_LT(pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointNormal>(),
-            pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointXYZ>());
+  constexpr std::size_t limit =
+      std::numeric_limits<std::uint32_t>::max() / sizeof(pcl::PointXYZ);
+  EXPECT_TRUE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(0));
+  EXPECT_TRUE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(limit));
+  EXPECT_FALSE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(limit + 1));
+  EXPECT_FALSE(pcl::rvv::offsetsFitU32<pcl::PointNormal>(limit));
 }

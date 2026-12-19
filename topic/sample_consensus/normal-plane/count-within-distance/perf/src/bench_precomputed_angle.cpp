@@ -29,14 +29,19 @@ normal_plane_count_precomputed_angle(const CountInput& input, const std::vector<
 #if defined(__RVV10__)
   static_assert(std::is_same_v<std::make_unsigned_t<pcl::index_t>, std::uint32_t>,
                 "precomputed-angle RVV benchmark requires 32-bit indices");
+  // 稀疏子集的原云最多有两倍的记录。角度也按原云点号访问。
+  constexpr auto max_cloud_size = 2 * normal_plane_bench::max_indices;
+  static_assert(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(max_cloud_size));
+  static_assert(pcl::rvv::offsetsFitU32<pcl::Normal>(max_cloud_size));
+  static_assert(pcl::rvv::offsetsFitU32<float>(max_cloud_size));
   const auto* point_base = reinterpret_cast<const std::uint8_t*>(input.points->points.data());
   const auto* normal_base = reinterpret_cast<const std::uint8_t*>(input.normals->points.data());
   const auto* index_base = reinterpret_cast<const std::uint32_t*>(indices.data());
   for (std::size_t i = 0; i < indices.size();) {
     const auto vl = __riscv_vsetvl_e32m2(indices.size() - i);
     const auto index = __riscv_vle32_v_u32m2(index_base + i, vl);
-    const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<pcl::PointXYZ>(index, vl);
-    const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<pcl::Normal>(index, vl);
+    const auto point_offsets = pcl::rvv::byte_offsets_u32m2<pcl::PointXYZ>(index, vl);
+    const auto normal_offsets = pcl::rvv::byte_offsets_u32m2<pcl::Normal>(index, vl);
     vfloat32m2_t px, py, pz;
     pcl_rvv_workbench::indexed_load3_f32m2<pcl::PointXYZ, pcl::fields::x, pcl::fields::y, pcl::fields::z>(
         point_base, point_offsets, vl, px, py, pz);
@@ -44,7 +49,7 @@ normal_plane_count_precomputed_angle(const CountInput& input, const std::vector<
     const auto curvature = pcl::rvv_load::indexed_load_field_f32m2<pcl::Normal, pcl::fields::curvature>(
         normal_base, normal_offsets, vl);
     const auto angle = __riscv_vluxei32_v_f32m2(
-        angles.data(), pcl::rvv_load::byte_offsets_u32m2<float>(index, vl), vl);
+        angles.data(), pcl::rvv::byte_offsets_u32m2<float>(index, vl), vl);
     const auto weight = __riscv_vfmul_vf_f32m2(
         __riscv_vfrsub_vf_f32m2(curvature, 1.0f, vl), weight_scale, vl);
     const auto distance = __riscv_vfmacc_vv_f32m2(

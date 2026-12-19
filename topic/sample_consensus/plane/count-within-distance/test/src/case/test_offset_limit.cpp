@@ -8,8 +8,10 @@
 TEST(PlaneCount, OffsetLimitFallback)
 {
   using Point = PlaneWidePoint;
-  constexpr auto limit = pcl::rvv::rvvMaxU32ByteOffsetElements<Point>();
+  constexpr auto limit = std::numeric_limits<std::uint32_t>::max() / sizeof(Point);
   static_assert(limit == 4095);
+  static_assert(pcl::rvv::offsetsFitU32<Point>(limit));
+  static_assert(!pcl::rvv::offsetsFitU32<Point>(limit + 1));
   static_assert(limit * sizeof(Point) <= std::numeric_limits<std::uint32_t>::max());
   static_assert((limit + 1) * sizeof(Point) > std::numeric_limits<std::uint32_t>::max());
   const Eigen::Vector4f plane(0, 0, 1, 0);

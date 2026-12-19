@@ -22,11 +22,17 @@ using Point = pcl::PointXYZI;
 constexpr float guard = std::numeric_limits<float>::infinity();
 // 在这个上界内，编号 i 及三个四分之一偏移在 float 中均可精确表示。
 constexpr std::size_t max_points = std::size_t{1} << (std::numeric_limits<float>::digits - 2);
+#ifndef XYZ_BENCH_NO_POINT_TRAITS
+static_assert(pcl::rvv::offsetsFitU32<Point>(max_points));
+static_assert(pcl::rvv::XYZMembers<Point>::consecutiveF32);
+#else
 static_assert(max_points <= std::numeric_limits<std::uint32_t>::max() / sizeof(Point));
+static_assert(offsetof(Point, y) == offsetof(Point, x) + sizeof(float));
+static_assert(offsetof(Point, z) == offsetof(Point, y) + sizeof(float));
+#endif
 constexpr auto kX = offsetof(Point, x);
 constexpr auto kY = offsetof(Point, y);
 constexpr auto kZ = offsetof(Point, z);
-static_assert(kY == kX + sizeof(float) && kZ == kY + sizeof(float));
 
 inline std::vector<std::uint32_t>
 make_offsets(std::size_t count)

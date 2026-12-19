@@ -23,14 +23,14 @@ make access-tests TOPIC=common/rvv-point-kernel TOPIC_VERSION=pcl
 
 **PointXYZ 的 x、y、z 字段偏移**[^field-offsets]
 
-同一源码还在编译时核对字段组，包含合法的 Z 与 intensity、法线与曲率，以及缺 Z 和使用整型标签的情形。
+同一源码还在编译时核对字段组，包含合法的 Z 与 intensity、法线与曲率，以及缺 Z、整型标签、逆序和不相邻的四个字段。编译检查另覆盖未注册的具名成员及紧凑记录。
 
 ```bash
 make verify TOPIC=common/rvv-point-kernel \
   TEST_FILTER=RVVPointTraits.ReportsFieldOffsetsOfTheQueriedPointType
 ```
 
-**32 位字节偏移可表示的索引上界**[^index-offset-bound]
+**原云点数的 U32 保守界限**[^index-offset-bound]
 
 ```bash
 make verify TOPIC=common/rvv-point-kernel \

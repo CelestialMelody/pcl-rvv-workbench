@@ -5,9 +5,12 @@
 # 文件说明：doc/mirror/topic/common/rvv-point-kernel/perf/mk/bench.mk.md
 PROGRAM_SOURCES := $(TOPIC_DIR)/perf/src/$(PROGRAM_NAME).cpp
 override MODE_FLAGS_compiler-auto-vec := -U__RVV10__
-override MODE_FLAGS_rvv = -D__RVV10__ $(if $(POINT_OVERLAY_INCLUDE),-I$(call sh_quote,$(POINT_OVERLAY_INCLUDE)))
+override MODE_FLAGS_rvv := -D__RVV10__
+ifeq ($(TOPIC_VERSION),v0)
+override MODE_FLAGS_compiler-auto-vec += -DXYZ_BENCH_NO_POINT_TRAITS
+endif
 TOPIC_BUILD_ROOT := $(TOPIC_BUILD_ROOT)/perf
-TOPIC_INCLUDE_DIRS := $(TOPIC_DIR)/perf/include $(ROOT)/util/lib/cpp $(PCL_INCLUDE_DIRS)
+TOPIC_INCLUDE_DIRS := $(TOPIC_DIR)/perf/include $(ROOT)/util/lib/cpp $(POINT_OVERLAY_INCLUDE) $(PCL_INCLUDE_DIRS)
 operation := $(if $(filter %_store,$(PROGRAM_NAME)),store,load)
 symbol := $(operation)_xyz
 TOPIC_REQUIRED_FILES := $(PCL_REQUIRED_FILES) \

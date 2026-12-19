@@ -1,8 +1,6 @@
-# 文件说明见 doc/mirror/topic/registration/point-to-plane-lls/estimate-rigid-transformation/patch/v2/transformation_estimation_point_to_plane_lls.hpp.patch.md。
 --- a/registration/include/pcl/registration/impl/transformation_estimation_point_to_plane_lls.hpp
 +++ b/registration/include/pcl/registration/impl/transformation_estimation_point_to_plane_lls.hpp
-@@ -43,9 +43,486 @@
-
+@@ -44,7 +44,484 @@
  #include <pcl/cloud_iterator.h>
 
 +#if defined(__RVV10__)
@@ -161,6 +159,7 @@
 +  constexpr std::ptrdiff_t kTargetStride = sizeof(PointTarget);
 +
 +  // The aligned float fields can have different strides and offsets in the two clouds.
++  using Normals = pcl::rvv::NormalFields<PointTarget>;
 +  const auto load_source = [&](const std::size_t offset) -> vfloat32m1_t {
 +    return __riscv_vlse32_v_f32m1(
 +        reinterpret_cast<const float*>(source_base + i * sizeof(PointSource) + offset),
@@ -174,15 +173,15 @@
 +        vl);
 +  };
 +
-+  const vfloat32m1_t sx = load_source(SrcLayout::kX);
-+  const vfloat32m1_t sy = load_source(SrcLayout::kY);
-+  const vfloat32m1_t sz = load_source(SrcLayout::kZ);
-+  const vfloat32m1_t dx = load_target(TgtLayout::kX);
-+  const vfloat32m1_t dy = load_target(TgtLayout::kY);
-+  const vfloat32m1_t dz = load_target(TgtLayout::kZ);
-+  nx = load_target(TgtLayout::kNX);
-+  ny = load_target(TgtLayout::kNY);
-+  nz = load_target(TgtLayout::kNZ);
++  const vfloat32m1_t sx = load_source(SrcLayout::offsets[0]);
++  const vfloat32m1_t sy = load_source(SrcLayout::offsets[1]);
++  const vfloat32m1_t sz = load_source(SrcLayout::offsets[2]);
++  const vfloat32m1_t dx = load_target(TgtLayout::offsets[0]);
++  const vfloat32m1_t dy = load_target(TgtLayout::offsets[1]);
++  const vfloat32m1_t dz = load_target(TgtLayout::offsets[2]);
++  nx = load_target(Normals::offsets[0]);
++  ny = load_target(Normals::offsets[1]);
++  nz = load_target(Normals::offsets[2]);
 +
 +  // Mask the same nine fields as the iterator and count valid pairs only in group A.
 +  keep = finitePointToPlaneLLSF32M1(sx, vl);
@@ -397,20 +396,19 @@
 +    const pcl::PointCloud<PointTarget>& cloud_tgt,
 +    PointToPlaneLLSNormalEquation& eq)
 +{
-+  using SrcLayout = pcl::rvv::RVVXYZFloatLayout<PointSource>;
-+  using TgtLayout = pcl::rvv::RVVXYZNormalFloatLayout<PointTarget>;
++  using SrcLayout = pcl::rvv::XYZFields<PointSource>;
++  using TgtLayout = pcl::rvv::XYZFields<PointTarget>;
 +
 +  const std::size_t nr_points = cloud_src.size();
 +  // Instantiate the vector loop only when both layouts provide usable field offsets.
-+  if constexpr (!SrcLayout::value || !TgtLayout::value) {
++  if constexpr (!SrcLayout::podAlignedF32 || !TgtLayout::podAlignedF32 ||
++                !pcl::rvv::NormalFields<PointTarget>::podAlignedF32) {
 +    return false;
 +  }
 +  else {
 +    // Check the point count, vector length and 32-bit byte offset limits for both clouds.
 +    if (cloud_tgt.size() != nr_points || nr_points < 64 ||
-+        __riscv_vsetvlmax_e32m1() > 64 ||
-+        cloud_src.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointSource>() ||
-+        cloud_tgt.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointTarget>()) {
++        __riscv_vsetvlmax_e32m1() > 64) {
 +      return false;
 +    }
 +
@@ -487,9 +485,7 @@
 +#endif
 
  template <typename PointSource, typename PointTarget, typename Scalar>
- inline void
-@@ -63,6 +540,13 @@
-         static_cast<std::size_t>(cloud_tgt.size()));
+@@ -64,4 +541,11 @@
      return;
    }
 +
@@ -501,4 +497,3 @@
 +#endif
 
    ConstCloudIterator<PointSource> source_it(cloud_src);
-   ConstCloudIterator<PointTarget> target_it(cloud_tgt);

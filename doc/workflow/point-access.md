@@ -17,6 +17,7 @@
 
 ## 自定义点型的约定
 
+- 注册标签按 `pcl::rvv::Fields<T, Tags...>` 的顺序取 `offsets`。检查 `alignedF32` 后再用 `consecutiveF32` 判断能否分段。具名坐标用 `XYZMembers<T>`，不要求注册。普通平面先核对这两组偏移。裁剪直接按成员读取。[注册别名反例](../topic/common/rvv-point-kernel/tutorial.md#从标签到成员)
 - 点型作者负责提供所调用 PCL 接口使用的成员、访问函数和必要的字段注册。
 - 回退只适用于普通实现本身能够处理的输入。
 - 整云变换的普通 `se3` 通过浮点指针访问坐标区，使用者还需保证其对齐。[紧凑点型的限制](../topic/common/transforms/transform-point-cloud/deferred/unaligned-access.md)
@@ -51,7 +52,7 @@
 - 把公共主题筛出的做法带回实际调用方，按下面的步骤验证收益。
 
 1. 查 PCL 的 `pcl/rvv_point_traits.h`、相关读写助手和同类函数，确认每种做法的适用条件。
-2. 核对索引宽度、点记录大小、首字段偏移、字段间隔及字节偏移的可表示范围。
+2. 核对索引宽度、点记录大小、首字段偏移和字段间隔。按点号读取时，先对每个被索引的原云调用 `pcl::rvv::offsetsFitU32<T>(cloud.size())`，超限交给普通实现。通过后按各自点型调用 `pcl::rvv::byte_offsets_u32m2<T>(ids, vl)`。仅跨步读取的侧要独立核对地址和计数宽度。[溢出与分流](../topic/common/rvv-point-kernel/tutorial.md#合法点号也可能溢出)
 3. 写回时另查未选字段是否要保留、读写区域是否重叠、重复索引是否要求按顺序写入。
 4. 迁移要求复现旧实现时，第一版保留原读法，把值得比较的做法留给后续候选。
 

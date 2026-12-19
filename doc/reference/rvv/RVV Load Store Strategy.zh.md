@@ -9,7 +9,7 @@
 
 ```cpp
     const vuint32m2_t offsets =
-        pcl::rvv_load::byte_offsets_u32m2<pcl::PointXYZI>(indices, vl);
+        pcl::rvv::byte_offsets_u32m2<pcl::PointXYZI>(indices, vl);
 
     vfloat32m2_t vx, vy, vz;
     pcl::rvv_load::indexed_load3_f32m2<pcl::PointXYZI, kX, kY, kZ>(
@@ -17,6 +17,8 @@
 ```
 
 - 例如分块起点为 8、长度为 3 时，索引向量是 `[10, 9, 8]`，三个结果向量的第 0 个通道应分别等于第 10 个点的 x、y、z。用例逐通道校验，能发现地址顺序或字段不一致[^indexed-load-source]。
+
+现行接口与研究期名称的区别见[字段来源和分流](../../topic/common/rvv-point-kernel/tutorial.md#点字段特征的命名与选用)。以下研究期示例保留原接口。
 
 ## 研究期实现与证据
 

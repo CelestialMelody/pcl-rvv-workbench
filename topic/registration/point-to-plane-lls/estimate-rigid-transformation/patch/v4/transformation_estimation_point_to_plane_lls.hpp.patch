@@ -1,8 +1,6 @@
-# 文件说明见 doc/mirror/topic/registration/point-to-plane-lls/estimate-rigid-transformation/patch/v4/transformation_estimation_point_to_plane_lls.hpp.patch.md。
 --- a/registration/include/pcl/registration/impl/transformation_estimation_point_to_plane_lls.hpp
 +++ b/registration/include/pcl/registration/impl/transformation_estimation_point_to_plane_lls.hpp
-@@ -43,10 +43,488 @@
-
+@@ -44,7 +44,486 @@
  #include <pcl/cloud_iterator.h>
 
 +#if defined(__RVV10__)
@@ -23,7 +21,7 @@
  namespace pcl {
 
  namespace registration {
-
++
 +#if defined(__RVV10__)
 +namespace detail {
 +
@@ -157,28 +155,30 @@
 +                                        vfloat32m1_t& nz,
 +                                        vbool32_t& keep)
 +{
++  using Normals = pcl::rvv::NormalFields<PointTarget>;
 +  vfloat32m1_t sx, sy, sz;
 +  pcl::rvv_load::strided_load3_f32m1<sizeof(PointSource),
-+                                     SrcLayout::kX,
-+                                     SrcLayout::kY,
-+                                     SrcLayout::kZ>(
++                                     SrcLayout::offsets[0],
++                                     SrcLayout::offsets[1],
++                                     SrcLayout::offsets[2]>(
 +      source_base + i * sizeof(PointSource), vl, sx, sy, sz);
 +
 +  vfloat32m1_t dx, dy, dz;
 +  pcl::rvv_load::strided_load3_f32m1<sizeof(PointTarget),
-+                                     TgtLayout::kX,
-+                                     TgtLayout::kY,
-+                                     TgtLayout::kZ>(
++                                     TgtLayout::offsets[0],
++                                     TgtLayout::offsets[1],
++                                     TgtLayout::offsets[2]>(
 +      target_base + i * sizeof(PointTarget), vl, dx, dy, dz);
 +
++  const auto* target = target_base + i * sizeof(PointTarget);
 +  nx = __riscv_vlse32_v_f32m1(
-+      reinterpret_cast<const float*>(target_base + i * sizeof(PointTarget) + TgtLayout::kNX),
++      reinterpret_cast<const float*>(target + Normals::offsets[0]),
 +      sizeof(PointTarget), vl);
 +  ny = __riscv_vlse32_v_f32m1(
-+      reinterpret_cast<const float*>(target_base + i * sizeof(PointTarget) + TgtLayout::kNY),
++      reinterpret_cast<const float*>(target + Normals::offsets[1]),
 +      sizeof(PointTarget), vl);
 +  nz = __riscv_vlse32_v_f32m1(
-+      reinterpret_cast<const float*>(target_base + i * sizeof(PointTarget) + TgtLayout::kNZ),
++      reinterpret_cast<const float*>(target + Normals::offsets[2]),
 +      sizeof(PointTarget), vl);
 +
 +  // Mask the same nine fields as the iterator and count valid pairs only in group A.
@@ -398,20 +398,19 @@
 +    const pcl::PointCloud<PointTarget>& cloud_tgt,
 +    PointToPlaneLLSNormalEquation& eq)
 +{
-+  using SrcLayout = pcl::rvv::RVVXYZFloatLayout<PointSource>;
-+  using TgtLayout = pcl::rvv::RVVXYZNormalFloatLayout<PointTarget>;
++  using SrcLayout = pcl::rvv::XYZFields<PointSource>;
++  using TgtLayout = pcl::rvv::XYZFields<PointTarget>;
 +
 +  const std::size_t nr_points = cloud_src.size();
 +  // Instantiate the vector loop only when both layouts provide usable field offsets.
-+  if constexpr (!SrcLayout::value || !TgtLayout::value) {
++  if constexpr (!SrcLayout::podAlignedF32 || !TgtLayout::podAlignedF32 ||
++                !pcl::rvv::NormalFields<PointTarget>::podAlignedF32) {
 +    return false;
 +  }
 +  else {
 +    // Check the point count, vector length and 32-bit byte offset limits for both clouds.
 +    if (cloud_tgt.size() != nr_points || nr_points < 64 ||
-+        __riscv_vsetvlmax_e32m1() > 64 ||
-+        cloud_src.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointSource>() ||
-+        cloud_tgt.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointTarget>()) {
++        __riscv_vsetvlmax_e32m1() > 64) {
 +      return false;
 +    }
 +
@@ -486,21 +485,17 @@
 +}
 +} // namespace detail
 +#endif
-+
+
  template <typename PointSource, typename PointTarget, typename Scalar>
- inline void
- TransformationEstimationPointToPlaneLLS<PointSource, PointTarget, Scalar>::
-@@ -64,6 +542,13 @@ TransformationEstimationPointToPlaneLLS<PointSource, PointTarget, Scalar>::
+@@ -64,4 +543,11 @@
      return;
    }
-
++
 +#if defined(__RVV10__)
 +  // Only the iterator fallback computes and logs the loss in debug mode.
 +  if (detail::estimatePointToPlaneLLSFullCloudRVV<PointSource, PointTarget, Scalar>(
 +          cloud_src, cloud_tgt, transformation_matrix))
 +    return;
 +#endif
-+
+
    ConstCloudIterator<PointSource> source_it(cloud_src);
-   ConstCloudIterator<PointTarget> target_it(cloud_tgt);
-   estimateRigidTransformation(source_it, target_it, transformation_matrix);

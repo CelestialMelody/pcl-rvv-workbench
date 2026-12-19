@@ -1,6 +1,6 @@
 --- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
 +++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
-@@ -158,4 +158,139 @@
+@@ -140,4 +140,137 @@
    return count;
  }
 +
@@ -8,18 +8,16 @@
 +pcl::SampleConsensusModelNormalPlane<PointT, PointNT>::selectWithinDistanceRVV (
 +      const Eigen::Vector4f &coeff, float offset, double threshold, Indices &inliers)
 +{
-+  using XYZ = pcl::rvv::RVVXYZFloatLayout<PointT>;
++  using XYZ = pcl::rvv::XYZFields<PointT>;
 +  if constexpr (std::is_same_v<std::make_unsigned_t<index_t>, std::uint32_t> &&
-+                XYZ::value && std::is_standard_layout_v<PointT> &&
-+                alignof(PointT) >= alignof(float) &&
-+                pcl::rvv::kRVVAlignedFloatFields<PointNT, pcl::fields::normal_x,
-+                                                pcl::fields::normal_y, pcl::fields::normal_z,
-+                                                pcl::fields::curvature>) {
++                XYZ::alignedF32 &&
++                pcl::rvv::NormalFields<PointNT>::alignedF32 &&
++                pcl::rvv::Fields<PointNT, pcl::fields::curvature>::alignedF32) {
 +    const auto& indices = *indices_;
 +    const double normal_weight = normal_distance_weight_;
 +    constexpr float magnitude_limit = std::numeric_limits<float>::max() / 16.0f;
-+    if (input_->size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointT>() ||
-+        normals_->size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointNT>() ||
++    if (!pcl::rvv::offsetsFitU32<PointT>(input_->size()) ||
++        !pcl::rvv::offsetsFitU32<PointNT>(normals_->size()) ||
 +        !(std::abs(offset) <= magnitude_limit && threshold > 0.0 && threshold <= magnitude_limit &&
 +          normal_weight >= 0.0 && normal_weight <= 1.0))
 +      return false;
@@ -43,9 +41,9 @@
 +      const auto* source_indices = indices.data() + i;
 +      const auto index = __riscv_vle32_v_u32m2(
 +          reinterpret_cast<const std::uint32_t*>(source_indices), vl);
-+      const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
++      const auto point_offsets = pcl::rvv::byte_offsets_u32m2<PointT>(index, vl);
 +      vfloat32m2_t x, y, z;
-+      pcl::rvv_load::indexed_load3_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
++      pcl::rvv_load::indexed_load3_f32m2<PointT, XYZ::offsets[0], XYZ::offsets[1], XYZ::offsets[2]>(
 +          point_base, point_offsets, vl, x, y, z);
 +      const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
 +          x, y, z, coeff[0], coeff[1], coeff[2], offset, vl);
@@ -55,11 +53,11 @@
 +      const auto magnitude = __riscv_vfmax_vv_f32m2(
 +          __riscv_vfmax_vv_f32m2(abs_x, abs_y, vl), abs_z, vl);
 +
-+      const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<PointNT>(index, vl);
-+      using NormalLayout = pcl::rvv::RVVNormalFloatFields<PointNT>;
++      const auto normal_offsets = pcl::rvv::byte_offsets_u32m2<PointNT>(index, vl);
++      using NormalLayout = pcl::rvv::NormalFields<PointNT>;
 +      vfloat32m2_t nx, ny, nz;
 +      pcl::rvv_load::indexed_load3_f32m2<
-+          PointNT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
++          PointNT, NormalLayout::offsets[0], NormalLayout::offsets[1], NormalLayout::offsets[2]>(
 +          normal_base, normal_offsets, vl, nx, ny, nz);
 +      const auto curvature = pcl::rvv_load::indexed_load_field_f32m2<PointNT, pcl::fields::curvature>(
 +          normal_base, normal_offsets, vl);
@@ -140,7 +138,7 @@
 +}
  #endif
 
-@@ -183,4 +318,10 @@
+@@ -165,4 +298,10 @@
    coeff[3] = 0.0f;
 
 +#if defined (__RVV10__)
@@ -151,7 +149,7 @@
 +#endif
    inliers.clear ();
    error_sqr_dists_.clear ();
-@@ -188,14 +329,28 @@
+@@ -170,14 +309,28 @@
    error_sqr_dists_.reserve (indices_->size ());
 
 +  selectWithinDistanceStandard (coeff, model_coefficients[3], threshold, indices_->data (), indices_->size (),
@@ -169,10 +167,11 @@
 +{
    // Iterate through the 3d points and calculate the distances from them to the plane
 -  for (std::size_t i = 0; i < indices_->size (); ++i)
-+  for (std::size_t i = 0; i < size; ++i)
-   {
+-  {
 -    const PointT  &pt = (*input_)[(*indices_)[i]];
 -    const PointNT &nt = (*normals_)[(*indices_)[i]];
++  for (std::size_t i = 0; i < size; ++i)
++  {
 +    const index_t index = indices[i];
 +    const PointT  &pt = (*input_)[index];
 +    const PointNT &nt = (*normals_)[index];
@@ -184,7 +183,7 @@
 +    double d_euclid = std::abs (coeff.dot (p) + offset);
 
      // Calculate the angular distance between the point normal and the plane normal
-@@ -209,7 +364,5 @@
+@@ -191,7 +344,5 @@
      if (distance < threshold)
      {
 -      // Returns the indices of the points whose distances are smaller than the threshold

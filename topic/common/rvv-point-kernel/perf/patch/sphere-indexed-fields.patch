@@ -4,4 +4,4 @@
      vfloat32m2_t v_pz;
 -    pcl::rvv_load::indexed_load3_f32m2<
 +    pcl::rvv_load::indexed_load3_fields_f32m2<
-         PointT, Layout::kX, Layout::kY, Layout::kZ>(
+         PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(

@@ -41,11 +41,12 @@ template<class P,class X,class Y,class Z,bool Indexed,bool Segment>
 inline __attribute__((always_inline)) void read_three(const P* source,std::size_t i,
     vuint32m2_t bytes,std::size_t vl,vfloat32m2_t& x,vfloat32m2_t& y,vfloat32m2_t& z)
 {
-  static_assert(pcl::rvv::kRVVAlignedFloatFields<P,X,Y,Z>);
-  constexpr auto a=pcl::traits::offset<P,X>::value;
-  constexpr auto b=pcl::traits::offset<P,Y>::value;
-  constexpr auto c=pcl::traits::offset<P,Z>::value;
-  if constexpr (Segment) static_assert(b==a+4 && c==b+4);
+  using Layout = pcl::rvv::Fields<P,X,Y,Z>;
+  static_assert(Layout::alignedF32);
+  constexpr auto a=Layout::offsets[0];
+  constexpr auto b=Layout::offsets[1];
+  constexpr auto c=Layout::offsets[2];
+  if constexpr (Segment) static_assert(Layout::consecutiveF32);
   if constexpr (Indexed) {
     const auto* base=reinterpret_cast<const std::uint8_t*>(source);
     if constexpr (Segment)

@@ -1,8 +1,8 @@
 --- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
 +++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_normal_plane.hpp
-@@ -69,78 +69,77 @@
-                                                 pcl::fields::normal_y, pcl::fields::normal_z,
--                                                pcl::fields::curvature>) {
+@@ -65,78 +65,77 @@
+                 pcl::rvv::NormalFields<NormalT>::alignedF32 &&
+-                pcl::rvv::Fields<NormalT, pcl::fields::curvature>::alignedF32) {
 -    const auto& points = *input_;
 -    const auto& normals = *normals_;
 -    const auto& indices = *indices_;
@@ -10,8 +10,8 @@
 -
 -    // Each index must identify a record in both clouds, as in the standard path.
 -    constexpr float max_float = std::numeric_limits<float>::max();
--    if (points.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointT>() ||
--        normals.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<NormalT>() ||
+-    if (!pcl::rvv::offsetsFitU32<PointT>(points.size()) ||
+-        !pcl::rvv::offsetsFitU32<NormalT>(normals.size()) ||
 -        !(std::abs(threshold) <= max_float) || !std::isfinite(normal_weight))
 -      return std::nullopt;
 -
@@ -32,8 +32,8 @@
 -    for (std::size_t i = 0; i < indices.size();) {
 -      const std::size_t vl = __riscv_vsetvl_e32m2(indices.size() - i);
 -      const auto index = __riscv_vle32_v_u32m2(index_base + i, vl);
--      const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
--      const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<NormalT>(index, vl);
+-      const auto point_offsets = pcl::rvv::byte_offsets_u32m2<PointT>(index, vl);
+-      const auto normal_offsets = pcl::rvv::byte_offsets_u32m2<NormalT>(index, vl);
 -
 -      const auto nx = pcl::rvv_load::indexed_load_field_f32m2<NormalT, pcl::fields::normal_x>(
 -          normal_base, normal_offsets, vl);
@@ -51,12 +51,12 @@
 -          vl);
 -
 -      vfloat32m2_t px, py, pz;
--      if constexpr (XYZ::kY == XYZ::kX + sizeof(float) && XYZ::kZ == XYZ::kY + sizeof(float)) {
+-      if constexpr (XYZ::consecutiveF32) {
 -        pcl::rvv_load::indexed_load3_seg_f32m2(
--            reinterpret_cast<const float*>(point_base + XYZ::kX), point_offsets, vl, px, py, pz);
+-            reinterpret_cast<const float*>(point_base + XYZ::offsets[0]), point_offsets, vl, px, py, pz);
 -      }
 -      else {
--        pcl::rvv_load::indexed_load3_fields_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
+-        pcl::rvv_load::indexed_load3_fields_f32m2<PointT, XYZ::offsets[0], XYZ::offsets[1], XYZ::offsets[2]>(
 -            point_base, point_offsets, vl, px, py, pz);
 -      }
 -      const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
@@ -77,7 +77,7 @@
 -    }
 -    return count;
 -  }
-+                                                pcl::fields::curvature>)
++                pcl::rvv::Fields<NormalT, pcl::fields::curvature>::alignedF32)
 +    return countWithinDistanceRVVKernel<XYZ> (coefficients, threshold);
    return std::nullopt;
 +}
@@ -95,8 +95,8 @@
 +
 +  // Each index must identify a record in both clouds, as in the standard path.
 +  constexpr float max_float = std::numeric_limits<float>::max();
-+  if (points.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<PointT>() ||
-+      normals.size() > pcl::rvv::rvvMaxU32ByteOffsetElements<NormalT>() ||
++  if (!pcl::rvv::offsetsFitU32<PointT>(points.size()) ||
++      !pcl::rvv::offsetsFitU32<NormalT>(normals.size()) ||
 +      !(std::abs(threshold) <= max_float) || !std::isfinite(normal_weight))
 +    return std::nullopt;
 +
@@ -114,17 +114,17 @@
 +  const auto* normal_base = reinterpret_cast<const std::uint8_t*>(normals.points.data());
 +  const auto* index_base = reinterpret_cast<const std::uint32_t*>(indices.data());
 +
-+  using NormalLayout = pcl::rvv::RVVNormalFloatFields<NormalT>;
++  using NormalLayout = pcl::rvv::NormalFields<NormalT>;
 +  std::size_t count = 0;
 +  for (std::size_t i = 0; i < indices.size();) {
 +    const std::size_t vl = __riscv_vsetvl_e32m2(indices.size() - i);
 +    const auto index = __riscv_vle32_v_u32m2(index_base + i, vl);
-+    const auto point_offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(index, vl);
-+    const auto normal_offsets = pcl::rvv_load::byte_offsets_u32m2<NormalT>(index, vl);
++    const auto point_offsets = pcl::rvv::byte_offsets_u32m2<PointT>(index, vl);
++    const auto normal_offsets = pcl::rvv::byte_offsets_u32m2<NormalT>(index, vl);
 +
 +    vfloat32m2_t nx, ny, nz;
 +    pcl::rvv_load::indexed_load3_f32m2<
-+        NormalT, NormalLayout::kNormalX, NormalLayout::kNormalY, NormalLayout::kNormalZ>(
++        NormalT, NormalLayout::offsets[0], NormalLayout::offsets[1], NormalLayout::offsets[2]>(
 +        normal_base, normal_offsets, vl, nx, ny, nz);
 +
 +    // Use the supplied unit normals. The acute angle propagates non-finite dots as NaN.
@@ -133,7 +133,7 @@
 +        plane[0], plane[1], plane[2], vl);
 +
 +    vfloat32m2_t px, py, pz;
-+    pcl::rvv_load::indexed_load3_f32m2<PointT, XYZ::kX, XYZ::kY, XYZ::kZ>(
++    pcl::rvv_load::indexed_load3_f32m2<PointT, XYZ::offsets[0], XYZ::offsets[1], XYZ::offsets[2]>(
 +        point_base, point_offsets, vl, px, py, pz);
 +    const auto euclidean = SampleConsensusModelPlane<PointT>::distRVV_f32m2(
 +        px, py, pz, plane[0], plane[1], plane[2], coefficients[3], vl);

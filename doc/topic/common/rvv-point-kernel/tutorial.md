@@ -45,39 +45,119 @@
 
 ## 点字段特征的命名与选用
 
-结构体数组（AoS）描述点记录在内存中的排列方式。同一份点云可以先查字段类型，再查按字节偏移读写所需的布局条件。下列特征均用 `::value` 取得编译期判断。[字段特征实现](../../../../topic/common/rvv-point-kernel/patch/README.md#字段特征与读写入口)
+用点号取一行记录，再从这一行取字段。第二步要先看普通代码读的是注册字段、成员、数组还是访问函数。下面的类型来自 PCL 的 [rvv_point_traits.h](../../../../topic/common/rvv-point-kernel/patch/v1/rvv_point_traits.h.patch)。关闭项目宏也能检查布局。
 
-| 特征 | 检查内容 | 提供的偏移 |
-| --- | --- | --- |
-| `RVVXYZFloatFields` | 注册的 XYZ 各为一个 `float` | `kX`、`kY`、`kZ` |
-| `RVVNormalFloatFields` | 注册的三个法线分量各为一个 `float` | `kNormalX`、`kNormalY`、`kNormalZ` |
-| `RVVXYZFloatLayout` | XYZ 字段类型、底层类型的标准布局、点与底层类型等大、步长及字段偏移对齐 | XYZ 偏移 |
-| `RVVXYZNormalFloatLayout` | XYZ 布局、法线字段类型及其偏移对齐 | XYZ 与法线偏移 |
+### 从标签到成员
 
-例如给三个单精度坐标加上一个字节的前置标签，强制紧凑排列后，XYZ 位于 1、5、9 字节，记录步长为 13 字节。此时 `RVVXYZFloatFields` 为真，`RVVXYZFloatLayout` 为假。[编译断言](../../../../topic/common/rvv-point-kernel/test/src/compile_api.cpp)
-
-迁移已有调用时，原先只需要注册字段类型和偏移的代码应使用 `RVVXYZFloatFields`。名称 `RVVXYZFloatLayout` 现在包含额外的布局要求。若还需要保证实际点类型自身的标准布局和对齐，可按下文使用 `kRVVAlignedFloatFields`。
-
-`RVVXYZNormalFloatLayout` 用于同一条记录包含 XYZ 和法线的点型，例如 `pcl::PointNormal`。它从 `XYZLayout` 和 `NormalLayout` 取得坐标和法线的字节偏移。`XYZLayout::value` 已覆盖 XYZ 的字段类型和布局，组合检查再核对法线字段的类型及偏移对齐。
+`Fields<PointT, Tags...>` 按标签顺序给出字节偏移。`XYZFields` 和 `NormalFields` 省去常用的标签列表。以下代码使用同一套接口检查坐标、独立法线云和缺字段的点型。
 
 ```cpp
-static constexpr bool value =
-    XYZLayout::value && NormalLayout::value &&
-    kNX % alignof(float) == 0 && kNY % alignof(float) == 0 &&
-    kNZ % alignof(float) == 0;
+using T = pcl::PointXYZI;
+using A = pcl::rvv::Fields<T, pcl::fields::x, pcl::fields::y, pcl::fields::z>;
+using B = pcl::rvv::XYZFields<T>;
+static_assert(std::is_same_v<A, B>);
+static_assert(B::alignedF32 && B::consecutiveF32);
+static_assert(pcl::rvv::NormalFields<pcl::Normal>::alignedF32);
+static_assert(!pcl::rvv::XYZFields<pcl::PointXY>::alignedF32);
 ```
-- `kRVV…` 是编译期布尔值。按调用需要组合字段时，使用 `kRVVAlignedFloatFields<PointT, Fields...>`。它检查指定字段是否均为已注册的单个 `float`，并核对实际点型的标准布局、记录对齐和各字段偏移。下面的断言分别确认 `pcl::Normal` 有法线和曲率，以及 `pcl::PointXY` 缺少 Z。[字段偏移测试](../../../../topic/common/rvv-point-kernel/test/src/case/test_field_offsets.cpp)
+
+| 要核对的问题 | 编译期结果 |
+| --- | --- |
+| 每个标签都注册为一个单精度分量吗 | `allF32` |
+| 每项在记录内的字节位置是多少 | `offsets[0]`、`offsets[1]` 等 |
+| 记录和字段满足对齐及布局条件吗 | `alignedF32` |
+| 单精度字段按请求顺序依次相邻吗 | `consecutiveF32` |
+
+对已有注册的点型，先查标签是否齐全。缺少任意标签时，布尔判断为假，没有可用的偏移数组。`alignedF32` 检查底层注册类型（POD）是否具有标准布局、与实际记录是否等大，以及实际记录的标准布局、对齐、步长和字段偏移。`podAlignedF32` 保留底层布局与对齐要求，允许整云跨步 LLS 沿用等大的非标准布局包装类型。索引读写要求实际记录也满足标准布局。
+
+[紧凑记录](../../../../topic/common/rvv-point-kernel/test/src/compile_api.cpp)的三个单精度坐标位于 1、5、9 字节，步长 13 字节。`consecutiveF32` 为真，`alignedF32` 为假。逐字段读取也要求合法对齐。对于偏移 0、8、12 的对齐记录，两个判断正好相反，逐字段读取可跳过空隙。
+
+[注册别名用例](../../../../topic/sample_consensus/plane/count-within-distance/test/src/case/test_member_offsets.cpp)把另一个成员 `registered_x` 注册为标签 `pcl::fields::x`。直接成员通过 `pcl::rvv::XYZMembers<T>` 取得类型和偏移，这条路径不查询注册表。
+
+```text
+记录内偏移       0     4     8    12     16
+实际存储        [x]   [y]   [z]   [w]   [registered_x]
+普通代码 p.x     ↑                          ↑
+注册标签 fields::x ─────────────────────────┘
+
+XYZMembers<T>::offsets    [ 0, 4, 8]    对齐，依次相邻
+XYZFields<T>::offsets     [16, 4, 8]    对齐，顺序不同
+```
+
+取 `x = 0.125`、`registered_x = 100`，平面为 x = 0，阈值为 0.25。普通平面用成员值会把该点计为内点，按注册标签取值则会漏掉它。换成三次逐字段读取仍然会读错。普通平面在进入向量分支前逐项核对两组偏移。裁剪只用成员，未注册点型也能使用。
+
+```text
+普通入口怎样读点
+├─ 注册标签 → Fields 取注册类型和偏移 ─┐
+├─ 具名成员 → XYZMembers 取成员和偏移 ─┴→ 检查对齐 → 判断连续性 → 选择指令
+└─ 数组或函数 → 保留原取值约定，单独核对等价条件
+```
+
+整云变换直接操作 `data[0..3]`。球模型的 `getVector3fMap()` 与注册坐标须表示同一个点。布局检查无法验证自定义访问函数的返回值。[自定义点型的约定](../../../workflow/point-access.md#自定义点型的约定)
+
+### 点号与字节偏移
+
+本次目标配置的 `PointXYZI` 占 32 字节。有效点号为 `[3,0,2,3]` 时，点 3 出现两次。每个活动通道都要保留相应的结果。
+
+```text
+点号                     0          1          2          3
+记录起点（字节）         0         32         64         96
+点数组                [记录 0]   [记录 1]   [记录 2]   [记录 3]
+                                                        x    y    z
+相对数组起点                                           96  100  104
+
+点号向量                   [  3, 0,  2,   3]
+乘 sizeof(PointXYZI)       × 32
+记录起点偏移               [ 96, 0, 64,  96]
+加 y 的字段偏移            + 4
+y 相对数组起点             [100, 4, 68, 100]
+```
+
+`pcl::rvv::byte_offsets_u32m2<T>(ids, vl)` 只把本批 `vl` 个有效点号换算为记录起点偏移。`u32` 表示每个偏移用 32 位无符号数保存，`m2` 表示向量寄存器分组。字段偏移可以加在基址上。两片云即便共用点号，也要按各自的记录大小换算。[法线平面计数](../../sample_consensus/normal-plane/count-within-distance/tutorial.md#共用索引分别算字节偏移)
+
+下面的函数演示一个批次。调用方已保证点号合法，`vl` 由 `__riscv_vsetvl_e32m2` 确定。实际循环把整云范围检查放在循环前，只有返回真时才使用输出向量。
 
 ```cpp
-static_assert(pcl::rvv::kRVVAlignedFloatFields<
-              pcl::Normal, fields::normal_x, fields::normal_y, fields::normal_z, fields::curvature>);
-static_assert(!pcl::rvv::kRVVAlignedFloatFields<pcl::PointXY, fields::x, fields::y, fields::z>);
+#include <pcl/rvv_point_load.h>
+#ifdef __RVV10__
+template <typename T>
+bool readXYZ(const T* base, std::size_t count, vuint32m2_t ids, std::size_t vl,
+             vfloat32m2_t& x, vfloat32m2_t& y, vfloat32m2_t& z)
+{
+  using F = pcl::rvv::XYZFields<T>;
+  static_assert(F::alignedF32);
+  if (!pcl::rvv::offsetsFitU32<T>(count))
+    return false;
+  const auto bytes = pcl::rvv::byte_offsets_u32m2<T>(ids, vl);
+  pcl::rvv_load::indexed_load3_f32m2<T, F::offsets[0], F::offsets[1], F::offsets[2]>(
+      reinterpret_cast<const std::uint8_t*>(base), bytes, vl, x, y, z);
+  return true;
+}
+#endif
 ```
 
-- `kRVVXYZLayoutCompatible` 和 `kRVVXYZNormalPointCompatible` 分别对应 XYZ 布局和 XYZ 与法线的组合布局。
-- `kRVVXYZPointCompatible` 检查 C++ 的 `x/y/z` 成员类型和标准布局，调用方另行核对实际访存要求。
-- 自定义点型的访问函数和注册字段由点型作者保持一致。[自定义点型的约定](../../../workflow/point-access.md#自定义点型的约定)
-- 一个算法从两份云读取数据时，按每份云实际访问的字段判断点型。索引位宽、合法范围和回退由算法入口决定。[法线平面计数的分流](../../sample_consensus/normal-plane/count-within-distance/tutorial.md#在公开入口分流)
+### 合法点号也可能溢出
+
+[宽记录用例](../../../../topic/sample_consensus/plane/count-within-distance/test/src/case/test_offset_limit.cpp)让每条记录占 1 MiB。原云共 4,097 点，点号 4,096 合法。
+
+```text
+4,096 × 1,048,576 = 4,294,967,296 = 2^32 字节
+                    ├─ 32 位乘法保留低 32 位 → 0 → 错读第 0 点
+                    └─ 先扩宽再乘 → 4,294,967,296 → 末点
+```
+
+第 0 点的 z 是 0.5，末点是 0.125。对平面 z = 0、阈值 0.25，列表 `[4096,0,4096,4096]` 应计入三项。偏移回绕会得到零项。乘完再扩宽无法找回丢失的高位。
+
+`offsetsFitU32<T>(cloud.size())` 以原云点数不超过 `UINT32_MAX / sizeof(T)` 为条件。这里上限是 4,095 点。4,096 点的最后一个起点仍可表示，保守判断会提前回退。仅检查四项列表的长度无法保护大点号。该判断不校验单个点号，也不扫描列表寻找最大值。
+
+```text
+每一侧如何定位记录
+├─ 点号索引 → 检查原云点数 → 超限走普通实现
+│                           → 通过后换算 U32 字节偏移
+└─ 连续跨步 → 用 size_t 定位批次起点 → 按记录大小前进
+```
+
+点到平面 LLS 的整云重载两侧都跨步。源侧索引重载只检查源云，对应表和双侧索引分别检查两云。普通平面仍保留入口的原云范围保护。改变偏移位宽或额外扫描索引会改变完整调用的成本，需单独测量。[四个重载的取数](../../registration/point-to-plane-lls/estimate-rigid-transformation/tutorial.md#按字段加载并形成一批行)
 
 ## 可区分字段的点数组
 
@@ -139,10 +219,8 @@ static_assert(!pcl::rvv::kRVVAlignedFloatFields<pcl::PointXY, fields::x, fields:
 例如，记录前有一个四字节标签时，偏移 4、8、12 仍然连续。分段基址要加 4，否则第一列会读到标签。若偏移是 4、12、16，则需跳过偏移 8 处的字段。同样的判断适用于法线。通用入口和跨步入口都使用编译期条件，不按点数或索引顺序在循环内切换。[加载实现](../../../../topic/common/rvv-point-kernel/patch/v1/rvv_point_load.hpp.patch)
 
 ~~~cpp
-constexpr bool kTightlyPacked =
-    (kYOff == kXOff + sizeof(float)) && (kZOff == kYOff + sizeof(float));
-
-if constexpr (kTightlyPacked) {
+if constexpr (pcl::rvv::detail::consecutive(
+                  std::array{kXOff, kYOff, kZOff})) {
   const auto* seg_base = reinterpret_cast<const float*>(base_u8 + kXOff);
   indexed_load3_seg_f32m2(seg_base, v_off_bytes, vl, vx, vy, vz);
 }
@@ -168,7 +246,11 @@ else {
 - 工作台的 `pcl_rvv_workbench::indexed_load3_f32m2()` 让调用方传入三个字段标签。它使用 `rvv_point_traits.h` 检查字段组，再把注册偏移交给 PCL 公共入口。法线平面的给定角度性能程序用它读取 XYZ。[字段组检查](../../../../topic/common/rvv-point-kernel/patch/README.md#字段特征与读写入口) · [读取入口](../../../../topic/common/rvv-point-kernel/include/rvv_point_load_candidate.hpp)
 
 ~~~cpp
-pcl::rvv_load::indexed_load3_f32m2<PointT, offset0, offset1, offset2>(
+using Layout = pcl::rvv::Fields<PointT, Field0, Field1, Field2>;
+static_assert(Layout::alignedF32,
+              "Fields must be registered single floats with aligned byte offsets.");
+pcl::rvv_load::indexed_load3_f32m2<
+    PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(
     base, offsets, vl, v0, v1, v2);
 ~~~
 
@@ -184,7 +266,7 @@ Jupiter 上的独立测试中，跨步加载有 11/11 档分段更快，索引�
 
 ## 跨步写回与三字段元组
 
-- 跨步写回使用副本中的 `common/include/pcl/impl/rvv_point_store.hpp`。`strided_store3_f32m2()` 根据相邻字段偏移在编译期选择分段或逐字段存储。函数从输入基址取得可写指针，调用方传入可写的点数组。
+- 跨步写回使用副本中的 `common/include/pcl/impl/rvv_point_store.hpp`。`strided_store3_f32m2()` 根据相邻字段偏移在编译期选择分段或逐字段存储。三、四字段跨步写回都接收 `std::uint8_t*`，传入只读基址会在编译期报错。两种写回和加载共用按请求顺序检查连续性的函数。
 - 以下是 `strided_store3_seg_f32m2()` 的写出部分。与从元组拆出三个列向量的加载过程对应，写回先把三个输入向量放入元组，再以点大小为步长写入各点连续的 x、y、z。
 
 ~~~cpp
@@ -198,10 +280,10 @@ Jupiter 上的独立测试中，跨步加载有 11/11 档分段更快，索引�
 
 ## 索引写回的逐通道映射
 
-- `test_indexed_store3.cpp` 把目标点编号设为 `i + vl - 1 - lane`。PCL 写帮助函数 `byte_offsets_u32m2()` 用下列语句把点编号转为字节偏移。首块 `i=0`、`vl=16` 时，通道 0 写点 15，通道 15 写点 0[^indexed-store]。
+- `test_indexed_store3.cpp` 把目标点编号设为 `i + vl - 1 - lane`。读写共用的 `pcl::rvv::byte_offsets_u32m2()` 用下列语句把点编号转为字节偏移。首块 `i=0`、`vl=16` 时，通道 0 写点 15，通道 15 写点 0[^indexed-store]。
 
 ~~~cpp
-  return __riscv_vmul_vx_u32m2(v_idx, sizeof(T), vl);
+  return __riscv_vmul_vx_u32m2(ids, sizeof(PointT), vl);
 ~~~
 
 - `scatter_store3_f32m2()` 同样按字段是否连续分流。分段路径把三个向量装入元组，用 `vsuxseg3ei32` 按字节偏移写各点。逐字段路径共用这组偏移，三个字段各走一次 `vsuxei32`。用例和性能程序均采用互异的目标编号，从而每个目标点在一次遍历中由一个输入位置写入[^indexed-store]<sup>,</sup>[^bench-data]。
@@ -219,8 +301,8 @@ Jupiter 上的独立测试中，跨步加载有 11/11 档分段更快，索引�
 
 ## 运行范围与编译合同
 
-- 两项字段特征测试检查点内字段偏移和 32 位字节偏移能表示的最大点索引，由两种构建执行。显式侧另外验证三、四字段读写、字段标签、法线、连续数组和掩码。掩码用例选中块内奇数通道，检查写入值和其余位置的原值[^topic-make]<sup>,</sup>[^masked-store]。
-- `compile_api.cpp` 的 15 项 `static_assert` 随两个模式检查代表类型的字段和布局，包括字段已注册但偏移未对齐的紧凑点型。启用 RVV 时还实例化字段、加载及存储模板[^compile-api]。[按行为查测试及筛选](../../../../topic/common/rvv-point-kernel/doc/test-command.md) · [逐源编译与日志](../../topic-make/build.md)
+- 两项字段特征测试检查点内字段偏移和原云点数的 U32 保守上限，由两种构建执行。显式侧另外验证三、四字段读写、字段标签、法线、连续数组和掩码。掩码用例选中块内奇数通道，检查写入值和其余位置的原值[^topic-make]<sup>,</sup>[^masked-store]。
+- `compile_api.cpp` 的 19 项 `static_assert` 随两个模式检查代表类型的字段和布局，包括字段已注册但偏移未对齐的紧凑点型。启用 RVV 时还实例化字段、加载及存储模板[^compile-api]。[按行为查测试及筛选](../../../../topic/common/rvv-point-kernel/doc/test-command.md) · [逐源编译与日志](../../topic-make/build.md)
 
 ## 性能程序的三种方法
 

@@ -306,7 +306,7 @@ make verify TOPIC="$topic" TOPIC_VERSION=v6 CXXFLAGS="$release" \
   TEST_FILTER=PointToPlaneLLSIndexed.BothIndices
 ```
 
-偏移边界用例将两侧分别设为允许的 32 位记录偏移上限及相邻更大规模，并检查配对条数、向量最大批长。直接调用分流条件提供预期结果，避免分配多 GiB 点云。下列命令仅在向量模式通过一项。
+偏移边界用例将两侧分别设为允许的 32 位记录偏移上限及相邻更大规模，对应表与双侧索引都要拒绝任一侧超限。仅源侧有索引时允许连续目标越过这一上限，源云超限仍拒绝。用例另查配对条数和向量最大批长。手算上限后直接调用分流条件，避免分配多 GiB 点云。下列命令仅在向量模式通过一项。
 
 ```bash
 make verify TOPIC="$topic" TOPIC_VERSION=v6 CXXFLAGS="$release" TEST_MODE=rvv \

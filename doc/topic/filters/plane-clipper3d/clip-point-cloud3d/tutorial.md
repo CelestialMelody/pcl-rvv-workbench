@@ -41,7 +41,7 @@ for (const auto& index : indices)
 
 ```cpp
 #if defined(__RVV10__) && defined(__cpp_rtti)
-  if constexpr (pcl::detail::planeClipper3DHasAlignedXYZ<PointT> () &&
+  if constexpr (pcl::rvv::XYZMembers<PointT>::alignedF32 &&
                 std::is_same_v<pcl::index_t, std::int32_t>)
   {
     const bool whole_cloud = indices.empty ();
@@ -63,7 +63,7 @@ for (const auto& index : indices)
 
 编译时先确认点有三个单精度坐标成员，且输出元素是有符号 32 位整数。字节取数还要求对象对齐、点记录大小和三个坐标偏移满足 `float` 对齐。运行时类型信息（RTTI）确认实际对象是 `PlaneClipper3D<PointT>` 本身，让派生类继续调用它覆盖的逐点谓词。关闭 RTTI 的构建直接使用普通成员。[^current]<sup>,</sup>[^packed-test]
 
-空索引尝试整云助手，助手检查原云是否达到 64 点及其点号是否可表示。非空列表达到 64 项才尝试子集助手。索引长度可以超过原云点数，因为同一点号可能重复。合法点号均须位于原云内。将其乘以点记录大小即可得到记录偏移，所以子集助手用 `rvvMaxU32ByteOffsetElements<PointT>()` 约束原云点数为 `floor(UINT32_MAX / sizeof(PointT))`。16 字节 PointXYZ 的上限为 268,435,455 点。超出该界限的云、别名输入或者最坏输出长度无法表示的调用都走普通成员。[点云读写约定](../../../../workflow/point-access.md)
+空索引尝试整云助手，助手检查原云是否达到 64 点及其点号是否可表示。非空列表达到 64 项才尝试子集助手。索引长度可以超过原云点数，因为同一点号可能重复。合法点号均须位于原云内。将其乘以点记录大小即可得到记录偏移，所以子集助手用 `pcl::rvv::offsetsFitU32<PointT>(cloud_in.size())` 将原云点数限制在以下上限内，即 `floor(UINT32_MAX / sizeof(PointT))`。16 字节 PointXYZ 的上限为 268,435,455 点。超出该界限的云、别名输入或者最坏输出长度无法表示的调用都走普通成员。[点云读写约定](../../../../workflow/point-access.md)
 
 ## 读出一批坐标并计算掩码
 
@@ -78,9 +78,9 @@ vfloat32m2_t vx;
 vfloat32m2_t vy;
 vfloat32m2_t vz;
 pcl::rvv_load::strided_load3_f32m2<sizeof (PointT),
-                                   offsetof (PointT, x),
-                                   offsetof (PointT, y),
-                                   offsetof (PointT, z)> (chunk, vl, vx, vy, vz);
+                                   pcl::rvv::XYZMembers<PointT>::offsets[0],
+                                   pcl::rvv::XYZMembers<PointT>::offsets[1],
+                                   pcl::rvv::XYZMembers<PointT>::offsets[2]> (chunk, vl, vx, vy, vz);
 ```
 
 整云的 `n` 是云点数。以 257 点为例，第二批从 `i=16` 开始读取点 16 至 31。该构建的 PointXYZ 步长为 16 字节，坐标偏移为 0、4、8。相邻 XYZ 由 `vlsseg3e32.v` 一次跨步分段加载到 `vx`、`vy`、`vz`，第二批位置 1 对应原点号 17，从相对 `base` 的 272、276、280 字节处读取 `(2, 1, 0)`。[^hotspot]
@@ -93,11 +93,11 @@ pcl::rvv_load::strided_load3_f32m2<sizeof (PointT),
 
 ```cpp
 const vint32m2_t source = __riscv_vle32_v_i32m2 (source_indices + i, vl);
-const vuint32m2_t offsets = pcl::rvv_load::byte_offsets_u32m2<PointT> (
+const vuint32m2_t offsets = pcl::rvv::byte_offsets_u32m2<PointT> (
     __riscv_vreinterpret_v_i32m2_u32m2 (source), vl);
 ```
 
-前四个列表位置的原下标分别是 64、2、1、64，记录偏移分别为 1024、32、16、1024 字节。`indexed_load3_f32m2<PointT, offsetof (PointT, x), offsetof (PointT, y), offsetof (PointT, z)>` 以这些偏移从云数组中加载 XYZ。该助手在坐标相邻时使用 `vluxseg3ei32.v`，有间隔时按三字段的实际偏移分别索引加载。两次访问点 64 都进入各自的向量位置。[^layout]<sup>,</sup>[^current]
+前四个列表位置的原下标分别是 64、2、1、64，记录偏移分别为 1024、32、16、1024 字节。`indexed_load3_f32m2` 采用 `XYZMembers<PointT>::offsets`，以这些偏移从云数组中加载 XYZ。该助手在坐标相邻时使用 `vluxseg3ei32.v`，有间隔时按三字段的实际偏移分别索引加载。两次访问点 64 都进入各自的向量位置。[^layout]<sup>,</sup>[^current]
 
 ### 同一判据形成保留掩码
 

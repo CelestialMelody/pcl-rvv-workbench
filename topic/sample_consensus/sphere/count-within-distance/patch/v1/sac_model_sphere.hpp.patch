@@ -1,17 +1,14 @@
 --- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_sphere.hpp
 +++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_sphere.hpp
-@@ -42,6 +42,9 @@
- #define PCL_SAMPLE_CONSENSUS_IMPL_SAC_MODEL_SPHERE_H_
- 
+@@ -43,4 +43,7 @@
+
  #include <pcl/sample_consensus/sac_model_sphere.h>
 +#ifdef __RVV10__
 +#include <pcl/rvv_point_load.h>
 +#endif
- 
+
  //////////////////////////////////////////////////////////////////////////
- template <typename PointT> bool
-@@ -151,6 +154,25 @@
-   return _mm_add_ps (_mm_add_ps (_mm_mul_ps (tmp1, tmp1), _mm_mul_ps (tmp2, tmp2)), _mm_mul_ps(tmp3, tmp3));
+@@ -152,4 +155,23 @@
  }
  #endif // ifdef __SSE__
 +
@@ -33,27 +30,23 @@
 +      __riscv_vfmacc_vv_f32m2(__riscv_vfmul_vv_f32m2(dx, dx, vl), dy, dy, vl), dz, dz, vl);
 +}
 +#endif // ifdef __RVV10__
- 
+
  #undef AT
- 
-@@ -226,6 +248,13 @@
-   return countWithinDistanceAVX (model_coefficients, threshold);
+@@ -227,4 +249,11 @@
  #elif defined (__SSE__) && defined (__SSE2__) && defined (__SSE4_1__)
    return countWithinDistanceSSE (model_coefficients, threshold);
 +#elif defined (__RVV10__)
 +  // 每个通道按一个 32 位索引读取，其他索引宽度使用普通路径。
 +  if constexpr (sizeof(pcl::index_t) == sizeof(std::uint32_t) &&
-+                pcl::rvv::RVVXYZFloatFields<PointT>::value)
++                pcl::rvv::XYZFields<PointT>::allF32)
 +    return countWithinDistanceRVV (model_coefficients, threshold);
 +  else
 +    return countWithinDistanceStandard (model_coefficients, threshold);
  #else
    return countWithinDistanceStandard (model_coefficients, threshold);
+@@ -333,4 +362,72 @@
  #endif
-@@ -332,6 +361,74 @@
- }
- #endif
- 
+
 +#if defined (__RVV10__)
 +template <typename PointT> std::size_t
 +pcl::SampleConsensusModelSphere<PointT>::countWithinDistanceRVV (
@@ -77,7 +70,7 @@
 +  // Base pointers for AoS data gathering
 +  const uint8_t* const points_base = reinterpret_cast<const uint8_t*>(input_->points.data());
 +  const pcl::index_t* const indices_ptr = indices_->data();
-+  using Layout = pcl::rvv::RVVXYZFloatFields<PointT>;
++  using Layout = pcl::rvv::XYZFields<PointT>;
 +
 +  // Main Vector Loop (VLA)
 +  for (; i < total_n; )
@@ -87,13 +80,13 @@
 +
 +    // Load indices and compute byte offsets: offset = index * sizeof(PointT)
 +    const vuint32m2_t v_idx = __riscv_vle32_v_u32m2(reinterpret_cast<const uint32_t*>(indices_ptr + i), vl);
-+    const vuint32m2_t v_off = pcl::rvv_load::byte_offsets_u32m2<PointT>(v_idx, vl);
++    const vuint32m2_t v_off = pcl::rvv::byte_offsets_u32m2<PointT>(v_idx, vl);
 +
 +    vfloat32m2_t v_px;
 +    vfloat32m2_t v_py;
 +    vfloat32m2_t v_pz;
 +    pcl::rvv_load::indexed_load3_fields_f32m2<
-+        PointT, Layout::kX, Layout::kY, Layout::kZ>(
++        PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(
 +        points_base, v_off, vl, v_px, v_py, v_pz);
 +    // Broadcast Sphere Center
 +    const vfloat32m2_t v_xc = __riscv_vfmv_v_f_f32m2(xc, vl);
@@ -124,4 +117,3 @@
 +
  //////////////////////////////////////////////////////////////////////////
  template <typename PointT> void
- pcl::SampleConsensusModelSphere<PointT>::optimizeModelCoefficients (

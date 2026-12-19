@@ -47,7 +47,7 @@ void checkIndexedLoad3ByTag(const PointT (&points)[2], const float (&expected)[2
   const std::uint32_t indices[] = {1, 0, 1};
   const std::size_t vl = __riscv_vsetvl_e32m2(3);
   ASSERT_EQ(3u, vl);
-  const auto offsets = pcl::rvv_load::byte_offsets_u32m2<PointT>(
+  const auto offsets = pcl::rvv::byte_offsets_u32m2<PointT>(
       __riscv_vle32_v_u32m2(indices, vl), vl);
   vfloat32m2_t v0, v1, v2;
   pcl_rvv_workbench::indexed_load3_f32m2<PointT, Field0, Field1, Field2>(
@@ -80,7 +80,7 @@ TEST(RVVPointLoadStore, IndexedThreeFieldLoadReadsEveryLane)
     const vuint32m2_t indices =
         __riscv_vadd_vx_u32m2(local_reversed, static_cast<std::uint32_t>(i), vl);
     const vuint32m2_t offsets =
-        pcl::rvv_load::byte_offsets_u32m2<pcl::PointXYZI>(indices, vl);
+        pcl::rvv::byte_offsets_u32m2<pcl::PointXYZI>(indices, vl);
 
     vfloat32m2_t vx, vy, vz;
     pcl::rvv_load::indexed_load3_f32m2<pcl::PointXYZI, kX, kY, kZ>(

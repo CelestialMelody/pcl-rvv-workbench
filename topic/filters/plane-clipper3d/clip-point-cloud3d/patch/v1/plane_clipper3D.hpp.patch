@@ -1,7 +1,6 @@
 --- a/filters/include/pcl/filters/impl/plane_clipper3D.hpp
 +++ b/filters/include/pcl/filters/impl/plane_clipper3D.hpp
-@@ -37,6 +37,79 @@
-
+@@ -38,4 +38,77 @@
  #include <pcl/filters/plane_clipper3D.h>
 
 +#if defined(__RVV10__)
@@ -50,9 +49,9 @@
 +    vfloat32m2_t vy;
 +    vfloat32m2_t vz;
 +    pcl::rvv_load::strided_load3_fields_f32m2<sizeof (PointT),
-+                                              offsetof (PointT, x),
-+                                              offsetof (PointT, y),
-+                                              offsetof (PointT, z)> (chunk, vl, vx, vy, vz);
++                                              pcl::rvv::XYZMembers<PointT>::offsets[0],
++                                              pcl::rvv::XYZMembers<PointT>::offsets[1],
++                                              pcl::rvv::XYZMembers<PointT>::offsets[2]> (chunk, vl, vx, vy, vz);
 +
 +    vfloat32m2_t distance = __riscv_vfmul_vf_f32m2 (vy, b, vl);
 +    distance = __riscv_vfmacc_vf_f32m2 (distance, a, vx, vl);
@@ -79,18 +78,15 @@
 +
  template<typename PointT>
  pcl::PlaneClipper3D<PointT>::PlaneClipper3D (const Eigen::Vector4f& plane_params)
- : plane_params_ (plane_params)
-@@ -174,6 +247,13 @@
- template<typename PointT> void
+@@ -175,4 +248,11 @@
  pcl::PlaneClipper3D<PointT>::clipPointCloud3D (const pcl::PointCloud<PointT>& cloud_in, Indices& clipped, const Indices& indices) const
  {
 +#if defined(__RVV10__)
 +  // 向量存储的目标是有符号 32 位下标。
-+  if constexpr (pcl::rvv::kRVVXYZPointCompatible<PointT> &&
++  if constexpr (pcl::rvv::XYZMembers<PointT>::allF32 &&
 +                std::is_same_v<pcl::index_t, std::int32_t>)
 +    if (pcl::detail::clipPointCloud3DRVV (cloud_in, clipped, indices, plane_params_))
 +      return;
 +#endif
    if (indices.empty ())
    {
-     clipped.reserve (cloud_in.size ());

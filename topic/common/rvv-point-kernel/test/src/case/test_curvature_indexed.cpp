@@ -37,7 +37,7 @@ TEST(RVVPointLoadStore, NamedFieldIndexedLoadAndScatterStoreUsePointOffsets)
     const vuint32m2_t indices =
         __riscv_vadd_vx_u32m2(local_reversed, static_cast<std::uint32_t>(i), vl);
     const vuint32m2_t offsets =
-        pcl::rvv_load::byte_offsets_u32m2<pcl::PointXYZINormal>(indices, vl);
+        pcl::rvv::byte_offsets_u32m2<pcl::PointXYZINormal>(indices, vl);
 
     const vfloat32m2_t loaded =
         pcl::rvv_load::indexed_load_field_f32m2<pcl::PointXYZINormal,

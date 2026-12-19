@@ -1,9 +1,9 @@
 diff --git a/common/include/pcl/rvv_point_load.h b/common/include/pcl/rvv_point_load.h
 new file mode 100644
-index 000000000..4259b64af
+index 000000000..1e11d2f1d
 --- /dev/null
 +++ b/common/include/pcl/rvv_point_load.h
-@@ -0,0 +1,166 @@
+@@ -0,0 +1,158 @@
 +/*
 + * SPDX-License-Identifier: BSD-3-Clause
 + *
@@ -36,10 +36,6 @@ index 000000000..4259b64af
 + * - **Dispatch**: `strided_load3_f32m1`, `strided_load3_f32m2` and
 + *   `indexed_load3_f32m2` select a segment load for three consecutive floats in the
 + *   requested order. Otherwise they load each field separately.
-+ * - **Point traits** (`RVVCoordScalar`, `kRVVXYZPointCompatible`) are thin aliases to
-+ *   `pcl/rvv_point_traits.h`; they gate
-+ *   `offsetof(PointT, x|y|z)` + float RVV paths; they align with the \c static_assert
-+ * checks on stride/alignment.
 + * - **3× indexed gather** (no segment instruction) is **`indexed_load3_fields_f32m2`**.
 + * - **`gather_load_f32m2`** implements single-field `vluxei32` (indexed gather).
 + *
@@ -52,10 +48,6 @@ index 000000000..4259b64af
 +namespace rvv_load {
 +
 +#ifdef __RVV10__
-+
-+template <typename T>
-+vuint32m2_t
-+byte_offsets_u32m2(vuint32m2_t v_idx, std::size_t vl);
 +
 +/** \brief Single-field indexed gather (`vluxei32`). \ingroup common */
 +template <typename T, std::size_t kFieldOffsetBytes>

@@ -9,8 +9,8 @@
 ## 选择构建版本
 
 - `TOPIC_VERSION=v0` 编译 `BENCH` 所选的普通 C++ 读写程序，用 0、1、16、37 个点检查读写。
-- 默认验证点字段读写接口（`TOPIC_VERSION=v1`）。接口测试与显式 RVV 计时使用补丁提供的头，普通计时只用所选 PCL 提供的点类型。板卡配对使用同一份输入。
-- `TOPIC_VERSION=pcl` 从已包含 `strided_load3_f32m1`、其他读写接口与字段组检查的 PCL 源码直接编译接口测试和性能程序。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
+- 默认验证点字段读写接口（`TOPIC_VERSION=v1`）。两种模式都使用补丁生成的字段类型检查，普通计时仍用普通 C++ 循环。板卡配对使用同一份输入。
+- `TOPIC_VERSION=pcl` 从已包含 `pcl::rvv::Fields`、`offsetsFitU32`、公共换算函数和读写入口的 PCL 源码直接编译接口测试和性能程序。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
 
 **日常复验。** 先从工作台补丁生成读写头并验证。
 
@@ -26,7 +26,31 @@ make verify TOPIC=common/rvv-point-kernel TOPIC_VERSION=pcl
 
 **从同一基线复验**
 
-- 可以把尚未加入 RVV 点字段读写头的 PCL 提交 `00a2e6122` 检出到独立目录，再将 `pcl_base` 设为该目录的绝对路径。
+在包含完整提交历史的 PCL 源码库中，找到第一次加入字段头的提交。以下命令在工作台根目录运行，`pcl_src` 指向要复验的 PCL 检出。
+
+```bash
+pcl_src=$(realpath ../pcl-repos/pcl)
+```
+
+```bash
+initial=$(git -C "$pcl_src" log -1 --format=%H --diff-filter=A -- \
+  common/include/pcl/rvv_point_traits.h)
+```
+
+在独立目录检出该提交的父版本。若 `initial` 为空，先核对选中的分支和历史是否完整。
+
+```bash
+pcl_base=$(mktemp -d)
+```
+
+```bash
+git clone --quiet --no-checkout "$pcl_src" "$pcl_base"
+```
+
+```bash
+git -C "$pcl_base" checkout --quiet --detach "$initial^"
+```
+
 - 两条命令分别检查普通读写和采用[点字段读写补丁](../patch/README.md)的构建。
 
 ```bash
@@ -444,7 +468,7 @@ model=sphere
 
 **准备逐字段候选**
 
-设置候选目录和程序名。当前实现与候选应来自同一 PCL 提交，确认要比较的源码头与该提交一致。
+设置候选目录和程序名。当前实现与候选应来自同一 PCL 提交，确认要比较的源码头与该提交一致。若公共接口仍是独立的增量补丁，检出后先在两个副本应用同一份接口补丁，再只对候选应用读法补丁。
 
 ```bash
 candidate="$access_root/pcl-$model-fields"

@@ -1,4 +1,4 @@
-# 32 位字节偏移的索引上界
+# 32 位字节偏移的原云点数上界
 
 **输入与判定**
 
@@ -6,13 +6,15 @@
 - 下面摘录用例的判定[^test-source]。
 
 ```cpp
-EXPECT_EQ(pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointXYZ>(),
-          std::numeric_limits<std::uint32_t>::max() / sizeof(pcl::PointXYZ));
-EXPECT_LT(pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointNormal>(),
-          pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointXYZ>());
+  constexpr std::size_t limit =
+      std::numeric_limits<std::uint32_t>::max() / sizeof(pcl::PointXYZ);
+  EXPECT_TRUE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(0));
+  EXPECT_TRUE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(limit));
+  EXPECT_FALSE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(limit + 1));
+  EXPECT_FALSE(pcl::rvv::offsetsFitU32<pcl::PointNormal>(limit));
 ```
 
-- `PointNormal` 的点步长更大，同样的字节范围能覆盖的点数更少。第二项核对这个大小关系，两项比较都只需类型布局信息。
+- `PointNormal` 的点步长更大，同样的字节范围能覆盖的点数更少。最后一项检查这个大小关系，所有判断只需要类型布局与原云点数。
 
 **单项运行**
 

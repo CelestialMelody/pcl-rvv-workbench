@@ -40,7 +40,7 @@ TEST(RVVPointLoadStore, IndexedThreeFieldScatterStoreUsesPermutationAndTail)
     const vuint32m2_t indices =
         __riscv_vadd_vx_u32m2(local_reversed, static_cast<std::uint32_t>(i), vl);
     const vuint32m2_t offsets =
-        pcl::rvv_store::byte_offsets_u32m2<pcl::PointXYZI>(indices, vl);
+        pcl::rvv::byte_offsets_u32m2<pcl::PointXYZI>(indices, vl);
 
     pcl::rvv_store::scatter_store3_f32m2<kX, kY, kZ>(
         base,

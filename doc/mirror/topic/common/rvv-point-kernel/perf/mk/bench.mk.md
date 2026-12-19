@@ -7,10 +7,13 @@
 ```makefile
 PROGRAM_SOURCES := $(TOPIC_DIR)/perf/src/$(PROGRAM_NAME).cpp
 override MODE_FLAGS_compiler-auto-vec := -U__RVV10__
-override MODE_FLAGS_rvv = -D__RVV10__ $(if $(POINT_OVERLAY_INCLUDE),-I$(call sh_quote,$(POINT_OVERLAY_INCLUDE)))
+override MODE_FLAGS_rvv := -D__RVV10__
+ifeq ($(TOPIC_VERSION),v0)
+override MODE_FLAGS_compiler-auto-vec += -DXYZ_BENCH_NO_POINT_TRAITS
+endif
 ```
 
-- `compiler-auto-vec` 使用普通 C++ 循环并允许编译器自动向量化，`rvv` 使用显式向量入口。两侧沿用共享构建的优化级别和指令集。默认 `v1` 的显式读写原语从 `perf/pcl-overlay/common/include/` 读取。`pcl` 使用所选 PCL 源码中的实现。两种版本构造输入的普通点类型都来自选定 PCL[^source]<sup>,</sup>[^make-guide]。
+- `compiler-auto-vec` 使用普通 C++ 循环并允许编译器自动向量化，`rvv` 使用显式向量入口。两侧沿用共享构建的优化级别和指令集。`v0` 可在没有公共头的树上独立检查范围。默认 `v1` 两侧的字段检查与显式侧的读写原语从 `perf/pcl-overlay/common/include/` 读取。`pcl` 使用所选 PCL 源码中的实现。两种版本构造输入的普通点类型都来自选定 PCL[^source]<sup>,</sup>[^make-guide]。
 
 **检查与产物**
 

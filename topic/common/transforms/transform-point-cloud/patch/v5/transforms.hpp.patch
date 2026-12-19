@@ -1,7 +1,6 @@
 --- a/common/include/pcl/common/impl/transforms.hpp
 +++ b/common/include/pcl/common/impl/transforms.hpp
-@@ -54,6 +54,14 @@
- #include <cstddef>
+@@ -55,4 +55,12 @@
  #include <vector>
 
 +#if defined(__RVV10__)
@@ -14,9 +13,7 @@
 +
 
  namespace pcl
- {
-@@ -213,6 +221,53 @@
-
+@@ -214,4 +222,51 @@
  #endif // !defined(__AVX__)
  #endif // defined(__SSE2__)
 +
@@ -68,15 +65,13 @@
 +#endif
 
  } // namespace detail
-
-@@ -235,6 +290,25 @@
-     cloud_out.sensor_orientation_ = cloud_in.sensor_orientation_;
+@@ -236,4 +291,23 @@
      cloud_out.sensor_origin_      = cloud_in.sensor_origin_;
    }
 +
 +#if defined(__RVV10__)
 +  if constexpr (std::is_same_v<Scalar, float> &&
-+                pcl::rvv::kRVVXYZPointCompatible<PointT> &&
++                pcl::rvv::XYZMembers<PointT>::allF32 &&
 +                std::is_same_v<decltype (PointT::data), float[4]>)
 +  {
 +    constexpr std::size_t offset = offsetof (PointT, data);
@@ -94,4 +89,3 @@
 +#endif
 
    pcl::detail::Transformer<Scalar> tf (transform);
-   if (cloud_in.is_dense)

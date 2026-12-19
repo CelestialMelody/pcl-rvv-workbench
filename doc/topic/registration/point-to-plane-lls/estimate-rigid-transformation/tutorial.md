@@ -76,7 +76,7 @@ ATA.coeffRef(5) += a * nz;
 
 ## 在公开入口分流
 
-尺寸检查之后，`__RVV10__`（工作台显式 RVV 构建宏）让整云公开重载先尝试向量实现。编译时检查输出标量为 `float`，源点型有对齐且注册的单精度坐标，目标点型还须有符合布局的法线。运行时要求至少 64 对、每个单精度向量至多 64 个通道，且两片云均符合 32 位字节偏移上限。这个 67 对用例在 256 位向量配置下满足这些条件[^ordinary]。
+尺寸检查之后，`__RVV10__`（工作台显式 RVV 构建宏）让整云公开重载先尝试向量实现。编译时检查输出标量为 `float`，源点型有对齐且注册的单精度坐标，目标点型还须有符合布局的法线。运行时要求至少 64 对、每个单精度向量至多 64 个通道。整云重载用 `podAlignedF32` 核对源坐标、目标坐标和法线。两侧以 `std::size_t` 定位批次起点，按记录大小跨步加载。有效行计数也用 `std::size_t`。求解使用固定大小的正规方程，失败时普通迭代器直接遍历记录。整条路径都不使用 U32 索引字节偏移。这个 67 对用例在 256 位向量配置下满足这些条件[^ordinary]。
 
 ```cpp
 if (detail::estimatePointToPlaneLLSFullCloudRVV<PointSource, PointTarget, Scalar>(
@@ -101,7 +101,7 @@ if (detail::estimatePointToPlaneLLSFullCloudRVV<PointSource, PointTarget, Scalar
 
 `loadPointToPlaneLLSPairIndices` 读取对应表时使用两条跨步加载指令，读取独立的索引列时使用连续加载。`byte_offsets_u32m2` 将点号乘以相应的记录大小。`indexed_load3_f32m2` 对相邻字段分段收集，字段有间隔时逐个收集。它只激活当前单倍寄存器组能处理的通道数，取低寄存器进入建行。仅源侧有索引时，目标六个字段分为两组三字段，按连续记录步长读入。
 
-调用者提供合法下标。源索引数与连续目标点数不等，或两列索引长度不等时，公开入口先报错并保留矩阵。三个索引重载另要求 32 位索引、实际点型为标准布局且满足浮点对齐。两侧原云分别检查字节偏移上限。启用调试损失日志时沿用普通迭代器。[索引重载单项测试](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#索引配对重载)
+调用者提供合法下标。源索引数与连续目标点数不等，或两列索引长度不等时，公开入口先报错并保留矩阵。三个索引重载另要求 32 位索引、实际点型为标准布局且满足浮点对齐。对应表和双侧索引对两片原云分别调用 `offsetsFitU32`。仅有源侧索引时，目标按记录跨步加载，只检查源云偏移范围。启用调试损失日志时沿用普通迭代器。[索引重载单项测试](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#索引配对重载)
 
 ### 哪些点型可以使用向量路径
 
@@ -111,7 +111,7 @@ if (detail::estimatePointToPlaneLLSFullCloudRVV<PointSource, PointTarget, Scalar
 
 ## 按字段加载并形成一批行
 
-普通入口用 `normal_x/y/z` 检查法线是否有限，建行时使用 `normal[0..2]`。向量入口按 `RVVXYZFloatLayout` 和 `RVVXYZNormalFloatLayout` 给出的注册偏移读取源点和目标点。自定义目标点若把法线数组和具名分量分开存放，点型作者应保证读到同一方向。
+普通入口用 `normal_x/y/z` 检查法线是否有限，建行时使用 `normal[0..2]`。向量入口按 `XYZFields<PointSource>`、`XYZFields<PointTarget>` 和 `NormalFields<PointTarget>` 给出的注册偏移读取源坐标、目标坐标和目标法线。自定义目标点若把法线数组和具名分量分开存放，点型作者应保证读到同一方向。
 
 例如，沿 x 轴平移 0.25 时，若数组中的法线为 (1, 0, 0)，该位移在法线上的投影为 0.25。若注册分量却为 (0, 0, 1)，投影就变成 0。两份法线都能通过有限值检查，建行得到的约束却不同。[自定义点型的约定](../../../../workflow/point-access.md#自定义点型的约定)
 
@@ -122,16 +122,16 @@ if (detail::estimatePointToPlaneLLSFullCloudRVV<PointSource, PointTarget, Scalar
 ```cpp
   vfloat32m1_t sx, sy, sz;
   pcl::rvv_load::strided_load3_f32m1<sizeof(PointSource),
-                                     SrcLayout::kX,
-                                     SrcLayout::kY,
-                                     SrcLayout::kZ>(
+                                     SrcLayout::offsets[0],
+                                     SrcLayout::offsets[1],
+                                     SrcLayout::offsets[2]>(
       source_base + i * sizeof(PointSource), vl, sx, sy, sz);
 
   vfloat32m1_t dx, dy, dz;
   pcl::rvv_load::strided_load3_f32m1<sizeof(PointTarget),
-                                     TgtLayout::kX,
-                                     TgtLayout::kY,
-                                     TgtLayout::kZ>(
+                                     TgtLayout::offsets[0],
+                                     TgtLayout::offsets[1],
+                                     TgtLayout::offsets[2]>(
       target_base + i * sizeof(PointTarget), vl, dx, dy, dz);
 ```
 

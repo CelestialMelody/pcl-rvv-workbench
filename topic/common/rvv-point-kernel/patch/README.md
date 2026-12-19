@@ -9,6 +9,6 @@
 - `rvv_point_store.h` 声明写回入口，`impl/rvv_point_store.hpp` 实现写回指令。[声明补丁](v1/rvv_point_store.h.patch) · [实现补丁](v1/rvv_point_store.hpp.patch)
 - `common/CMakeLists.txt` 将五份头登记到 common 安装清单。[安装清单补丁](v1/common-CMakeLists.txt.patch)
 
-复跑调用方的历史补丁时，源码中的公共头和调用方要使用同一套名称。旧源码中只检查 XYZ 字段类型的调用应改用 `RVVXYZFloatFields`，现在的 `RVVXYZFloatLayout` 还要求步长和字段偏移对齐。只更新公共头会让部分旧调用在编译通过后改变分流结果。
+复跑调用方的历史补丁时，源码中的公共头和调用方要使用同一套名称。只检查类型时用 `XYZFields<T>::allF32`，按字节加载时检查 `alignedF32`。按顺序相邻还要看 `consecutiveF32`。读写共用 `pcl::rvv::byte_offsets_u32m2<T>`。
 
 从接入前的固定源码复跑时应用上述完整差异。已接入源码使用 `TOPIC_VERSION=pcl` 直接复验。[补丁工作流程](../../../../doc/workflow/pcl-patch.md)

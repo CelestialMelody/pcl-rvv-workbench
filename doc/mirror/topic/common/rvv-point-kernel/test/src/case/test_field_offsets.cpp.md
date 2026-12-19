@@ -6,11 +6,11 @@
 - 下面摘录用例的判定[^test-source]。
 
 ```cpp
-EXPECT_EQ(pcl::rvv::RVVXYZFloatLayout<pcl::PointXYZ>::kX,
+EXPECT_EQ(pcl::rvv::XYZFields<pcl::PointXYZ>::offsets[0],
           offsetof(pcl::PointXYZ, x));
-EXPECT_EQ(pcl::rvv::RVVXYZFloatLayout<pcl::PointXYZ>::kY,
+EXPECT_EQ(pcl::rvv::XYZFields<pcl::PointXYZ>::offsets[1],
           offsetof(pcl::PointXYZ, y));
-EXPECT_EQ(pcl::rvv::RVVXYZFloatLayout<pcl::PointXYZ>::kZ,
+EXPECT_EQ(pcl::rvv::XYZFields<pcl::PointXYZ>::offsets[2],
           offsetof(pcl::PointXYZ, z));
 ```
 

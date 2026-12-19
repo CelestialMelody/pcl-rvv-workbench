@@ -21,13 +21,11 @@ indexed_load3_f32m2(const std::uint8_t* base,
                     vfloat32m2_t& v1,
                     vfloat32m2_t& v2)
 {
-  static_assert(pcl::rvv::kRVVAlignedFloatFields<PointT, Field0, Field1, Field2>,
+  using Layout = pcl::rvv::Fields<PointT, Field0, Field1, Field2>;
+  static_assert(Layout::alignedF32,
                 "Fields must be registered single floats with aligned byte offsets.");
-  constexpr auto offset0 = pcl::traits::offset<PointT, Field0>::value;
-  constexpr auto offset1 = pcl::traits::offset<PointT, Field1>::value;
-  constexpr auto offset2 = pcl::traits::offset<PointT, Field2>::value;
-
-  pcl::rvv_load::indexed_load3_f32m2<PointT, offset0, offset1, offset2>(
+  pcl::rvv_load::indexed_load3_f32m2<
+      PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(
       base, offsets, vl, v0, v1, v2);
 }
 

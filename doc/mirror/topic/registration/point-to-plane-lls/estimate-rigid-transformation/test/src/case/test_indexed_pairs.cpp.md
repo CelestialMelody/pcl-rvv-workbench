@@ -8,7 +8,7 @@
 
 `RetriesObliqueNormalsInPairOrder` 以 131 对交替斜法线触发求解保护。先检查向量解拒绝写出，再检查直接按原配对重算得到完整普通矩阵。已知 z 平移为 1/16。前述跨块用例另加入重复点号和分散在两个整块与尾批的三个无效字段。[复跑斜法线用例](../../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#斜法线近退化回归)
 
-偏移上限测试直接核对两侧原云规模及批长。长度不符保持预填矩阵的用例优先读取 PCL 测试源。旧源码树尚未登记该测试时，由当前文件提供同名检查。[原生测试的输入和断言](../../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#原生索引回归)
+偏移上限测试按各自记录大小计算边界。对应表与双侧索引均要求两侧通过。源侧索引允许连续目标超过 U32 字节偏移上限，同时保留源侧检查、配对数门槛和批长上限。长度不符保持预填矩阵的用例优先读取 PCL 测试源。旧源码树尚未登记该测试时，由当前文件提供同名检查。[原生测试的输入和断言](../../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#原生索引回归)
 
 [索引重载单项命令与通过数量](../../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#索引配对重载)
 

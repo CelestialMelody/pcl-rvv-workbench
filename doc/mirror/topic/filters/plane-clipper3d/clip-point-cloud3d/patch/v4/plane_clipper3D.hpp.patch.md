@@ -14,7 +14,7 @@ clipPointCloud3DStandard (cloud_in, clipped, indices);
 
 ```cpp
 const vint32m2_t source = __riscv_vle32_v_i32m2 (source_indices + i, vl);
-const vuint32m2_t offsets = pcl::rvv_load::byte_offsets_u32m2<PointT> (
+const vuint32m2_t offsets = pcl::rvv::byte_offsets_u32m2<PointT> (
     __riscv_vreinterpret_v_i32m2_u32m2 (source), vl);
 ```
 

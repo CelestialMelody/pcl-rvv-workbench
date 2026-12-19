@@ -2,6 +2,10 @@
 // 输入为点数、顺序与实际点记录大小；生成 uint32_t 点号和记录起点偏移。
 #pragma once
 
+#ifndef XYZ_BENCH_NO_POINT_TRAITS
+#include <pcl/rvv_point_traits.h>
+#endif
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -57,13 +61,19 @@ template <class PointT>
 std::vector<std::uint32_t>
 make_byte_offsets(const std::vector<std::uint32_t>& indices, std::size_t cloud_size)
 {
+#ifndef XYZ_BENCH_NO_POINT_TRAITS
+  const bool fits = pcl::rvv::offsetsFitU32<PointT>(cloud_size);
+#else
+  // V0 also runs against a source tree predating the public point helpers.
+  const bool fits = cloud_size <= std::numeric_limits<std::uint32_t>::max() / sizeof(PointT);
+#endif
+  if (!fits)
+    throw std::invalid_argument("cloud exceeds uint32_t byte range");
   std::vector<std::uint32_t> offsets;
   offsets.reserve(indices.size());
-  constexpr auto max_index = (std::numeric_limits<std::uint32_t>::max() -
-                              (sizeof(PointT) - 1)) / sizeof(PointT);
   for (const auto index : indices) {
-    if (index >= cloud_size || index > max_index)
-      throw std::invalid_argument("point index outside cloud or uint32_t byte range");
+    if (index >= cloud_size)
+      throw std::invalid_argument("point index outside cloud");
     offsets.push_back(static_cast<std::uint32_t>(index * sizeof(PointT)));
   }
   return offsets;

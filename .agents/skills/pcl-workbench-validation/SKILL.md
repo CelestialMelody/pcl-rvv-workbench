@@ -11,6 +11,7 @@ description: 在 PCL RVV 工作台优化前核对输入约定，或核对编译�
 ## 实施前查 PCL 输入
 
 - 涉及点云读写时，按[点云读写方式](../../../doc/workflow/point-access.md)检查公共助手、布局反例和当前函数的配对耗时。
+- 迁移点字段接口时，按普通入口区分 `Fields`、`XYZMembers`、数组和访问函数。分别验证缺字段、注册别名、间隔、只读目标以及不依赖注册的路径。逐侧追踪 `offsetsFitU32` 的原云实参，用超界点号和短索引列表验证回退。复验历史补丁时同时核对两侧所含的公共头。
 - 优化或迁移涉及浮点计算、阈值判定，或两条路径输出不一致时，按[数值差异处理流程](../../../doc/workflow/numerical-differences.md)主动构造边界用例，验证通用修法后再判断剩余误差。
 - 在 PCL 官方 API 文档里搜索类名或函数名。查看类说明、参数说明和备注，确认调用者需要传入什么数据，是否需要提前处理。[PCL 官方 API 文档](https://pointclouds.org/documentation/)
 - 文档里的 `Definition at line` 可以找到源码文件。回到工作台选用的 PCL 版本，查看实际调用和库自带的测试，确认数据从哪里来、调用前做过哪些处理。[通用核对步骤](../vecorge-validation/SKILL.md#优化前核对输入约定)

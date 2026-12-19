@@ -6,16 +6,20 @@
 
 ## 当前用例如何判定
 
-- `BoundsTheIndexedOffsetRepresentation` 直接用点步长与 32 位整数上限计算参照值，并比较不同点类型的界。下面是用例的两条断言[^indexed-bound-test]。
+- `BoundsTheIndexedOffsetRepresentation` 直接用点步长与 32 位整数上限计算参照值，并比较不同点类型的界。下面核对空云、上限、上限后一项及更宽的点型[^indexed-bound-test]。
 
 ```cpp
-  EXPECT_EQ(pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointXYZ>(),
-            std::numeric_limits<std::uint32_t>::max() / sizeof(pcl::PointXYZ));
-  EXPECT_LT(pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointNormal>(),
-            pcl::rvv::rvvMaxU32ByteOffsetElements<pcl::PointXYZ>());
+  constexpr std::size_t limit =
+      std::numeric_limits<std::uint32_t>::max() / sizeof(pcl::PointXYZ);
+  EXPECT_TRUE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(0));
+  EXPECT_TRUE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(limit));
+  EXPECT_FALSE(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(limit + 1));
+  EXPECT_FALSE(pcl::rvv::offsetsFitU32<pcl::PointNormal>(limit));
 ```
 
-- 如果辅助函数复用了另一种点的步长，两个类型的上界可能相同，第二条会失败。这个测试核对偏移的表示范围，实际索引内容由调用方验证[^indexed-bound-test]。
+- 如果辅助函数复用了另一种点的步长，两个类型的上界可能相同，最后一条会失败。这个测试核对偏移的表示范围，实际索引内容由调用方验证[^indexed-bound-test]。
+
+现行接口与研究期名称的区别见[字段来源和分流](../../topic/common/rvv-point-kernel/tutorial.md#点字段特征的命名与选用)。以下研究期示例保留原接口。
 
 ## 研究期类型检查
 

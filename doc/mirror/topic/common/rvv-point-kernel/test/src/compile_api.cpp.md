@@ -3,23 +3,24 @@
 **字段检查**
 
 - `compiler-auto-vec`（关闭显式 RVV）和 `rvv`（启用显式 RVV）都编译同一份文件[^topic-make]。
-- 15 条 `static_assert` 检查字段注册、单精度类型及点布局条件[^source]。
+- 19 条 `static_assert` 检查字段注册、单精度类型及点布局条件[^source]。
 - `PackedKernelPoint` 的 XYZ 均为注册的单精度数，但首坐标偏移为 1 字节。
 
 ```cpp
-static_assert(pcl::rvv::RVVXYZFloatFields<PackedKernelPoint>::value);
-static_assert(!pcl::rvv::RVVXYZFloatLayout<PackedKernelPoint>::value);
-static_assert(!pcl::rvv::kRVVXYZLayoutCompatible<PackedKernelPoint>);
+static_assert(pcl::rvv::XYZFields<PackedKernelPoint>::allF32);
+static_assert(pcl::rvv::XYZFields<PackedKernelPoint>::consecutiveF32);
+static_assert(!pcl::rvv::XYZFields<PackedKernelPoint>::alignedF32);
+static_assert(!pcl::rvv::XYZMembers<PackedKernelPoint>::alignedF32);
 ```
 
 - 下列断言分别检查 `PointXYZ` 的注册字段、`PointXYZI` 的直接成员和 `PointXY` 缺少的 z 字段[^source]。
 
 ```cpp
-static_assert(pcl::rvv::RVVXYZFloatFields<pcl::PointXYZ>::value,
+static_assert(pcl::rvv::XYZFields<pcl::PointXYZ>::allF32,
               "PointXYZ registers single-float x/y/z");
-static_assert(pcl::rvv::kRVVXYZPointCompatible<pcl::PointXYZI>,
+static_assert(pcl::rvv::XYZMembers<pcl::PointXYZI>::alignedF32,
               "PointXYZI has standard layout and float x/y/z members");
-static_assert(!pcl::rvv::RVVXYZFloatFields<pcl::PointXY>::value,
+static_assert(!pcl::rvv::XYZFields<pcl::PointXY>::allF32,
               "PointXY has no z field");
 ```
 

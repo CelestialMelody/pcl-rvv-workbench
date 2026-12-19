@@ -549,8 +549,9 @@ check_fallback(Pairing pairing)
   }
   EXPECT_FALSE(build_equation(nonfloat, pairing, eq));
   EXPECT_FALSE(build_equation(nonfloat_target, pairing, eq));
-  static_assert(pcl::rvv::RVVXYZFloatLayout<IndexedLLSWrapperSource>::value);
-  static_assert(pcl::rvv::RVVXYZNormalFloatLayout<IndexedLLSWrapperTarget>::value);
+  static_assert(pcl::rvv::XYZFields<IndexedLLSWrapperSource>::podAlignedF32);
+  static_assert(pcl::rvv::XYZFields<IndexedLLSWrapperTarget>::podAlignedF32 &&
+              pcl::rvv::NormalFields<IndexedLLSWrapperTarget>::podAlignedF32);
   static_assert(!std::is_standard_layout_v<IndexedLLSWrapperSource>);
   static_assert(!std::is_standard_layout_v<IndexedLLSWrapperTarget>);
   EXPECT_FALSE(build_equation(wrapper_source, pairing, eq));
@@ -703,9 +704,12 @@ TEST(PointToPlaneLLSIndexed, OffsetLimitsUseBothOriginalCloudSizes)
 {
   using Source = pcl::PointXYZ;
   using Target = pcl::PointNormal;
-  constexpr auto src_limit = pcl::rvv::rvvMaxU32ByteOffsetElements<Source>();
-  constexpr auto tgt_limit = pcl::rvv::rvvMaxU32ByteOffsetElements<Target>();
-  const auto supported = detail::pointToPlaneLLSIndexedRangeSupported<Source, Target>;
+  constexpr auto src_limit = std::numeric_limits<std::uint32_t>::max() / sizeof(Source);
+  constexpr auto tgt_limit = std::numeric_limits<std::uint32_t>::max() / sizeof(Target);
+  const auto supported = detail::pointToPlaneLLSIndexedRangeSupported<Source, Target, true>;
+  const auto source_only = detail::pointToPlaneLLSIndexedRangeSupported<Source, Target, false>;
+  EXPECT_TRUE(source_only(64, tgt_limit + 1, tgt_limit + 1, 8));
+  EXPECT_FALSE(source_only(src_limit + 1, 64, 64, 8));
   EXPECT_TRUE(supported(src_limit, tgt_limit, 64, 8));
   EXPECT_FALSE(supported(src_limit + 1, 64, 64, 8));
   EXPECT_FALSE(supported(64, tgt_limit + 1, 64, 8));

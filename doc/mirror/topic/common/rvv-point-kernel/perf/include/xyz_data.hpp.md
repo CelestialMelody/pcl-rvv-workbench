@@ -2,7 +2,7 @@
 
 **相同的输入**
 
-- `LoadData` 生成 `PointXYZI` 和三个浮点输出数组。`StoreData` 生成三个浮点输入数组和目标点。两种数据类型在索引模式下都使用 `make_offsets(count)` 产生点的字节偏移[^source]。
+- `LoadData` 生成 `PointXYZI` 和三个浮点输出数组。`StoreData` 生成三个浮点输入数组和目标点。默认类型的记录范围和相邻成员由编译期断言检查。指定点型的索引加载按实际记录大小调用 `make_byte_offsets`。默认两种数据类型在索引模式下使用 `make_offsets(count)` 产生点的字节偏移[^source]。
 - 至少两点时，该函数在 48271 起向上找与点数互素的步长。以下是生成公式[^source]。
 
 ```cpp
