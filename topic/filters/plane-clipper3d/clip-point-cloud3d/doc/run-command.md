@@ -25,7 +25,7 @@ make verify TOPIC="$topic"
 
 - 当前整云与显式索引分流的默认验证包含 12 项工作台用例和 3 项原生平面裁剪用例，两侧各 15 项。`TEST_FILTER='*'` 时各通过 17 项。[单项预期](test-command.md)
 - 两侧默认使用相同的 `-O3`、`-DNDEBUG`、`-fopenmp` 和 `rv64gcv_zvl256b`，普通侧沿用编译器默认浮点融合设置。
-- 选择补丁版本时，工作台先在构建副本撤下已接入版本，再生成两种模式共用的选定头文件。源树仍采用整云按布局读取、显式子集普通回退时，可指定 `TOPIC_ADOPTED_PATCH_VERSION=v3`。当前已接入的索引子集分流对应默认值 `v4`。[源码重放](../../../../../doc/workflow/pcl-patch.md#基线补丁的正反向检查)
+- 比较 V3 和 V4 时都从已接入 V4 的当前 PCL 出发。`TOPIC_VERSION` 选择要运行的版本，`TOPIC_ADOPTED_PATCH_VERSION` 保持默认值 `v4`，用来识别源树已有的实现。[从已接入的源码复跑](#从已接入的源码复跑)
 - `TEST_FILTER` 没有选中任何用例时，`verify` 返回非零。
 - 逐模式验证日志位于 `log/topic/<TOPIC>/<run_id>/<版本>/verify-<模式>-clip.log`。
 
@@ -141,18 +141,50 @@ make plot TOPIC="$topic" TOPIC_VERSION=v4 BENCH="$bench" RUN_ID="$run_id" PUBLIS
 
 ## 从已接入的源码复跑
 
-- `PCL_SOURCE` 指向已接入整云与显式索引分流的实际 PCL 源码，`PCL_INSTALL` 指向配套的 Release 安装。默认安装仍可作为工作台依赖，核对真实安装时可覆盖为独立安装路径。
-- `TOPIC_VERSION=pcl` 直接编译 PCL 声明、实现头与原生测试源。默认执行 12 项工作台用例和 3 项原生平面裁剪测试，全选额外执行 BoxClipper3D 和 CropBox。[原生测试](test-command.md#原生整云和子集追加)
+使用包含当前点字段头、裁剪 V4 和配套原生测试的 PCL 源码及匹配的 Release 安装。先在[工作台配置](../../../../../doc/config/topic-build.md)中核对 `PCL_SOURCE` 和 `PCL_INSTALL`。在工作台根目录的同一终端执行。
+
+### 比较整云和显式子集
+
+现行 V3 补丁用 `pcl::rvv::XYZMembers` 访问坐标。早期整云源码使用旧字段接口，不能用现行 V3 补丁反向还原。下面两次构建各自在副本中撤下 V4，再应用所选版本。无需切换 PCL 提交或改写源树。[补丁清单](../patch/README.md) · [正反向检查](../../../../../doc/workflow/pcl-patch.md#基线补丁的正反向检查)
 
 ```bash
 topic=filters/plane-clipper3d/clip-point-cloud3d
+```
+
+V3 对整云按布局读点，显式子集走普通循环。普通与 RVV 各通过 11 项。
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=v3
+```
+
+V4 增加显式子集向量分流。普通与 RVV 各通过 15 项，包含 3 项 PCL 的平面裁剪测试。
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=v4
+```
+
+若准备副本时报告 `source matches neither side of the patch`，先核对输入是否为当前 V4 的声明和实现头，再查[源文件与副本](../../../../../doc/mirror/topic/filters/plane-clipper3d/clip-point-cloud3d/Makefile.md#构建模式)。仅改版本号无法适配旧头。
+
+### 直接验证当前实现
+
+`TOPIC_VERSION=pcl` 直接编译声明、实现头与原生测试源。下列命令使用上节的 `topic`。默认每种模式 15 项，全选额外执行 BoxClipper3D 和 CropBox，每种模式 17 项。[原生测试](test-command.md#原生整云和子集追加)
+
+```bash
 make check-config TOPIC="$topic" TOPIC_VERSION=pcl
+```
+
+```bash
 make verify TOPIC="$topic" TOPIC_VERSION=pcl
+```
+
+```bash
 make verify TOPIC="$topic" TOPIC_VERSION=pcl TEST_FILTER='*'
+```
+
+```bash
 for bench in balanced high-retention subset-random-balanced; do
   make perf-check perf-asm TOPIC="$topic" TOPIC_VERSION=pcl BENCH="$bench"
 done
 ```
 
-- 当前 PCL 的原生 `filters_clipper` 是实际 CMake Release 测试目标。可从配置好的构建目录运行 `ctest --test-dir <PCL构建目录>/test/filters -R '^filters_clipper$' --no-tests=error` 核对全部 5 个原生用例。
-- 需从整云按布局读取阶段的历史源树重放显式索引分流时，传入对应 `PCL_SOURCE`，设置 `TOPIC_ADOPTED_PATCH_VERSION=v3` 和 `TOPIC_VERSION=v4`。该历史源树只含原先一个平面原生追加用例，测试数由实际测试源决定。
+当前 PCL 的原生 `filters_clipper` 是实际 CMake Release 测试目标。可从配置好的构建目录运行 `ctest --test-dir <PCL构建目录>/test/filters -R '^filters_clipper$' --no-tests=error` 核对全部 5 个原生用例。

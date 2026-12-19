@@ -12,13 +12,17 @@
 ## 选择计数版本
 
 - `COUNT_VERSION=v0` 只运行 `compiler-auto-vec`。
-- 默认补丁构建需要 PCL 源码已有 RVV 法线平面计数。普通侧读取 `PCL_SOURCE`，RVV 侧读副本中的计数头及数学头。历史补丁使用各自的起始源码，见补丁清单。
-- `COUNT_VERSION=pcl` 的两个模式直接读取所选 PCL 源码，供复验已接入的实现。需要验证预编译库时，按实际链接与加载来源检查。[编译与加载来源检查](../../../../../doc/env/pcl/compilation.md#编译与加载来源检查)
+- 默认 `COUNT_VERSION=v4` 从当前 PCL 重放已接入的计数内核。普通侧读取源树，RVV 侧优先读取生成的计数头和数学头。
+- `COUNT_VERSION=pcl` 的两种模式直接读取所选 PCL 源码。[检查编译与加载来源](../../../../../doc/env/pcl/compilation.md#编译与加载来源检查)
+- V1、V2、V3 有不同的模型起点。请先按[复跑历史计数](#复跑历史计数)准备副本。三个版本都使用当前公共点字段头。
 
-**日常复验。** 使用工作台配置的 PCL 源码。
+**日常复验。** 使用已接入当前字段接口、法线平面计数 V4 和选点 V3 的 PCL 源码及配套的 Release 安装。以下两条命令分别验证默认补丁和直接源码。
 
 ```bash
 make verify TOPIC=sample_consensus/normal-plane/count-within-distance
+```
+
+```bash
 make verify TOPIC=sample_consensus/normal-plane/count-within-distance COUNT_VERSION=pcl
 ```
 
@@ -36,9 +40,107 @@ make verify TOPIC=sample_consensus/normal-plane/count-within-distance
 
 - `list-tests` 列出 PCL 原生测试和工作台用例的编译单元。`check-config` 核对所选版本的源文件、点云数据、补丁、支撑安装和交叉工具。`verify` 检查 QEMU 并执行所选版本的模式。
 - `compiler-auto-vec` 关闭 PCL 的显式 RVV 宏，`rvv` 打开该宏。两个模式保留相同的优化级别、RISC-V 目标及浮点编译选项。默认 QEMU 向量寄存器位宽为 256 位。[编译配置](../../../../../doc/config/topic-build.md)
-- 完整驱动每种模式运行 31 项，其中 16 项来自 PCL，15 项来自工作台。
-- 成功时每个 GoogleTest 摘要显示 31 项通过，Make 最后一行显示 `PASS`。
+- 当前 V4 和 `pcl` 的完整驱动在普通与 RVV 模式下各运行 33 项，其中 PCL 原生测试 18 项，工作台测试 15 项。每个 GoogleTest 摘要显示 33 项通过，Make 最后一行显示 `PASS`。
+- [原报告](../../../../../doc/topic/sample_consensus/normal-plane/count-within-distance/report.md#上游点云与异常法线)的 31 项对应当时的 16 项原生测试和 15 项工作台测试。当前原生测试还包含普通平面的双精度阈值和重复索引用例。
 - 通过数包含临界阈值和非单位法线用例中记录的路径差异。[单项测试](test-command.md) · [成果报告](../../../../../doc/topic/sample_consensus/normal-plane/count-within-distance/report.md)
+
+## 复跑历史计数
+
+先在当前源码上通过[日常复验](#选择计数版本)。历史重放只在临时目录改动模型头与数学头。保留当前 `common/include/pcl/rvv_point_traits.h` 和读写头，原生用例和点云沿用当前 `test/`。直接检出早期整棵树会缺少 `XYZFields`、`NormalFields` 等接口，即使补丁能应用，RVV 编译也会失败。[版本与头文件来源](../patch/README.md#历史补丁构建)
+
+### 准备独立目录
+
+从工作台根目录在同一个 Bash 终端逐条运行。下例使用环境变量 `PCL_SOURCE` 或默认的同级 PCL。若源码位置另由 `config/local.mk` 指定，请将 `pcl_src` 设为该工作树的绝对路径。`PCL_INSTALL` 沿用日常复验配置。V1 还需要能查到首次接入计数之前的 Git 历史。每次重做从新的空目录开始。
+
+```bash
+topic=sample_consensus/normal-plane/count-within-distance
+```
+
+```bash
+pcl_src=$(realpath "${PCL_SOURCE:-../pcl-repos/pcl}")
+```
+
+```bash
+replay=$(mktemp -d)
+```
+
+```bash
+printf '%s\n' "$replay"
+```
+
+```bash
+paths=(BUILD_ROOT="$replay/build" LOG_ROOT="$replay/log")
+```
+
+### 还原 V2 和 V3 的共同起点
+
+这两版需要已有向量计数、尚未拆分计数内核的模型。先复制当前源码的相关目录，再依次撤下选点 V3 和计数 V4。二者修改同一对法线平面头。计数 V4 的反向操作还会从数学头移除接受标量平面方向的锐角重载，保留双向量形式和非有限值处理。
+
+```bash
+mkdir "$replay/base"
+```
+
+```bash
+cp -R "$pcl_src/common" "$pcl_src/sample_consensus" "$pcl_src/test" "$replay/base/"
+```
+
+下面两条命令用 `GIT_CEILING_DIRECTORIES` 限制 Git 向上查找仓库，避免临时目录在另一个仓库内部时误用其根目录。
+
+```bash
+GIT_CEILING_DIRECTORIES="$replay" git -C "$replay/base" apply --reverse \
+  "$PWD"/topic/sample_consensus/normal-plane/select-within-distance/patch/v3/*.patch
+```
+
+```bash
+GIT_CEILING_DIRECTORIES="$replay" git -C "$replay/base" apply --reverse \
+  "$PWD/topic/$topic"/patch/v4/*.patch
+```
+
+两次反向应用都须成功。失败时核对当前源码的选点与计数版本，不要在部分还原的目录上继续。保留 `base` 不动，Make 会在各版本的构建目录内分别应用计数和数学补丁。V2 按调用规模与字段间距选择读法，V3 只按字段间距选择。
+
+```bash
+make verify TOPIC="$topic" COUNT_VERSION=v2 PCL_SOURCE="$replay/base" "${paths[@]}"
+```
+
+```bash
+make verify TOPIC="$topic" COUNT_VERSION=v3 PCL_SOURCE="$replay/base" "${paths[@]}"
+```
+
+### 还原 V1 的四个模型头
+
+从上节准备的 `base` 再复制一份，保留其中的公共字段、数学头和当前测试。V1 需要普通平面和法线平面都还没有对应向量实现时的声明与实现。通过法线平面声明中首次出现 `countWithinDistanceRVV` 的提交定位其父版本。
+
+```bash
+cp -R "$replay/base" "$replay/initial"
+```
+
+```bash
+models=sample_consensus/include/pcl/sample_consensus
+```
+
+```bash
+first=$(git -C "$pcl_src" log --format=%H -S'countWithinDistanceRVV' \
+  -- "$models/sac_model_normal_plane.h" | tail -n 1)
+```
+
+```bash
+git -C "$pcl_src" rev-parse --verify "$first^"
+```
+
+上一条应输出父提交。如果 `first` 为空或父提交不存在，先检查分支和历史是否完整。仅将下列四个文件覆盖到 `initial`，让基类和派生类的声明、实现相互匹配。
+
+```bash
+git -C "$pcl_src" archive "$first^" \
+  "$models"/sac_model_{plane,normal_plane}.h \
+  "$models"/impl/sac_model_{plane,normal_plane}.hpp |
+  tar -x -C "$replay/initial"
+```
+
+```bash
+make verify TOPIC="$topic" COUNT_VERSION=v1 PCL_SOURCE="$replay/initial" "${paths[@]}"
+```
+
+三版沿用当前原生用例时，每版普通和 RVV 各应通过 33 项。可在 `"$replay/build/$topic/<版本>/rvv/obj/"` 的 `.o.d` 文件核对来源。V1 的数学头来自 `initial/common/include`，V2 和 V3 的数学头来自各自的 `pcl-overlay/common/include`。字段头始终来自 `PCL_SOURCE/common/include`，原始测量批次保持原有身份。[构建来源](../../../../../doc/mirror/topic/sample_consensus/normal-plane/count-within-distance/Makefile.md#生成实现头副本)
 
 ## 预览与产物
 

@@ -13,7 +13,7 @@ TOPIC_VERSION_FILES := filters/include/pcl/filters/plane_clipper3D.h \
 ```
 
 - `CLIP_CURRENT_VERSION` 同时决定默认构建版本和板卡附件的导出版本。
-- `TOPIC_ADOPTED_PATCH_VERSION` 用于在构建副本中识别并撤下已接入补丁。恢复普通基线（`TOPIC_VERSION=v0`）时使用同一恢复流程，仅构建普通模式。
+- `TOPIC_ADOPTED_PATCH_VERSION` 用于在构建副本中识别并撤下已接入补丁。比较 V3 和 V4 时该参数均为默认值 `v4`，只有 `TOPIC_VERSION` 随目标变化。[两个版本的命令](../../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/run-command.md#比较整云和显式子集)。恢复普通基线（`TOPIC_VERSION=v0`）时使用同一恢复流程，仅构建普通模式。
 - 公共声明与实现头都纳入重放，便于从已接入索引子集分流的源码恢复原研究的整云分流、增加回退检查后的逐字段读取，以及按布局读取等历史实现。历史声明通过源树的 `filters/include/pcl/filters` 找到同目录 `clipper3D.h`。
 - 补丁版本的普通与 RVV 构建均读取所选版本副本。模式中的副本路径延迟求值，使用实际测试或性能构建根。
 - `TOPIC_VERSION=pcl` 直接读取所选 PCL 树。当前整云与显式子集分流的补丁重放及已接入 PCL 的测试驱动均使用 `test/filters/test_clipper.cpp` 的 main，默认筛选 3 个原生平面裁剪用例及工作台专项测试。

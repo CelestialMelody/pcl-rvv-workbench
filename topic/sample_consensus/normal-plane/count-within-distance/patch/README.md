@@ -12,10 +12,15 @@
 
 ## 历史补丁构建
 
-- `COUNT_VERSION=v0` 只构建普通计数。
-- 复跑法线逐字段读取的计数时，指定 `COUNT_VERSION=v1`，使用 `patch/v1/` 中的三个文件。起点为字段组检查及数学修正已接入、RVV 计数尚未接入的 PCL 源码。也可指定仅包含该组计数改动的源码，工作台先在副本中还原再应用该组补丁。[初次接入的公开头](v1/sac_model_normal_plane.h.patch) · [基类点距](v1/sac_model_plane.h.patch) · [计数实现](v1/sac_model_normal_plane.hpp.patch)
-- `COUNT_VERSION=v2` 对应按调用规模选择加载的试验，保留按批次数量切换两个显式法线加载入口的判断。[暂缓记录](../../../../../doc/topic/sample_consensus/normal-plane/count-within-distance/deferred/size-based-normal-load.md)
-- 按法线间距选读法且在同一函数中完成分流和计数时，指定 `COUNT_VERSION=v3`。
-- 默认将点型检查与计数内核分开（`COUNT_VERSION=v4`）。起点为初次接入后的计数源码。已包含同组增量改动的源码可在副本中还原再复跑。[主题 Makefile](../Makefile)
+按[复跑历史计数](../doc/run-command.md#复跑历史计数)从当前 PCL 在临时目录准备两份输入。各版本都沿用当前的点字段头、测试源和点云。构建时普通侧直接读取所选 `PCL_SOURCE`，RVV 侧在此基础上重放一组补丁。V0 只构建普通计数。
 
-字段组检查和锐角的 NaN 处理由 `PCL_SOURCE` 中的共用头提供。[点字段补丁](../../../../common/rvv-point-kernel/patch/README.md) · [数学补丁](../../../../common/rvv-math/acos/patch/README.md)
+| `COUNT_VERSION` | 模型起点 | RVV 数学头 |
+| --- | --- | --- |
+| `v1` | `initial` 中首次接入计数前的四个模型头 | `initial` 中的双向量锐角函数 |
+| `v2`、`v3` | `base` 中已有向量计数，尚未拆出独立内核 | 各版数学补丁加入标量方向重载 |
+| `v4`（默认） | 当前 PCL，构建时撤下并重放 V4 | V4 数学补丁加入标量方向重载 |
+| `pcl` | 当前 PCL，直接编译 | 当前公共数学头 |
+
+- [共同起点](../doc/run-command.md#还原-v2-和-v3-的共同起点)从当前源码副本依次撤下[选点 V3](../../select-within-distance/patch/README.md)和计数 V4。第二步同时还原 `rvv_math.hpp`。V2 根据调用规模与字段布局选择读法，V3 只根据布局选择。[规模分流实验](../../../../../doc/topic/sample_consensus/normal-plane/count-within-distance/deferred/size-based-normal-load.md)
+- [V1 起点](../doc/run-command.md#还原-v1-的四个模型头)在上述副本上另行替换 `sac_model_plane` 和 `sac_model_normal_plane` 两组声明与实现。当前 V1 补丁使用 `XYZFields` 和 `NormalFields`，旧提交中的公共头无法提供这套接口。V1 分别读取三个法线分量，并向锐角函数传入向量形式的平面方向。[计数声明](v1/sac_model_normal_plane.h.patch) · [基类点距](v1/sac_model_plane.h.patch) · [计数实现](v1/sac_model_normal_plane.hpp.patch)
+- V2 和 V3 的补丁各自对 `base` 生效。将现行 V1 的结果继续叠加 V2 或 V3 会遇到不同的坐标加载代码。重放版本只还原对应算法，原始样本仍按采集时的实现解读。[点字段补丁](../../../../common/rvv-point-kernel/patch/README.md) · [数学补丁](../../../../common/rvv-math/acos/patch/README.md)
