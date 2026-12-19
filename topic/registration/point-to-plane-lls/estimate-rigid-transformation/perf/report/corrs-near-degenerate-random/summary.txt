@@ -1,0 +1,38 @@
+==============================================================================
+ PointNormal to PointNormal, corrs, near-degenerate-random
+==============================================================================
+
+Context
+  implementation           Shared row blocks with direct indexed retry
+  version                  v6
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 6 rounds, 8 timed and 2 warmup calls per sample
+
+Summary
+  pairs | rounds | auto µs/call | RVV µs/call | auto/RVV |           min..max
+  ------+--------+--------------+-------------+----------+-------------------
+     63 |      6 |      25.7529 |       25.87 | 0.99727x |  0.98501x..1.0026x
+     64 |      6 |      26.0054 |     24.8128 |  1.0491x |   1.0243x..1.0742x
+     65 |      6 |      26.3648 |     26.0419 |  1.0149x |   1.0066x..2.2591x
+    257 |      6 |       95.178 |     87.2691 |  1.0883x |    1.0296x..1.144x
+   1024 |      6 |      393.342 |     377.824 |  1.0493x |   1.0205x..1.0753x
+   4096 |      6 |      2191.11 |     2226.84 | 0.98578x |  0.90112x..1.0628x
+   8192 |      6 |      5846.51 |     7624.11 | 0.76568x |  0.7463x..0.77673x
+  16384 |      6 |        12975 |     17751.9 | 0.73029x | 0.72895x..0.73241x
+
+Note
+  • Both modes time the selected full public overload, including pair
+    extraction and the solve.
+  • The input has unit target normals and known translation. Near-degenerate
+    benches exercise the solve guard.
+  • Cloud/index setup and output checks are outside the timer. The 63-pair
+    case uses the iterator.
+  • Speedups pair ordinary and RVV calls in each round. Ranges show observed
+    extremes.
+  • Maximum absolute matrix error: ordinary 1.66256e-14, RVV 1.66256e-14,
+    limit 1e-05.

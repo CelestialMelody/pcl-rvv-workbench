@@ -1,8 +1,8 @@
-# 从工作台根选择整云点到平面最小二乘的源码、测试和板卡任务。
+# 从工作台根选择点到平面最小二乘的源码、测试和板卡任务。
 # 用 make help TOPIC=registration/point-to-plane-lls/estimate-rigid-transformation 查看入口。
 # 文件说明见 doc/mirror/topic/registration/point-to-plane-lls/estimate-rigid-transformation/Makefile.md。
 TOPIC_DIR := $(ROOT)/topic/$(TOPIC)
-LLS_CURRENT_VERSION := v4
+LLS_CURRENT_VERSION := v6
 TOPIC_VERSION ?= $(LLS_CURRENT_VERSION)
 TOPIC_ADOPTED_PATCH_VERSION ?= $(LLS_CURRENT_VERSION)
 TOPIC_VERSION_OPTIONS := v0 pcl
@@ -27,11 +27,13 @@ ifneq ($(TOPIC_VERSION),v0)
 LLS_FILES += $(COMMON_HEADERS)/pcl/rvv_point_traits.h
 endif
 
-ifneq ($(filter v4 pcl,$(TOPIC_VERSION)),)
+ifneq ($(filter v4 v5 v6 pcl,$(TOPIC_VERSION)),)
 LLS_FILES += $(COMMON_HEADERS)/pcl/rvv_point_load.h $(COMMON_HEADERS)/pcl/impl/rvv_point_load.hpp
 endif
 
-BENCHMARKS := point-normal pointxyz-to-pointnormal pointxyz-to-pointxyzinormal
+LLS_PAIR_VARIANTS := contiguous local random near-degenerate near-degenerate-random
+BENCHMARKS := point-normal pointxyz-to-pointnormal pointxyz-to-pointxyzinormal \
+  $(foreach pairing,corrs source-indices both-indices,$(addprefix $(pairing)-,$(LLS_PAIR_VARIANTS)))
 BENCH ?= pointxyz-to-pointnormal
 ifneq ($(words $(BENCH)),1)
 $(error BENCH must name one of $(BENCHMARKS))
@@ -51,6 +53,13 @@ GTEST_ROOT := $(DEPENDENCY_INSTALL_ROOT)/gtest
 TEST_LIB_DIRS := $(PCL_LIB_DIR) $(foreach dep,gtest boost zlib libpng flann lz4,$(DEPENDENCY_INSTALL_ROOT)/$(dep)/lib)
 TEST_SCAN := $(TEST_ROOT)/bun0.pcd
 PROGRAM_SOURCES := $(sort $(wildcard $(TOPIC_DIR)/test/src/case/*.cpp))
+# 与原生 registration_api 共用公开行为测试。接入前的源码树仍使用本地长度检查。
+LLS_NATIVE_TEST := $(TEST_ROOT)/registration/test_point_to_plane_lls.cpp
+ifneq ($(findstring test_point_to_plane_lls.cpp,$(file <$(TEST_ROOT)/registration/CMakeLists.txt)),)
+PROGRAM_SOURCES += $(LLS_NATIVE_TEST)
+override MODE_FLAGS_compiler-auto-vec += -DLLS_NATIVE_INDEXED_TESTS
+override MODE_FLAGS_rvv += -DLLS_NATIVE_INDEXED_TESTS
+endif
 TOPIC_INCLUDE_DIRS := $(TOPIC_DIR)/test/include $(LLS_INCLUDES) $(TEST_ROOT)/include $(GTEST_ROOT)/include
 TOPIC_REQUIRED_FILES := $(LLS_FILES) $(TEST_SCAN) $(TEST_ROOT)/include/pcl/test/gtest.h \
   $(GTEST_ROOT)/include/gtest/gtest.h $(GTEST_ROOT)/lib/libgtest.so $(GTEST_ROOT)/lib/libgtest_main.so \
@@ -59,6 +68,12 @@ TOPIC_LDLIBS := $(foreach dir,$(TEST_LIB_DIRS),-L$(call sh_quote,$(dir)) -Wl,-rp
   -lgtest_main -lgtest -lpcl_features -lpcl_search -lpcl_io -lpcl_common -pthread -lm
 TOPIC_RUNTIME_LIBRARY_PATH := $(subst $(space),:,$(TEST_LIB_DIRS))
 LLS_IMPLEMENTATION := $(if $(filter pcl,$(TOPIC_VERSION)),$(TOPIC_ADOPTED_PATCH_VERSION),$(TOPIC_VERSION))
+ifneq ($(filter v5 v6,$(LLS_IMPLEMENTATION)),)
+override MODE_FLAGS_rvv += -DLLS_INDEXED_CANDIDATE
+endif
+ifeq ($(LLS_IMPLEMENTATION),v6)
+override MODE_FLAGS_rvv += -DLLS_DIRECT_RETRY
+endif
 ifneq ($(filter v1 v2,$(LLS_IMPLEMENTATION)),)
 override MODE_FLAGS_rvv += -DLLS_EXPECT_FLOAT_ACCUMULATION
 endif
@@ -85,15 +100,16 @@ endif
 endif
 TEST_MODES := $(or $(TEST_MODE),$(BUILD_MODES))
 # 普通模式验证已知变换。旧向量版本仍可显式选择新回归，复现历史偏差。
-ordinary_filter := PointToPlaneLLS.*:PointToPlaneLLSConditioning.*:PointToPlaneLLSAccumulation.*:PointToPlaneLLSProjection.*
-vector_filter := PointToPlaneLLS.*:PointToPlaneLLSRVV.*
-ifneq ($(filter v2 v3 v4,$(LLS_IMPLEMENTATION)),)
+indexed_filter := PointToPlaneLLSIndexed.*:PCL.TransformationEstimationPointToPlaneLLSIndexed
+ordinary_filter := PointToPlaneLLS.*:PointToPlaneLLSConditioning.*:PointToPlaneLLSAccumulation.*:PointToPlaneLLSProjection.*:$(indexed_filter)
+vector_filter := PointToPlaneLLS.*:PointToPlaneLLSRVV.*:$(indexed_filter)
+ifneq ($(filter v2 v3 v4 v5 v6,$(LLS_IMPLEMENTATION)),)
 vector_filter := $(vector_filter):PointToPlaneLLSConditioning.*
 endif
-ifneq ($(filter v3 v4,$(LLS_IMPLEMENTATION)),)
+ifneq ($(filter v3 v4 v5 v6,$(LLS_IMPLEMENTATION)),)
 vector_filter := $(vector_filter):PointToPlaneLLSAccumulation.*
 endif
-ifeq ($(LLS_IMPLEMENTATION),v4)
+ifneq ($(filter v4 v5 v6,$(LLS_IMPLEMENTATION)),)
 vector_filter := $(vector_filter):PointToPlaneLLSProjection.*
 endif
 default_test_filter = $(if $(filter rvv,$(1)),$(vector_filter),$(ordinary_filter))

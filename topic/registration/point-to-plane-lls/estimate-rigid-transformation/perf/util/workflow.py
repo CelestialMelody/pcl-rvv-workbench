@@ -1,4 +1,4 @@
-"""为整云点到平面最小二乘配置共用板卡工作流。
+"""为点到平面最小二乘配置共用板卡工作流。
 
 由主题 perf/mk/board.mk 调用。核对编译来源与矩阵误差，生成配对报告和图。
 文件说明见 doc/mirror/topic/registration/point-to-plane-lls/estimate-rigid-transformation/perf/util/workflow.py.md。
@@ -19,13 +19,18 @@ TITLES = {
     "pointxyz-to-pointnormal": "PointXYZ to PointNormal",
     "pointxyz-to-pointxyzinormal": "PointXYZ to PointXYZINormal",
 }
+for pairing in ("corrs", "source-indices", "both-indices"):
+    for order in ("contiguous", "local", "random", "near-degenerate", "near-degenerate-random"):
+        TITLES[f"{pairing}-{order}"] = f"PointNormal to PointNormal, {pairing}, {order}"
 IMPLEMENTATIONS = {
     "v0": "Ordinary PCL point iterators",
     "v1": "Single-precision block accumulation",
     "v2": "Single-precision blocks with conditioning checks",
     "v3": "Subtract before projection, double-precision accumulation",
     "v4": "Project before subtraction, double-precision accumulation",
-    "pcl": "Whole-cloud LLS from the selected PCL source",
+    "v5": "Indexed block gathering and double-precision reduction",
+    "v6": "Shared row blocks with direct indexed retry",
+    "pcl": "LLS from the selected PCL source",
 }
 METHODS = {"compiler-auto-vec": dict(label="Ordinary C++", color="#46576d", marker="o"),
            "rvv": dict(label="Explicit RVV", color="#0072b2", marker="s")}
@@ -61,20 +66,35 @@ def build_evidence(benchmark, version, args, run):
 
 def check_outputs(rows):
     errors = dict.fromkeys(METHODS, 0.0)
+    input_by_size = {}
+    fields = ("pairing", "order", "source_points", "target_points", "source_type",
+              "target_type", "source_record_bytes", "target_record_bytes", "valid_pairs",
+              "source_repeats", "target_repeats")
     for row in rows:
+        if "pairing" in row:
+            values = {key: row[key] for key in fields}
+            if "geometry" in row:
+                values["geometry"] = row["geometry"]
+            if values["valid_pairs"] != row["points"]:
+                raise ValueError("unexpected number of valid pairs in the performance fixture")
+            if input_by_size.setdefault(str(row["points"]), values) != values:
+                raise ValueError("paired input metadata differs")
         error = row["max_abs_matrix_error"]
         if type(error) not in (int, float) or not 0 <= error <= MATRIX_TOLERANCE:
             raise ValueError(f"matrix check failed for {row['points']} pairs, "
                              f"round {row['round']}, {row['method']}")
         method = row["method"]
         errors[method] = max(errors[method], error)
-    return dict(max_abs_matrix_error=errors)
+    checks = dict(max_abs_matrix_error=errors)
+    if input_by_size:
+        checks["inputs_by_size"] = input_by_size
+    return checks
 
 
 def report_notes():
-    return ("Both modes time the full public whole-cloud overload, including the solve.",
-            "The input is fixed paired ellipsoid data with unit target normals and known translation.",
-            "Setup and output checks are outside the timer. The 63-pair case uses the iterator.",
+    return ("Both modes time the selected full public overload, including pair extraction and the solve.",
+            "The input has unit target normals and known translation. Near-degenerate benches exercise the solve guard.",
+            "Cloud/index setup and output checks are outside the timer. The 63-pair case uses the iterator.",
             "Speedups pair ordinary and RVV calls in each round. Ranges show observed extremes.")
 
 
@@ -158,7 +178,7 @@ def plot(summary, context, run):
     ticks = [(size, f"{size:,}") for size in sizes if size in (64, 257, 4096, 65536, 262144)]
     x_axis = Axis("Point pairs", "log2", ticks=ticks if len(ticks) >= 2 else None)
     board = context["board"]
-    details = Details(f'Whole-cloud LLS, {TITLES[context["benchmark"]]}', context=(
+    details = Details(f'Point-to-plane LLS, {TITLES[context["benchmark"]]}', context=(
         f'{board["model"]} | CPU {board["cpu"]}, VLEN {board["vlen_bits"]} bits | {context["run_id"]}',
         f'{context["rounds"]} paired rounds, {context["warmup"]} warmup and '
         f'{context["iterations"]} timed calls per sample',

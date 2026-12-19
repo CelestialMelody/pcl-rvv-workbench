@@ -1,4 +1,4 @@
-# 整云点到平面最小二乘单项测试
+# 点到平面最小二乘单项测试
 
 - 从工作台根目录运行各单项命令。
 - 默认实现用单精度建行、双精度累加与求解。
@@ -270,4 +270,108 @@ make verify TOPIC=registration/point-to-plane-lls/estimate-rigid-transformation 
 ```bash
 make verify TOPIC=registration/point-to-plane-lls/estimate-rigid-transformation \
   TOPIC_VERSION=v4 TEST_MODE=rvv TEST_FILTER=PointToPlaneLLSProjection.TangentialMotionPreservesRigidTransform
+```
+
+
+## 索引配对重载
+
+选择 `TOPIC_VERSION=v6` 复验已接入的分块取对实现。三个测试分别使用同一逻辑配对，重建独立乱序且大小不等的源云、目标云及索引。重复源点、重复目标点、多对一以及完全重复的点对均按原顺序参与方程。对应表距离放入不同的有限值与 NaN，验证其对该非加权估计器的结果无影响。
+
+- 63、64、65、131 和 8,195 对覆盖分流边界及尾批。有效字段中的五对分别含无效源坐标、目标坐标或目标法线。源法线、目标强度含 NaN 和有限零法线的情况继续进方程。两种 `is_dense` 取值都进行检验。
+- 向量模式检查每个通道的原始索引及七个行字段。64、65、131、8,195 对分别接受 59、60、126、8,190 对。独立双精度计算 21 个系数和 6 个右端项。归一化误差上限与[整云方程用例](#正规方程累加)相同。
+- 矩阵与普通迭代器及已知小转角解对照。另用已知纯平移核对最大点到平面残差，限值 `2e-5`。有间隔的自定义字段须得到正确解。
+- 每种配对均检查空输入、双精度矩阵、两侧双精度字段、非标准布局包装点型、调试损失日志、单精度投影抵消、近退化和建行溢出。受保护求解拒绝时应保留预填矩阵。对有限的近退化方程，默认实现从第一条索引直接重算，对照实现重新构造迭代器。两者的公开结果都须与完整普通路径一致。大坐标相邻数的投影仍按普通实现验收。
+- 在工作台根目录同一终端先设置 `topic` 和 `release`。下列每条验证命令在普通模式、向量模式各通过一项。
+
+```bash
+topic=registration/point-to-plane-lls/estimate-rigid-transformation
+```
+
+```bash
+release='-O3 -DNDEBUG -fPIC -fno-strict-aliasing -std=c++17'
+```
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=v6 CXXFLAGS="$release" \
+  TEST_FILTER=PointToPlaneLLSIndexed.Correspondences
+```
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=v6 CXXFLAGS="$release" \
+  TEST_FILTER=PointToPlaneLLSIndexed.SourceIndices
+```
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=v6 CXXFLAGS="$release" \
+  TEST_FILTER=PointToPlaneLLSIndexed.BothIndices
+```
+
+偏移边界用例将两侧分别设为允许的 32 位记录偏移上限及相邻更大规模，并检查配对条数、向量最大批长。直接调用分流条件提供预期结果，避免分配多 GiB 点云。下列命令仅在向量模式通过一项。
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=v6 CXXFLAGS="$release" TEST_MODE=rvv \
+  TEST_FILTER=PointToPlaneLLSIndexed.OffsetLimitsUseBothOriginalCloudSizes
+```
+
+默认实现的完整 `verify` 还复跑整云历史 63／64／65 对、投影、近退化、字段偏移及扫描回归。独立分流诊断用带跟踪的隔离头运行三种公开入口及性能输入，正式采样使用无跟踪代码。
+
+## 斜法线近退化回归
+
+使用上述 `topic`、`release` 变量。选择 131 对 `PointXYZI → PointXYZRGBNormal`，两列索引独立打乱。已知 z 平移为 1/16。三个重载均须拒绝病态向量解，随后按原始索引重算，与普通矩阵逐项一致，且相对已知解的最大矩阵差小于等于 `1e-4`。启用直接重算的向量模式通过一项。[为何保留保护门槛](../../../../../doc/topic/registration/point-to-plane-lls/estimate-rigid-transformation/deferred/relax-conditioning.md)
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=v6 CXXFLAGS="$release" TEST_MODE=rvv \
+  TEST_FILTER=PointToPlaneLLSIndexed.RetriesObliqueNormalsInPairOrder
+```
+
+## 原生索引回归
+
+PCL 的 `test/registration/test_point_to_plane_lls.cpp` 由注册模块的 `test_registration_api` 和本主题共同编译。四项测试均通过公开接口检查结果。工作台另行验证实际向量分流、内部方程和历史精度差异。以下单项命令从工作台根目录运行，沿用[索引配对重载](#索引配对重载)中的 `topic` 和 `release`，普通模式和向量模式各通过一项。
+
+**重复匹配与无效法线**
+
+六条独立约束各出现 11 次，再加一对无效法线和一对额外的正 y 约束。额外约束把该方向的平均投影提高 $0.1875/12$，所以绕 x 转角为 $1/128$，z 平移为 $1/4+1/128$。对应记录的距离随目标点号变化。三个索引重载的矩阵最大元素误差均须在 `1e-6` 内。
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=pcl CXXFLAGS="$release" \
+  TEST_FILTER=PCL.TransformationEstimationPointToPlaneLLSIndexed
+```
+
+**近退化时保留首尾约束**
+
+67 对中的第一对和最后一对分别给出 y 坐标 $2048+1$ 和 $2048-1$ 的约束。中间有 64 对其他约束和一对目标坐标无穷大的无效输入。漏掉任一端都无法确定绕 x 转动和 z 平移。三个入口须在 `1e-6` 内恢复转角 $1/8192$ 和平移 $-1/4$。
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=pcl CXXFLAGS="$release" \
+  TEST_FILTER=PointToPlaneLLSIndexed.NearlyDependentConstraints
+```
+
+**切向大位移**
+
+末尾两对沿目标切平面移动到 $(2^{25},-2^{25},0)$。法线的 x、y 分量相等，投影应保持为零。三个入口须恢复单位旋转、沿 x 平移 $-1$，矩阵误差在 `1e-6` 内。
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=pcl CXXFLAGS="$release" \
+  TEST_FILTER=PointToPlaneLLSIndexed.TangentialDisplacement
+```
+
+**索引长度不符**
+
+65 个源点号分别与 66 个连续目标点、66 个目标点号配对。两次调用均应报告长度错误，输出矩阵保留预填值 `-7`。
+
+```bash
+make verify TOPIC="$topic" TOPIC_VERSION=pcl CXXFLAGS="$release" \
+  TEST_FILTER=PointToPlaneLLSIndexed.SizeMismatch
+```
+
+**PCL 自带测试目标**
+
+在开启测试、注册模块和 I/O 的 PCL 构建目录中构建原生目标。以下在该目录运行，完整 `registration_api` 包含原整云用例及上述四项。CTest 自动传入测试点云路径。
+
+```bash
+cmake --build . --target test_registration_api
+```
+
+```bash
+ctest --test-dir test -R '^registration_api$' --no-tests=error --output-on-failure -V
 ```

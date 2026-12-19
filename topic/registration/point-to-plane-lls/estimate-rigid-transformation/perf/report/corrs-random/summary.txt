@@ -1,0 +1,39 @@
+==============================================================================
+ PointNormal to PointNormal, corrs, random
+==============================================================================
+
+Context
+  implementation           Indexed block gathering and double-precision reduction
+  version                  v5
+  board                    Milk-V(M1) Jupiter
+  CPU / kernel / VLEN      4 / 6.6.63 / 256 bits
+  governor start/end       performance / performance
+  frequency kHz start/end  1600000 / 1600000
+  compiler                 riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  build flags              -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  sampling                 6 rounds, 6 timed and 2 warmup calls per sample
+
+Summary
+  pairs | rounds | auto µs/call | RVV µs/call | auto/RVV |          min..max
+  ------+--------+--------------+-------------+----------+------------------
+     63 |      6 |      29.6114 |     29.4378 |  1.0021x | 0.99647x..2.7004x
+     64 |      6 |      29.9274 |       8.948 |  3.3348x |  3.1815x..3.3933x
+     65 |      6 |      30.3614 |     10.1493 |  2.9915x |  2.9675x..3.0744x
+    257 |      6 |       109.56 |     28.1428 |   3.919x |  3.8529x..12.522x
+   1024 |      6 |      467.133 |     120.064 |  3.8455x |  3.7251x..3.9915x
+   4096 |      6 |      2606.72 |     658.128 |  3.9769x |  2.2566x..4.5197x
+   8192 |      6 |      6488.44 |     3303.95 |  1.9706x |    1.907x..1.984x
+  16384 |      6 |      14138.6 |     7749.64 |  1.8236x |  1.7969x..1.8454x
+  65536 |      6 |      60441.2 |     34455.5 |  1.7548x |  1.7386x..1.7601x
+
+Note
+  • Both modes time the selected full public overload, including pair
+    extraction and the solve.
+  • The input has unit target normals and known translation. Near-degenerate
+    benches exercise the solve guard.
+  • Cloud/index setup and output checks are outside the timer. The 63-pair
+    case uses the iterator.
+  • Speedups pair ordinary and RVV calls in each round. Ranges show observed
+    extremes.
+  • Maximum absolute matrix error: ordinary 4.24409e-08, RVV 4.25778e-08,
+    limit 1e-05.

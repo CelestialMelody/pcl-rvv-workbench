@@ -1,4 +1,4 @@
-# 由主题 Makefile 读取，构建、检查并反汇编所选点型组合。
+# 由主题 Makefile 读取，构建、检查并反汇编所选点型或配对负载。
 # 文件说明见 doc/mirror/topic/registration/point-to-plane-lls/estimate-rigid-transformation/perf/mk/bench.mk.md。
 PROGRAM_SOURCES := $(TOPIC_DIR)/perf/src/bench_lls.cpp
 TOPIC_BUILD_ROOT := $(TOPIC_BUILD_ROOT)/perf/$(BENCH)

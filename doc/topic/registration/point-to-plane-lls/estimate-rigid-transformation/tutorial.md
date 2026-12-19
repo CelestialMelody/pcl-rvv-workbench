@@ -1,4 +1,4 @@
-# 从逐对累加到整云点到平面最小二乘
+# 整云与索引配对的点到平面最小二乘
 
 ## 两次扫描怎样对齐
 
@@ -27,18 +27,15 @@ ConstCloudIterator<PointTarget> target_it(cloud_tgt);
 estimateRigidTransformation(source_it, target_it, transformation_matrix);
 ```
 
-普通循环逐对检查两侧的三个坐标和目标的三个法线分量。任一字段非有限，就把两个迭代器都推进一位。这样，即使某个源点先遇到 NaN（非数），随后的源点依然与它原有的目标点配对。点云的 `is_dense` 标记不改变这九项检查[^ordinary]。
+普通循环调用 `accumulatePointToPlaneLLSPair`，逐对检查两侧的三个坐标和目标的三个法线分量。任一字段非有限时，助手直接返回，外层循环把两个迭代器都推进一位。这样，即使某个源点先遇到 NaN（非数），随后的源点依然与它原有的目标点配对。点云的 `is_dense` 标记不改变这九项检查[^ordinary]。
 
 ```cpp
 if (!std::isfinite(source_it->x) || !std::isfinite(source_it->y) ||
     !std::isfinite(source_it->z) || !std::isfinite(target_it->x) ||
     !std::isfinite(target_it->y) || !std::isfinite(target_it->z) ||
     !std::isfinite(target_it->normal_x) || !std::isfinite(target_it->normal_y) ||
-    !std::isfinite(target_it->normal_z)) {
-  ++target_it;
-  ++source_it;
-  continue;
-}
+    !std::isfinite(target_it->normal_z))
+  return;
 ```
 
 ## 六条约束如何得到矩阵
@@ -75,7 +72,7 @@ ATA.coeffRef(5) += a * nz;
 
 ## 从算式推导分块向量化
 
-每对点的行系数和外积独立，只要把属于同一个方程元素的贡献相加。RISC-V 向量扩展（RVV）可以让一个通道处理一对点，用掩码把无效通道的系数清零，再按元素归约。$H$ 的 21 项与 $g$ 的 6 项共需 27 个部分和。如果同时保存它们，还需为坐标、法线、行系数和掩码留出寄存器。当前方案按方程元素拆成四组，每块分别读取四次。叉积和投影以单精度计算，再用扩宽乘加将外积和右端贡献加到双精度累加器，块末再用双精度归约[^ordinary]。
+每对点的行系数和外积独立，只要把属于同一个方程元素的贡献相加。RISC-V 向量扩展（RVV）可以让一个通道处理一对点，用掩码把无效通道的系数清零，再按元素归约。$H$ 的 21 项与 $g$ 的 6 项共需 27 个部分和。如果同时保存它们，还需为坐标、法线、行系数和掩码留出寄存器。每块先按配对关系取点、过滤并生成七列。四组累加分别读取这些列，避免重新取点和建行。叉积和投影以单精度计算，再用扩宽乘加将外积和右端贡献加到双精度累加器，块末再用双精度归约[^ordinary]。
 
 ## 在公开入口分流
 
@@ -88,6 +85,29 @@ if (detail::estimatePointToPlaneLLSFullCloudRVV<PointSource, PointTarget, Scalar
 ```
 
 向量函数成功写出矩阵时，公开入口在这里返回。类型、尺寸或方程检查返回 `false` 时，继续执行同一入口中的两个普通整云迭代器。
+
+### 三个索引入口如何找到同一对点
+
+带法线的迭代最近点配准（ICP）默认关闭对称目标。在 `registration/include/pcl/registration/impl/icp.hpp` 中，估计器接收过滤后的对应关系表。普通迭代器先提取两列点号，各复制到自己的索引数组。向量入口按对应记录的步长读两列，距离字段不参与估计。
+
+| 入口 | 源点号 | 目标点及法线点号 |
+| --- | --- | --- |
+| 整云 | `i` | `i` |
+| 对应表 | `corrs[i].index_query` | `corrs[i].index_match` |
+| 源侧索引 | `indices_src[i]` | `i` |
+| 双侧索引 | `indices_src[i]` | `indices_tgt[i]` |
+
+把前面的第一对点分别存到源云下标 5、目标云下标 2。两侧均用本次构建的 `PointNormal` 时，每条记录 48 字节，源起始偏移为 $5×48=240$ 字节，目标为 $2×48=96$ 字节。目标法线从偏移 112 字节读起。若相邻两条匹配的目标号都是 2，两个通道各自使用这条法线，分别贡献一行。
+
+`loadPointToPlaneLLSPairIndices` 读取对应表时使用两条跨步加载指令，读取独立的索引列时使用连续加载。`byte_offsets_u32m2` 将点号乘以相应的记录大小。`indexed_load3_f32m2` 对相邻字段分段收集，字段有间隔时逐个收集。它只激活当前单倍寄存器组能处理的通道数，取低寄存器进入建行。仅源侧有索引时，目标六个字段分为两组三字段，按连续记录步长读入。
+
+调用者提供合法下标。源索引数与连续目标点数不等，或两列索引长度不等时，公开入口先报错并保留矩阵。三个索引重载另要求 32 位索引、实际点型为标准布局且满足浮点对齐。两侧原云分别检查字节偏移上限。启用调试损失日志时沿用普通迭代器。[索引重载单项测试](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#索引配对重载)
+
+### 哪些点型可以使用向量路径
+
+选择依据是注册字段和内存布局。源点要提供单精度 XYZ，目标点还要提供单精度法线。坐标可以有间隔，实际字段偏移须符合浮点对齐要求。索引路径另查实际点型是否符合标准布局和对齐，要求 32 位点号。两侧点型可以不同，强度、颜色等额外字段不参与方程。普通估计器对目标点还要求具名法线和 `normal[0..2]` 含义一致。
+
+以 131 对输入验证了 `PointXYZI → PointXYZRGBNormal`、`PointXYZRGB → PointXYZINormal`、`PointXYZRGBA → PointNormal` 的四个公开入口。性能图的点型标识对应当次测量样本。对自定义点，先依据 [字段布局测试](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#字段偏移)核对登记的类型和偏移，再结合实际规模、输出标量、方程和调试条件判断分流。
 
 ## 按字段加载并形成一批行
 
@@ -115,7 +135,7 @@ if (detail::estimatePointToPlaneLLSFullCloudRVV<PointSource, PointTarget, Scalar
       target_base + i * sizeof(PointTarget), vl, dx, dy, dz);
 ```
 
-`rvv_point_traits.h` 提供布局和偏移，`rvv_point_load.h` 声明的公共函数按偏移选择读法。三个坐标按顺序相邻时，函数从 x 开始分段读取。自定义点型若在 x 和 y 之间插入一个字段，函数会按三个偏移分别读取该侧坐标。另一侧仍按自己的布局选择。目标法线始终按三个注册偏移分开读。[字段偏移测试](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#字段偏移)
+`rvv_point_traits.h` 提供布局和偏移，`rvv_point_load.h` 声明的公共函数按偏移选择读法。三个坐标按顺序相邻时，函数从 x 开始分段读取。自定义点型若在 x 和 y 之间插入一个字段，函数会按三个偏移分别读取该侧坐标。另一侧仍按自己的布局选择。整云目标法线按三个注册偏移分开读。[字段偏移测试](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#字段偏移)
 
 这里选单倍寄存器组 `m1`，因为 256 位寄存器可以装 8 个单精度数，后续扩宽乘加使用两倍寄存器组 `m2`，也能装下同一批的 8 个双精度数。最后一批只处理剩余的点对。[公共加载的布局选择](../../../common/rvv-point-kernel/tutorial.md#按后续计算选择-m1-或-m2)
 
@@ -143,9 +163,47 @@ d = __riscv_vfnmsac_vv_f32m1(d, nz, sz, vl);
 
 把 $2^{25}$ 换成相邻的 $2^{25}+4$，第一个乘积的舍入会留下残差。两条路径都得到约 $-0.953137$ 的 x 平移，与已知的 $-1$ 有差距。测试分别核对与普通迭代器的兼容性和几何误差。若需要在这种尺度恢复微小运动，可以把建行也扩宽到双精度。[建行精度取舍](deferred/row-precision.md)
 
+## 一块点对的计算结果存在哪里
+
+`PointToPlaneLLSRowBlock` 用七个数组保存本块的行系数。同一个下标对应同一对点。前三列 `a, b, c` 保存叉积，`d` 保存投影残差，`nx, ny, nz` 保存目标法线。每列最多 64 个单精度数，共 $64 × 7 × 4 = 1,792$ 字节[^ordinary]。
+
+```cpp
+struct PointToPlaneLLSRowBlock {
+  static constexpr std::size_t max_rows = 64;
+  float a[max_rows], b[max_rows], c[max_rows], d[max_rows];
+  float nx[max_rows], ny[max_rows], nz[max_rows];
+};
+```
+
+`accumulatePointToPlaneLLSBlocks` 在外层循环之前声明局部变量 `PointToPlaneLLSRowBlock rows;`。下面的 `load_rows` 从第 `begin + i` 对开始取点、建行并清零无效通道。`vcpop` 统计本批有效点对。七条 `vse32` 指令把向量中的值写入各列，再将块内位置 `i` 推进本批实际处理的点对数 `vl`。
+
+```cpp
+load_rows(begin + i, vl, a, b, c, d, nx, ny, nz, keep);
+eq.accepted_points += __riscv_vcpop_m_b32(keep, vl);
+__riscv_vse32_v_f32m1(rows.a + i, a, vl);
+__riscv_vse32_v_f32m1(rows.b + i, b, vl);
+__riscv_vse32_v_f32m1(rows.c + i, c, vl);
+__riscv_vse32_v_f32m1(rows.d + i, d, vl);
+__riscv_vse32_v_f32m1(rows.nx + i, nx, vl);
+__riscv_vse32_v_f32m1(rows.ny + i, ny, vl);
+__riscv_vse32_v_f32m1(rows.nz + i, nz, vl);
+i += vl;
+```
+
+以第一对点为例，`rows.a[0]` 为 1，`rows.d[0]` 为 1/4，`rows.nz[0]` 为 1。若本批处理 8 对，`rows.a + i` 在首批指向第 0 项，写入第 0–7 项。下一批从第 8 项开始写。第一块的四组累加全部完成后，下一块从数组下标 0 开始复用空间。67 对输入的第二块只写、只读前 3 项。
+
 ## 四组怎样累计这条点对
 
-四次读取的是同一块点对。只有 A 组用 `vcpop` 计算通过掩码的通道数，避免把有效点重复统计。每组保存本组需要的向量部分和。以第一对为例，A 组在 `aa`、`anz` 和 `ad` 中分别保留 1、1、$1/4$ 的贡献。N 组的 `nznz` 与 `nzd` 分别获得 1 和 $1/4$。这正是普通循环更新的方程元素[^ordinary]。
+四个函数依次接收同一个 `rows` 和本块实际行数 `count`。各组从数组加载需要的列，省去了再次读取原云和重复计算叉积、投影的工作。
+
+```cpp
+accumulatePointToPlaneLLSBlockGroupA(rows, count, eq);
+accumulatePointToPlaneLLSBlockGroupB(rows, count, eq);
+accumulatePointToPlaneLLSBlockGroupC(rows, count, eq);
+accumulatePointToPlaneLLSBlockGroupN(rows, count, eq);
+```
+
+在 `accumulatePointToPlaneLLSBlockGroupA` 中，`const auto a = __riscv_vle32_v_f32m1(rows.a + i, vl);` 把刚才存下的叉积第一列读回向量。以第一对为例，A 组在 `aa`、`anz` 和 `ad` 中分别保留 1、1、$1/4$ 的贡献。N 组的 `nznz` 与 `nzd` 分别获得 1 和 $1/4$。这正是普通循环更新的方程元素[^ordinary]。
 
 | 累加组 | 系数矩阵 $H$ 的项 | 右端向量 $g$ 的项 |
 | --- | --- | --- |
@@ -155,13 +213,12 @@ d = __riscv_vfnmsac_vv_f32m1(d, nz, sz, vl);
 | N | 三个法线分量相乘得到第 3–5 列的六项 | `nxd, nyd, nzd` → $g_3,g_4,g_5$ |
 
 ```cpp
-eq.accepted_points += __riscv_vcpop_m_b32(keep, vl);
 aa = __riscv_vfwmacc_vv_f64m2_tu(aa, a, a, vl);
 ab = __riscv_vfwmacc_vv_f64m2_tu(ab, a, b, vl);
 ac = __riscv_vfwmacc_vv_f64m2_tu(ac, a, c, vl);
 ```
 
-`aa` 在首批累加后为 `[1,0,1,0,0,0,0,1]`。第二项对应被排除的点对。每批用当前的 `vl`（有效向量长度）推进 $i$。`vfwmacc` 把单精度行系数的乘积直接累加到双精度通道，`_tu` 保留本批有效长度之外的部分和。双精度累加器占用两倍寄存器以保持相同通道数。一个块最多包含 8 倍最大向量长度。在 256 位配置中每批最多 8 对，67 对分为 64 和 3 两块。每组末尾用 `vfredosum` 按通道顺序归约出双精度块和。第一块已有所有产生非零 `aa` 的行，`eq.ata.coeffRef(0)` 得到 22。第二块补齐其余法线方向的贡献[^ordinary]<sup>,</sup>[^six-pairs]。
+`aa` 在首批累加后为 `[1,0,1,0,0,0,0,1]`。第二项对应被排除的点对。每批用当前的 `vl`（有效向量长度）推进 $i$。`vfwmacc` 把单精度行系数的乘积直接累加到双精度通道，`_tu` 保留本批有效长度之外的部分和。双精度累加器占用两倍寄存器以保持相同通道数。一个块最多包含 64 对。在 256 位配置中每批最多 8 对，67 对分为 64 和 3 两块。每组末尾用 `vfredosum` 按通道顺序归约出双精度块和。第一块已有所有产生非零 `aa` 的行，`eq.ata.coeffRef(0)` 得到 22。第二块补齐其余法线方向的贡献[^ordinary]<sup>,</sup>[^six-pairs]。
 
 ```cpp
 eq.ata.coeffRef(0) += reducePointToPlaneLLSSumF64M2(aa, vlmax);
@@ -204,17 +261,32 @@ r=(1,0,0,0,0,1)ᵀ，d=1/4
 检查有限性 → 缩放并检查方程条件 → 求解 → 写出沿 z 轴平移 1/4 的矩阵
 ```
 
+## 索引求解被拒绝时怎样重算
+
+三个索引重载会先尝试建立向量方程。若方程有限，但对角线、分解、条件数或候选矩阵没有通过检查，`estimatePointToPlaneLLSIndexedRVV` 会从第一对开始重算。函数返回 `true` 表示矩阵已经写出，包括成功的向量求解和直接重算两条路径。
+
+```cpp
+if (!trySolvePointToPlaneLLSNormalEquation(eq, transformation_matrix))
+  retryPointToPlaneLLSIndexed<IndexedTarget>(
+      cloud_src, cloud_tgt, pairs, indices_tgt, transformation_matrix);
+return true;
+```
+
+例如，配对表中的第一条为 `(5, 2)`，第二条为 `(1, 2)`。直接重算使用新的零方程，依次将源点 5、1 和目标点 2 配对。两次读取都会检查九个字段。两个点对分别累加，目标点 2 重复贡献。用普通迭代器时需要先提取和复制点号列，直接重算从原记录取得两个点的地址。两条路径共用 `accumulatePointToPlaneLLSPair` 和 `solvePointToPlaneLLSOrdinary`，保持普通表达式、累加次序和求逆方式。
+
+若连向量建方程的条件都不满足，例如矩阵标量为 `double`、索引宽度不符、方程含非有限项或调试损失日志开启，公开索引重载仍调用普通迭代器。整云也保留原有迭代器回退。近退化保护的阈值和放宽它的风险见[斜法线反例](deferred/relax-conditioning.md)。
+
 ## 从运行用例复核
 
 `SolvesSixIndependentConstraints` 逐项断言 66 个有效点、$22I_6$、右端末项 $5.5$ 和公开矩阵。含九类非有限字段的用例再核对混合输入的有效点数。向量累加用例以独立双精度行外积核对 27 项，矩阵用例则用已知小转角和平移以及 PCL 实际扫描检查公开结果。另有用例核对小尺度乘积、两个近退化方程和相反大坐标下的公开矩阵。[六条约束](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#六条独立约束) · [有效点对](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#有效点对) · [正规方程累加](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#正规方程累加) · [刚体变换矩阵](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#刚体变换矩阵) · [方程溢出回退](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/test-command.md#方程溢出回退)
 
-性能程序用已配对的椭球点和已知平移。一次计时调用从整云公开入口开始，包含过滤、累加、求解与矩阵写出。点云生成和输出检查在计时区间外。[性能命令](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/run-command.md#检查性能程序) · [成果报告](report.md)
+性能程序用已配对的椭球点和已知平移。一次计时调用从选定公开入口开始，包含取对、过滤、建行、累加、求解及需要时的完整重算。点云生成和输出检查在计时区间外。[性能命令](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/run-command.md#检查性能程序) · [成果报告](report.md)
 
 ## 参考资料
 
 [^pcl-api]: [PCL 公开重载与参数](https://pointclouds.org/documentation/classpcl_1_1registration_1_1_transformation_estimation_point_to_plane_l_l_s.html)
 
-[^ordinary]: [普通实现的源码位置与当前整云向量实现](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/patch/README.md)
+[^ordinary]: [普通实现的源码位置与当前四个向量入口](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/patch/README.md)
 
 [^six-pairs]: [六条可手算约束的真实用例](../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/test/src/case/test_six_constraints.cpp)
 

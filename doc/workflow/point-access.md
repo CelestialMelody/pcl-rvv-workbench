@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | [整云矩阵变换](../topic/common/transforms/transform-point-cloud/tutorial.md#选择实现和批长) | 变换 `data[0..2]`，非稠密时先检查 XYZ | 直接分段读写对齐的 `float data[4]`，保持独立的 XYZ 成员 |
 | [球模型计数](../topic/sample_consensus/sphere/count-within-distance/tutorial.md#当前-rvv-的入口检查) | `getVector3fMap()` | 按注册 XYZ 偏移读取 |
-| [点到平面最小二乘](../topic/registration/point-to-plane-lls/estimate-rigid-transformation/tutorial.md#按字段加载并形成一批行) | 检查具名法线分量，建行用 `normal[0..2]` | 源和目标 XYZ 分别调用 `strided_load3_f32m1`，法线按注册偏移逐字段读取 |
+| [点到平面最小二乘](../topic/registration/point-to-plane-lls/estimate-rigid-transformation/tutorial.md#按字段加载并形成一批行) | 检查具名法线分量，建行用 `normal[0..2]` | 整云 XYZ 跨步读，法线逐字段读。索引侧按点号收集，源侧索引的连续目标用跨步三字段加载 |
 
 例如，半径为 1、阈值为 0.01 的原点球会接受坐标 `(1, 0, 0)`，排除 `(2, 0, 0)`。
 

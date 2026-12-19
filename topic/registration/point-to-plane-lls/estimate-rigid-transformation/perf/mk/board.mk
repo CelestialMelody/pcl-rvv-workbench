@@ -1,4 +1,4 @@
-# 从工作台根采集板卡样本，按版本和点型组合回看报告。
+# 从工作台根采集板卡样本，按版本和配对负载回看报告。
 # 文件说明见 doc/mirror/topic/registration/point-to-plane-lls/estimate-rigid-transformation/perf/mk/board.mk.md。
 include $(TOPIC_DIR)/perf/config/sampling.mk
 
