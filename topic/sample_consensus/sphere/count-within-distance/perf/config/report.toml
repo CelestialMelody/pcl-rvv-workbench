@@ -1,0 +1,75 @@
+# 常规报告、取点与分组研究的标题和显示列。make report、access-report、lmul-report 重新读取。
+# 说明见 doc/mirror/topic/sample_consensus/sphere/count-within-distance/perf/config/report.toml.md。
+notes = [
+  "Timing covers the public sphere count on PointXYZ. Cloud creation, reference checks and warmup are excluded.",
+  "Each speedup uses ordinary C++ and the candidate in the same round. Ranges show observed extremes."
+]
+
+[title]
+count = "Sphere inlier count"
+access = "Indexed XYZ loads at fixed m2"
+lmul = "Register grouping for indexed XYZ segments"
+
+[method]
+v1 = "RVV, float threshold"
+v2 = "RVV, double bounds"
+v3 = "RVV, checked inputs"
+v4 = "RVV, field-wise XYZ, z-y-x order"
+v5 = "RVV, segmented XYZ"
+pcl = "RVV, PCL source"
+segmented = "RVV, PCL segmented XYZ"
+
+[order]
+ascending = "Ascending"
+local_swap = "Local swap"
+shuffled = "Shuffled"
+tail = "Swap / tails"
+random = "Shuffle / extra"
+
+[conditions]
+source = "Source"
+order = "Workload"
+count = "The first two IDs in each block of four are swapped. Five warmup calls per sample in the archived batches."
+access = "Fixed m2. The last two series are separate boundary and random-order checks."
+lmul = "One stored result per call. Both candidates use indexed XYZ segment loads."
+history = "Jupiter CPU 4, VLEN 256, GCC 16.1.1, -O3, rv64gcv_zvl256b"
+replay = "Workbench replay"
+pair = "In the time table the last ratio compares the two RVV methods. Above one favors the denominator."
+
+[summary]
+title = "Summary"
+columns = ["indices", "inliers", "rounds", "C++ µs/call", "RVV µs/call", "C++ ÷ RVV", "min..max"]
+
+[detail]
+title = "Paired rounds"
+columns = ["indices", "round", "C++ µs/call", "RVV µs/call", "C++ ÷ RVV"]
+
+[access]
+title = "Median time per call and paired ratios"
+columns = ["order", "indices", "C++ µs", "fields µs", "segment µs", "C++ ÷ fields", "C++ ÷ segment", "fields/segment"]
+
+[lmul]
+title = "Median time per call and paired ratios"
+columns = ["order", "indices", "C++ µs", "m2 µs", "m1 µs", "C++ ÷ m2", "C++ ÷ m1", "m2/m1"]
+
+[plan]
+title = "Sampling and observed speedup ranges"
+columns = ["order", "indices", "inliers", "rounds", "timed", "warmup", "C++ ÷ {first}", "C++ ÷ {second}"]
+
+[rounds]
+title = "Individual rounds"
+columns = ["order", "indices", "round", "C++ µs", "{first} µs", "{second} µs", "C++ ÷ {first}", "C++ ÷ {second}", "{first}/{second}"]
+
+[history]
+title = "Independent two-program batches"
+columns = ["implementation", "indices", "rounds", "timed", "C++ µs", "RVV µs", "C++ ÷ RVV", "min..max"]
+
+[batch]
+float = "Float threshold"
+double = "Double bounds"
+checked = "Layout checks"
+fields = "Fields, z-y-x"
+direct-fields-30 = "PCL fields (30)"
+direct-fields-200 = "PCL fields (200)"
+segment = "PCL segments"
+tail = "Float threshold tails"

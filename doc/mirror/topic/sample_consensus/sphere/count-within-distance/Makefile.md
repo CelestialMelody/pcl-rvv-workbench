@@ -13,4 +13,8 @@
 - 单独指定这条原生回归用例时只运行 RVV 程序，普通基线没有该程序。
 - `perf-check`、`perf-asm` 和板卡目标转发到性能构建。
 
+显式的 `SPHERE_LMUL` 限于 V5。默认 m2 仍读原 V5 补丁。m1 追加分组补丁、两个 common 文件与副本头搜索目录，构建和日志根都多一层 m1。单组 m1 不能进入普通的双程序采集和发布目标。
+
+研究头位于 perf/include，采集和离线生成分别由 board.mk 和 lmul.mk 分发。[两份展示配置](../../../../../../topic/sample_consensus/sphere/count-within-distance/doc/run-command.md#修改展示配置)由三套报告共同使用。
+
 [原文件](../../../../../../topic/sample_consensus/sphere/count-within-distance/Makefile) · [复跑命令](../../../../../../topic/sample_consensus/sphere/count-within-distance/doc/run-command.md) · [源码教程](../../../../../topic/sample_consensus/sphere/count-within-distance/tutorial.md)

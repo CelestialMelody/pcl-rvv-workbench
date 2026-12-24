@@ -6,6 +6,10 @@
 
 #include <perf/timer.hpp>
 
+#ifdef SPHERE_STUDY
+#include "xyz_index_input.hpp"
+#endif
+
 #if defined(XYZ_SPHERE_POINT_TYPE)
 #include "xyz_data.hpp"
 #define XYZ_SPHERE_STRING_IMPL(value) #value
@@ -47,6 +51,8 @@ constexpr std::string_view method = "field-wise";
 #else
 constexpr std::string_view method = "segment";
 #endif
+#elif defined(SPHERE_M1) && defined(__RVV10__)
+constexpr std::string_view method = "rvv-m1";
 #elif defined(__RVV10__)
 constexpr std::string_view method = "rvv";
 #else
@@ -121,6 +127,15 @@ struct Input {
     coefficients << center_x, center_y, center_z, radius;
   }
 
+#ifdef SPHERE_STUDY
+  Input(std::size_t points, xyz_bench::IndexOrder order)
+  : Input(points)
+  {
+    const auto ids = xyz_bench::make_point_indices(points, order);
+    model.setIndices(pcl::Indices(ids.begin(), ids.end()));
+  }
+#endif
+
   std::size_t call() const { return sphere_count_call(model, coefficients, threshold); }
 
   void require_count(std::size_t count) const
@@ -192,12 +207,36 @@ measure(std::size_t points, std::size_t iterations, std::size_t round, std::size
   std::cout << "}\n";
 }
 
+#ifdef SPHERE_STUDY
+#include "lmul.hpp"
+#endif
+
 } // namespace
 
 int
 main(int argc, char** argv)
 try {
   const std::string_view option = argc > 1 ? argv[1] : "";
+#ifdef SPHERE_STUDY
+  if (argc == 3 && option == "--study-check") {
+    if (argv[2] != std::string_view(study::variant))
+      throw std::invalid_argument("unexpected study binary");
+    checked_vlen();
+    for (auto n : {65536u, 1024u, 1048576u})
+      for (auto order : {"local_swap", "ascending", "shuffled"})
+        study::run(order, n);
+    return std::cout.good() ? 0 : 1;
+  }
+  if (argc == 7 && option == "--study") {
+    checked_vlen();
+    const auto iterations = parse_count(argv[4]);
+    const auto round = parse_count(argv[5]);
+    if (!iterations || !round)
+      throw std::invalid_argument("expected positive iterations and round");
+    study::run(argv[2], parse_count(argv[3]), iterations, round, parse_count(argv[6]));
+    return std::cout.good() ? 0 : 1;
+  }
+#endif
   if (argc == 2 && option == "--check") {
     for (const auto points : {1u, 15u, 16u, 17u, 65u, 8192u}) {
       const Input input(points);

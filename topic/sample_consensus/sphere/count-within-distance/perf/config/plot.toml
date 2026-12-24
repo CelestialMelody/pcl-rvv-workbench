@@ -1,0 +1,62 @@
+# 三项测量共用的样式、时间换算和详版说明。make plot、access-plot、lmul-plot 重新读取。
+# 说明见 doc/mirror/topic/sample_consensus/sphere/count-within-distance/perf/config/plot.toml.md。
+[style]
+marker_size = 2.8
+line_width = 1.05
+
+[series.compiler-auto-vec]
+label = "Ordinary C++"
+color = "#46576d"
+marker = "o"
+
+[series.rvv]
+label = "{implementation}"
+color = "#0072b2"
+marker = "s"
+
+[series.fields]
+label = "Field-wise XYZ, m2"
+color = "#b84e10"
+marker = "^"
+
+[series.segment]
+label = "Segmented XYZ, m2"
+color = "#0072b2"
+marker = "s"
+
+[series.m2]
+label = "Segmented XYZ, m2"
+color = "#0072b2"
+marker = "s"
+
+[series.m1]
+label = "Segmented XYZ, m1"
+color = "#aa3e17"
+marker = "o"
+
+[axes]
+x_label = "Input indices"
+latency_label = "Time ({unit}/call)"
+time_unit = "us"
+latency_scale = "log2"
+speedup_label = "Paired speedup (ordinary / RVV)"
+speedup_scale = "linear"
+group_label = "Index count and order"
+local_swap = "Swap"
+ascending = "Asc."
+shuffled = "Mix"
+
+[detail]
+notes = ["Points: medians. Error bars: observed minimum and maximum."]
+
+[detail.count]
+title = "Sphere inlier count"
+context = ["{board} | {run_id}", "{rounds} paired rounds, {iterations} timed calls per sample"]
+
+[detail.access]
+title = "Indexed XYZ loads: {order}"
+context = ["{source}", "Nine paired rounds, 32 timed calls per sample, five warmup calls."]
+
+[detail.lmul]
+title = "Indexed XYZ segments: register grouping"
+context = ["{source}", "Six paired rounds per input. Swap: local swaps. Asc.: ascending. Mix: shuffled."]

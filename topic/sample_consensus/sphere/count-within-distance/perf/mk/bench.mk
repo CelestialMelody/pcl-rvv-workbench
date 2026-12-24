@@ -2,6 +2,23 @@
 # 说明见 doc/mirror/topic/sample_consensus/sphere/count-within-distance/perf/mk/bench.mk.md。
 PROGRAM_SOURCES := $(TOPIC_DIR)/perf/src/bench_sphere_count.cpp \
   $(PCL_SOURCE_ROOT)/sample_consensus/src/sac_model_sphere.cpp
+ifeq ($(SPHERE_LMUL),m1)
+override MODE_FLAGS_rvv += -DSPHERE_M1
+endif
+ifneq ($(filter study-check,$(MAKECMDGOALS)),)
+ifneq ($(TOPIC_VERSION),v5)
+$(error study-check requires V5)
+endif
+TOPIC_BUILD_ROOT := $(TOPIC_BUILD_ROOT)/study
+TOPIC_LOG_ROOT := $(TOPIC_LOG_ROOT)/study
+SPHERE_INCLUDES += $(TOPIC_DIR)/perf/include $(ROOT)/topic/common/rvv-point-kernel/perf/include
+override MODE_FLAGS_rvv += -DSPHERE_STUDY
+override MODE_FLAGS_compiler-auto-vec += -DSPHERE_STUDY
+.PHONY: study-check
+study-check: verify asm
+	$(call run_program,compiler-auto-vec,study,--study-check plain)
+	$(call run_program,rvv,study,--study-check $(SPHERE_LMUL))
+endif
 TOPIC_BUILD_ROOT := $(TOPIC_BUILD_ROOT)/perf/count
 TOPIC_LOG_ROOT := $(or $(SPHERE_BOARD_BUILD_LOG),$(TOPIC_LOG_ROOT)/perf/count)
 TOPIC_INCLUDE_DIRS := $(ROOT)/util/lib/cpp $(SPHERE_INCLUDES)
@@ -36,7 +53,7 @@ define dump_sphere_count
   env PYTHONPATH=$(call sh_quote,$(ROOT))$${PYTHONPATH:+:"$$PYTHONPATH"} \
   $(call sh_quote,$(PYTHON_EXECUTABLE)) -B $(call sh_quote,$(TOPIC_DIR)/perf/util/inspect_binary.py) \
   $(call sh_quote,$(NM_EXECUTABLE)) $(call sh_quote,$(OBJDUMP_EXECUTABLE)) $(1) $(call sh_quote,$(call binary,$(1))) \
-  --indexed-load $(SPHERE_INDEXED_LOAD)
+  --indexed-load $(SPHERE_INDEXED_LOAD) $(if $(filter v5,$(TOPIC_VERSION)),--lmul $(SPHERE_LMUL))
 endef
 
 asm: build check-asm-tools

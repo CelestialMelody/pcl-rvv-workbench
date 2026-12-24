@@ -9,7 +9,7 @@ board_store = --root $(call sh_quote,$(board_log_root))
 board_plan = --sizes $(call sh_quote,$(BOARD_SIZES)) --rounds $(call sh_quote,$(BOARD_ROUNDS)) \
   --iterations $(call sh_quote,$(BOARD_ITERATIONS)) --warmup $(call sh_quote,$(BOARD_WARMUP))
 board_connection = --target $(call sh_quote,$(BOARD_TARGET)) --cpu $(call sh_quote,$(BOARD_CPU))
-board_use = $(if $(strip $(REQUESTED_RUN_ID)),--run-id $(call sh_quote,$(REQUESTED_RUN_ID)))
+board_use = $(call board_replay,TOPIC_VERSION,$(SPHERE_CURRENT_VERSION) pcl)
 board_build_root = $(call root_path,$(BUILD_ROOT))/board/$(RUN_ID)
 board_build_log = $(board_log_root)/$(RUN_ID)/board/build
 board_library = $(PCL_LIB_DIR)/libpcl_common.so.1.15
@@ -31,8 +31,7 @@ board-benchmark: check-paired-version
 	  --pcl $(call sh_quote,$(PCL_SOURCE_ROOT)) --library $(call sh_quote,$(board_library)) $(PREVIEW_OPTION)
 
 report report-detail plot print-run-id print-run-dir:
-	@$(board_cmd) $@ $(board_store) $(board_use) $(PREVIEW_OPTION) \
-	  $(if $(filter $(SPHERE_CURRENT_VERSION) pcl,$(TOPIC_VERSION)),$(PUBLISH_REPORT_OPTION))
+	@$(board_cmd) $@ $(board_store) $(board_use) $(PREVIEW_OPTION) $(PUBLISH_REPORT_OPTION)
 
 plot: export MPLCONFIGDIR ?= $(ROOT)/build/cache/matplotlib
 # 导出元数据使用固定日期，实际运行时间随批次记录保存。

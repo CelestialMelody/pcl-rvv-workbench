@@ -14,24 +14,24 @@ Context
   sampling                 6 rounds, 200 timed and 5 warmup calls per sample
 
 Summary
-  indices | inliers | rounds | auto µs/call | RVV µs/call | auto/RVV |         min..max
-  --------+---------+--------+--------------+-------------+----------+-----------------
-        8 |       8 |      6 |     0.338545 |    0.227397 |  1.4915x | 1.4542x..1.5051x
-       15 |      15 |      6 |     0.501672 |    0.226147 |  2.2193x | 2.2044x..2.2365x
-       16 |      16 |      6 |      0.52313 |    0.227502 |  2.3017x | 2.2931x..2.3567x
-       17 |      17 |      6 |     0.547608 |    0.302503 |  1.8143x | 1.7907x..1.8285x
-       64 |      64 |      6 |      1.65241 |    0.444692 |  3.7158x | 3.7012x..4.2674x
-      256 |     256 |      6 |      6.08912 |     1.31928 |  4.6278x | 2.3126x..5.4229x
-     1024 |     264 |      6 |      22.3057 |     4.93275 |  4.5424x | 3.5554x..4.7678x
-     8192 |    1660 |      6 |      183.824 |      44.717 |  4.1365x | 4.0748x..4.2419x
-    65536 |   13280 |      6 |      1485.37 |     362.572 |  4.0608x |  4.048x..4.1661x
-   262144 |   53120 |      6 |      5884.04 |     1439.29 |  4.0879x | 4.0817x..4.0954x
-  1000000 |  202784 |      6 |      22453.6 |     5495.24 |  4.0861x | 4.0787x..4.0954x
+  indices | inliers | rounds | C++ µs/call | RVV µs/call | C++ ÷ RVV |         min..max
+  --------+---------+--------+-------------+-------------+-----------+-----------------
+        8 |       8 |      6 |    0.338545 |    0.227397 |   1.4915x | 1.4542x..1.5051x
+       15 |      15 |      6 |    0.501672 |    0.226147 |   2.2193x | 2.2044x..2.2365x
+       16 |      16 |      6 |     0.52313 |    0.227502 |   2.3017x | 2.2931x..2.3567x
+       17 |      17 |      6 |    0.547608 |    0.302503 |   1.8143x | 1.7907x..1.8285x
+       64 |      64 |      6 |     1.65241 |    0.444692 |   3.7158x | 3.7012x..4.2674x
+      256 |     256 |      6 |     6.08912 |     1.31928 |   4.6278x | 2.3126x..5.4229x
+     1024 |     264 |      6 |     22.3057 |     4.93275 |   4.5424x | 3.5554x..4.7678x
+     8192 |    1660 |      6 |     183.824 |      44.717 |   4.1365x | 4.0748x..4.2419x
+    65536 |   13280 |      6 |     1485.37 |     362.572 |   4.0608x |  4.048x..4.1661x
+   262144 |   53120 |      6 |     5884.04 |     1439.29 |   4.0879x | 4.0817x..4.0954x
+  1000000 |  202784 |      6 |     22453.6 |     5495.24 |   4.0861x | 4.0787x..4.0954x
 
 Note
-  • The public count call scans the given PointXYZ indices. Adjacent pairs are
-    swapped every four indices.
-  • Cloud and index creation, radial reference, warmup and result checks are
-    outside the timer.
-  • Speedups pair the ordinary and RVV calls within each round. Ranges show
-    observed extremes.
+  • Timing covers the public sphere count on PointXYZ. Cloud creation,
+    reference checks and warmup are excluded.
+  • Each speedup uses ordinary C++ and the candidate in the same round. Ranges
+    show observed extremes.
+  • The first two IDs in each block of four are swapped. Five warmup calls per
+    sample in the archived batches.

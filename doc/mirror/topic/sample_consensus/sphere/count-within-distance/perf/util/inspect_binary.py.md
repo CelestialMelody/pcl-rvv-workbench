@@ -7,4 +7,6 @@
 - 两种读法都检查索引加载、两端的闭区间比较、掩码求交和统计指令。
 - 观察普通模式的热点指令可核对是否发生自动向量化。
 
+V5 传入 `--lmul m1` 或 `--lmul m2`。在包含分段加载的函数内沿反汇编顺序查找最近的向量配置，加载和后续掩码计数都须匹配 e32 及指定分组。这项静态检查不代替动态路径核实。
+
 [原文件](../../../../../../../../topic/sample_consensus/sphere/count-within-distance/perf/util/inspect_binary.py) · [复跑命令](../../../../../../../../topic/sample_consensus/sphere/count-within-distance/doc/run-command.md) · [源码教程](../../../../../../../topic/sample_consensus/sphere/count-within-distance/tutorial.md)

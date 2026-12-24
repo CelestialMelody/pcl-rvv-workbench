@@ -29,6 +29,13 @@ check_indexed_subset()
   const Eigen::Vector4f coefficients(1, -2, 0.5f, 2);
   pcl::SampleConsensusModelSphere<PointT> model(cloud, ordered);
   EXPECT_EQ(17u, model.countWithinDistance(coefficients, 0.25));
+  // 只有最后一个点在内界上。跨过 m1 和 m2 的批长时，漏读尾项会返回 0。
+  for (int n : {7, 8, 9, 15, 16, 17}) {
+    pcl::Indices tail(n, 4);
+    tail.back() = 0;
+    model.setIndices(tail);
+    EXPECT_EQ(1u, model.countWithinDistance(coefficients, 0.25)) << n;
+  }
   model.setIndices(permuted);
   EXPECT_EQ(17u, model.countWithinDistance(coefficients, 0.25));
   permuted.push_back(0);

@@ -1,0 +1,212 @@
+--- a/common/include/pcl/impl/rvv_point_load.hpp
++++ b/common/include/pcl/impl/rvv_point_load.hpp
+@@ -177,6 +177,83 @@
+   }
+ }
+
++template <typename T, std::size_t kFieldOffsetBytes>
++inline vfloat32m1_t
++gather_load_f32m1(const std::uint8_t* base_u8,
++                  vuint32m1_t v_off_bytes,
++                  const std::size_t vl)
++{
++  static_assert(std::is_standard_layout_v<T>,
++                "T must be standard-layout if kFieldOffsetBytes is derived from "
++                "offsetof(T, field).");
++  static_assert(kFieldOffsetBytes % alignof(float) == 0,
++                "Field offset must be aligned for float loads.");
++  const float* base_f32 = reinterpret_cast<const float*>(base_u8 + kFieldOffsetBytes);
++  return __riscv_vluxei32_v_f32m1(base_f32, v_off_bytes, vl);
++}
++
++inline void
++indexed_load3_seg_f32m1(const float* indexed_seg_base,
++                        vuint32m1_t v_off_bytes,
++                        const std::size_t vl,
++                        vfloat32m1_t& vx,
++                        vfloat32m1_t& vy,
++                        vfloat32m1_t& vz)
++{
++  const vfloat32m1x3_t v_xyz =
++      __riscv_vluxseg3ei32_v_f32m1x3(indexed_seg_base, v_off_bytes, vl);
++  vx = __riscv_vget_v_f32m1x3_f32m1(v_xyz, 0);
++  vy = __riscv_vget_v_f32m1x3_f32m1(v_xyz, 1);
++  vz = __riscv_vget_v_f32m1x3_f32m1(v_xyz, 2);
++}
++
++template <typename T, std::size_t kXOff, std::size_t kYOff, std::size_t kZOff>
++inline void
++indexed_load3_fields_f32m1(const std::uint8_t* base_u8,
++                           vuint32m1_t v_off_bytes,
++                           const std::size_t vl,
++                           vfloat32m1_t& vx,
++                           vfloat32m1_t& vy,
++                           vfloat32m1_t& vz)
++{
++  static_assert(
++      std::is_standard_layout_v<T>,
++      "T must be standard-layout if offsets are derived from offsetof(T, field).");
++  static_assert(kXOff % alignof(float) == 0 && kYOff % alignof(float) == 0 &&
++                    kZOff % alignof(float) == 0,
++                "Field offsets must be aligned for float loads.");
++  vx = gather_load_f32m1<T, kXOff>(base_u8, v_off_bytes, vl);
++  vy = gather_load_f32m1<T, kYOff>(base_u8, v_off_bytes, vl);
++  vz = gather_load_f32m1<T, kZOff>(base_u8, v_off_bytes, vl);
++}
++
++template <typename T, std::size_t kXOff, std::size_t kYOff, std::size_t kZOff>
++inline void
++indexed_load3_f32m1(const std::uint8_t* base_u8,
++                    vuint32m1_t v_off_bytes,
++                    const std::size_t vl,
++                    vfloat32m1_t& vx,
++                    vfloat32m1_t& vy,
++                    vfloat32m1_t& vz)
++{
++  static_assert(
++      std::is_standard_layout_v<T>,
++      "T must be standard-layout if offsets are derived from offsetof(T, field).");
++  static_assert(kXOff % alignof(float) == 0 && kYOff % alignof(float) == 0 &&
++                    kZOff % alignof(float) == 0,
++                "Field offsets must be aligned for float loads.");
++
++  if constexpr (pcl::rvv::detail::consecutive(
++                    std::array{kXOff, kYOff, kZOff})) {
++    const auto* seg_base = reinterpret_cast<const float*>(base_u8 + kXOff);
++    indexed_load3_seg_f32m1(seg_base, v_off_bytes, vl, vx, vy, vz);
++  }
++  else {
++    indexed_load3_fields_f32m1<T, kXOff, kYOff, kZOff>(
++        base_u8, v_off_bytes, vl, vx, vy, vz);
++  }
++}
++
+ template <std::size_t kStrideBytes,
+           std::size_t kXOff,
+           std::size_t kYOff,
+--- a/common/include/pcl/rvv_point_traits.h
++++ b/common/include/pcl/rvv_point_traits.h
+@@ -134,6 +134,15 @@
+   static_assert(std::is_standard_layout_v<PointT>, "Expected standard-layout records.");
+   return __riscv_vmul_vx_u32m2(ids, sizeof(PointT), vl);
+ }
++
++/** \brief Convert valid point indices to record offsets after offsetsFitU32 succeeds. */
++template <typename PointT>
++inline vuint32m1_t
++byte_offsets_u32m1(vuint32m1_t ids, std::size_t vl)
++{
++  static_assert(std::is_standard_layout_v<PointT>, "Expected standard-layout records.");
++  return __riscv_vmul_vx_u32m1(ids, sizeof(PointT), vl);
++}
+ #endif
+
+ } // namespace pcl::rvv
+--- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_sphere.hpp
++++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_sphere.hpp
+@@ -157,21 +157,21 @@
+
+ #ifdef __RVV10__
+ template <typename PointT>
+-inline vfloat32m2_t
+-pcl::SampleConsensusModelSphere<PointT>::sqr_distRVV_f32m2 (
+-    const vfloat32m2_t &x_vec, const vfloat32m2_t &y_vec, const vfloat32m2_t &z_vec,
+-    const vfloat32m2_t &a_vec, const vfloat32m2_t &b_vec, const vfloat32m2_t &c_vec,
++inline vfloat32m1_t
++pcl::SampleConsensusModelSphere<PointT>::sqr_distRVV_f32m1 (
++    const vfloat32m1_t &x_vec, const vfloat32m1_t &y_vec, const vfloat32m1_t &z_vec,
++    const vfloat32m1_t &a_vec, const vfloat32m1_t &b_vec, const vfloat32m1_t &c_vec,
+     const std::size_t vl) const
+ {
+   // Calculate differences: dx = x - xc, dy = y - yc, dz = z - zc
+-  const vfloat32m2_t dx = __riscv_vfsub_vv_f32m2(x_vec, a_vec, vl);
+-  const vfloat32m2_t dy = __riscv_vfsub_vv_f32m2(y_vec, b_vec, vl);
+-  const vfloat32m2_t dz = __riscv_vfsub_vv_f32m2(z_vec, c_vec, vl);
++  const vfloat32m1_t dx = __riscv_vfsub_vv_f32m1(x_vec, a_vec, vl);
++  const vfloat32m1_t dy = __riscv_vfsub_vv_f32m1(y_vec, b_vec, vl);
++  const vfloat32m1_t dz = __riscv_vfsub_vv_f32m1(z_vec, c_vec, vl);
+
+   // Match the grouping of Eigen's three-term squared norm: dx*dx + (dy*dy + dz*dz).
+-  const vfloat32m2_t z_squared = __riscv_vfmul_vv_f32m2 (dz, dz, vl);
+-  const vfloat32m2_t yz_squared = __riscv_vfmacc_vv_f32m2 (z_squared, dy, dy, vl);
+-  return __riscv_vfmacc_vv_f32m2 (yz_squared, dx, dx, vl);
++  const vfloat32m1_t z_squared = __riscv_vfmul_vv_f32m1 (dz, dz, vl);
++  const vfloat32m1_t yz_squared = __riscv_vfmacc_vv_f32m1 (z_squared, dy, dy, vl);
++  return __riscv_vfmacc_vv_f32m1 (yz_squared, dx, dx, vl);
+ }
+ #endif // ifdef __RVV10__
+
+@@ -394,35 +394,35 @@
+   for (; i < total_n; )
+   {
+     // Dynamically set vector length
+-    const std::size_t vl = __riscv_vsetvl_e32m2(total_n - i);
++    const std::size_t vl = __riscv_vsetvl_e32m1(total_n - i);
+
+     // Load indices and compute byte offsets: offset = index * sizeof(PointT)
+-    const vuint32m2_t v_idx = __riscv_vle32_v_u32m2(reinterpret_cast<const uint32_t*>(indices_ptr + i), vl);
+-    const vuint32m2_t v_off = pcl::rvv::byte_offsets_u32m2<PointT>(v_idx, vl);
++    const vuint32m1_t v_idx = __riscv_vle32_v_u32m1(reinterpret_cast<const uint32_t*>(indices_ptr + i), vl);
++    const vuint32m1_t v_off = pcl::rvv::byte_offsets_u32m1<PointT>(v_idx, vl);
+
+-    vfloat32m2_t v_px;
+-    vfloat32m2_t v_py;
+-    vfloat32m2_t v_pz;
+-    pcl::rvv_load::indexed_load3_f32m2<
++    vfloat32m1_t v_px;
++    vfloat32m1_t v_py;
++    vfloat32m1_t v_pz;
++    pcl::rvv_load::indexed_load3_f32m1<
+         PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(
+         points_base, v_off, vl, v_px, v_py, v_pz);
+
+     // Broadcast Sphere Center
+-    const vfloat32m2_t v_xc = __riscv_vfmv_v_f_f32m2(xc, vl);
+-    const vfloat32m2_t v_yc = __riscv_vfmv_v_f_f32m2(yc, vl);
+-    const vfloat32m2_t v_zc = __riscv_vfmv_v_f_f32m2(zc, vl);
++    const vfloat32m1_t v_xc = __riscv_vfmv_v_f_f32m1(xc, vl);
++    const vfloat32m1_t v_yc = __riscv_vfmv_v_f_f32m1(yc, vl);
++    const vfloat32m1_t v_zc = __riscv_vfmv_v_f_f32m1(zc, vl);
+
+     // Compute Squared 3D Distances
+-    const vfloat32m2_t v_sqr_dist = sqr_distRVV_f32m2(v_px, v_py, v_pz, v_xc, v_yc, v_zc, vl);
++    const vfloat32m1_t v_sqr_dist = sqr_distRVV_f32m1(v_px, v_py, v_pz, v_xc, v_yc, v_zc, vl);
+
+     // Range Check via Masking
+     // inlier if: sqr_inner <= d^2 <= sqr_outer
+-    const vbool16_t mask_inner = __riscv_vmfge_vf_f32m2_b16(v_sqr_dist, sqr_inner_radius, vl);
+-    const vbool16_t mask_outer = __riscv_vmfle_vf_f32m2_b16(v_sqr_dist, sqr_outer_radius, vl);
+-    const vbool16_t inliers_mask = __riscv_vmand_mm_b16(mask_inner, mask_outer, vl);
++    const vbool32_t mask_inner = __riscv_vmfge_vf_f32m1_b32(v_sqr_dist, sqr_inner_radius, vl);
++    const vbool32_t mask_outer = __riscv_vmfle_vf_f32m1_b32(v_sqr_dist, sqr_outer_radius, vl);
++    const vbool32_t inliers_mask = __riscv_vmand_mm_b32(mask_inner, mask_outer, vl);
+
+     // Count the set bits in the mask (Population Count).
+-    nr_p += __riscv_vcpop_m_b16(inliers_mask, vl);
++    nr_p += __riscv_vcpop_m_b32(inliers_mask, vl);
+
+     // Advance the loop index by the number of processed elements (vl).
+     i += vl;
+--- a/sample_consensus/include/pcl/sample_consensus/sac_model_sphere.h
++++ b/sample_consensus/include/pcl/sample_consensus/sac_model_sphere.h
+@@ -289,13 +289,13 @@
+                               const double threshold,
+                               std::size_t i = 0) const;
+
+-      inline vfloat32m2_t
+-      sqr_distRVV_f32m2 (const vfloat32m2_t &x_vec,
+-                         const vfloat32m2_t &y_vec,
+-                         const vfloat32m2_t &z_vec,
+-                         const vfloat32m2_t &a_vec,
+-                         const vfloat32m2_t &b_vec,
+-                         const vfloat32m2_t &c_vec,
++      inline vfloat32m1_t
++      sqr_distRVV_f32m1 (const vfloat32m1_t &x_vec,
++                         const vfloat32m1_t &y_vec,
++                         const vfloat32m1_t &z_vec,
++                         const vfloat32m1_t &a_vec,
++                         const vfloat32m1_t &b_vec,
++                         const vfloat32m1_t &c_vec,
+                          std::size_t vl) const;
+ #endif
+    };

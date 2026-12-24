@@ -28,6 +28,10 @@
 - 双精度界限的[声明说明](../../../../../doc/mirror/topic/sample_consensus/sphere/count-within-distance/patch/v2/sac_model_sphere.h.patch.md) · [实现说明](../../../../../doc/mirror/topic/sample_consensus/sphere/count-within-distance/patch/v2/sac_model_sphere.hpp.patch.md)
 - 点型检查与从 x 累加的[声明说明](../../../../../doc/mirror/topic/sample_consensus/sphere/count-within-distance/patch/v3/sac_model_sphere.h.patch.md) · [实现说明](../../../../../doc/mirror/topic/sample_consensus/sphere/count-within-distance/patch/v3/sac_model_sphere.hpp.patch.md)
 
+## 索引分段读取的分组变体
+
+默认 m2 使用上表两份 V5 补丁。可选 `SPHERE_LMUL=m1` 在重放 V5 后追加[分组补丁](v5/m1/group.patch)，仅供该组构建副本使用。新增的两个 common 头副本与球模型声明和实现一起生效。[选择、计时与复算](../doc/run-command.md#v5-分组对照)
+
 ## 参考资料
 
 [^overlay]: [补丁与源码来源流程](../../../../../doc/workflow/pcl-patch.md)

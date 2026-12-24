@@ -7,26 +7,14 @@ from functools import partial
 from pathlib import Path
 import sys
 
+from presentation import CONFIG, VERSIONS, implementation, load_report_text, plot_calls as plot
 from vecorge_console import Cell, Report, Table
 
 from util.lib.python.perf.workflow import BoardWorkflow, ROOT, record_build, record_dependency
 
 TOPIC = "sample_consensus/sphere/count-within-distance"
 BENCHMARK = "count"
-TITLE = "Sphere inlier count"
-CONFIG = Path(__file__).resolve().parents[1] / "config"
-METHODS = {
-    "compiler-auto-vec": dict(label="Ordinary C++", color="#46576d", marker="o"),
-    "rvv": dict(label="Explicit RVV", color="#0072b2", marker="s"),
-}
-RVV_LABELS = {
-    "v1": "RVV, float threshold",
-    "v2": "RVV, double bounds",
-    "v3": "RVV, checked inputs",
-    "v4": "RVV, z-y-x order",
-    "v5": "RVV, segmented XYZ",
-    "pcl": "RVV, PCL source",
-}
+METHODS = ("compiler-auto-vec", "rvv")
 
 
 def parse_sizes(text):
@@ -57,12 +45,6 @@ def build_evidence(version, args, run):
     return dict(info, topic_version=version, xyz_load=load)
 
 
-def implementation_label(build):
-    if build["topic_version"] == "pcl" and build.get("xyz_load") == "vluxseg3ei32.v":
-        return "RVV, PCL segmented XYZ"
-    return RVV_LABELS[build["topic_version"]]
-
-
 def check_outputs(rows):
     counts = {}
     for row in rows:
@@ -73,17 +55,11 @@ def check_outputs(rows):
     return dict(inliers_by_size={str(size): value for size, value in counts.items()})
 
 
-def report_notes():
-    return ("The public count call scans the given PointXYZ indices. Adjacent pairs are swapped every four indices.",
-            "Cloud and index creation, radial reference, warmup and result checks are outside the timer.",
-            "Speedups pair the ordinary and RVV calls within each round. Ranges show observed extremes.")
-
-
 def call_us(points):
     return points / 1000
 
 
-def report(summary, context, notes, *, detail=False):
+def report(summary, context, cfg, *, detail=False):
     board, build = context["board"], context["build"]
     counts = context["inliers_by_size"]
     rows, pairs = [], []
@@ -100,16 +76,14 @@ def report(summary, context, notes, *, detail=False):
             for row in group["rounds"]:
                 pairs.append((size, row["round"], *(f"{row['ns_per_point'][method] * call_us(size):.6g}"
                                for method in METHODS), f"{row['speedup']['rvv']:.5g}x"))
-    tables = [Table("Summary", ("indices", "inliers", "rounds", "auto µs/call", "RVV µs/call",
-                                "auto/RVV", "min..max"), rows, right=tuple(range(7)))]
+    tables = [Table(*cfg["summary"], rows, right=tuple(range(7)))]
     if detail:
-        tables.append(Table("Paired rounds", ("indices", "round", "auto µs/call", "RVV µs/call",
-                                               "auto/RVV"), pairs, right=tuple(range(5))))
+        tables.append(Table(*cfg["detail"], pairs, right=tuple(range(5))))
     start, end = board["environment"], board["environment_end"]
-    return Report(TITLE, [
+    return Report(cfg["title"], [
         ("run", context["run_id"]),
         ("version", build["topic_version"]),
-        ("implementation", implementation_label(build)),
+        ("implementation", implementation(build, cfg)),
         ("board", board["model"]),
         ("CPU / kernel / VLEN", f'{board["cpu"]} / {board["kernel"]} / {board["vlen_bits"]} bits'),
         ("governor start/end", f'{start["governor"]} / {end["governor"]}'),
@@ -119,45 +93,16 @@ def report(summary, context, notes, *, detail=False):
         ("PCL revision", build["pcl_revision"]),
         ("sampling", f'{context["rounds"]} rounds, {context["iterations"]} timed and '
                      f'{context["warmup"]} warmup calls per sample'),
-    ], tables, notes)
-
-
-def plot(summary, context, run):
-    from vecorge_plot import Axis, Details, Style
-    from util.lib.python.perf.plotting import (Panel, save_boundary_scaling_plot, save_plots,
-                                              series_from_summary)
-
-    groups = summary["groups"]
-    sizes = [group["points"] for group in groups]
-    lanes = context["board"]["vlen_bits"] * 2 // 32
-    scaling_sizes = {size for size in sizes if size > 2 * lanes + 1}
-    rvv_label = implementation_label(context["build"])
-    ticks = [(size, f"{size:,}") for size in sizes if size in (8, 64, 1024, 8192, 65536, 1000000)]
-    x_axis = Axis("Input indices", "log2", ticks=ticks if len(ticks) >= 2 else None)
-    detail = Details(TITLE, context=(
-        f'{context["board"]["model"]} | {context["run_id"]}',
-        f'{context["rounds"]} paired rounds, {context["iterations"]} timed calls per sample',
-        "Points: medians. Error bars: observed minimum and maximum.",
-    ))
-    panels = [
-        Panel("latency", [series_from_summary(groups, method, "ns_per_point", style, scale=call_us,
-                                             label=rvv_label if method == "rvv" else None)
-                          for method, style in METHODS.items()],
-              x_axis, Axis("Time (µs/call)", "log2"), detail),
-        Panel("speedup", [series_from_summary(groups, "rvv", "speedup", METHODS["rvv"], label=rvv_label)],
-              x_axis, Axis("Paired speedup (ordinary / RVV)"), detail, 1),
-    ]
-    render = partial(save_boundary_scaling_plot, lanes=lanes, scaling_sizes=scaling_sizes)
-    return save_plots(run, sizes, panels, style=Style(marker_size=2.8, line_width=1.05),
-                      render=render, paper_format="svg")
+    ], tables, cfg["notes"])
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[1] not in ("v0", *RVV_LABELS):
+    if len(sys.argv) < 3 or sys.argv[1] not in ("v0", *VERSIONS):
         raise SystemExit("expected TOPIC_VERSION followed by a board workflow action")
     version = sys.argv.pop(1)
     workflow = BoardWorkflow(TOPIC, BENCHMARK, CONFIG, "indices", parse_sizes,
                              partial(build_evidence, version), check_outputs,
                              sys.modules[__name__], requires_libraries=True,
-                             figure_root=ROOT / "doc" / "topic" / TOPIC / "img")
+                             figure_root=ROOT / "doc" / "topic" / TOPIC / "img",
+                             version=version)
     raise SystemExit(workflow.main())

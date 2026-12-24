@@ -11,7 +11,29 @@ SPHERE_IMPL := $(SPHERE_MODULE)/pcl/sample_consensus/impl/sac_model_sphere.hpp
 TOPIC_VERSION_FILES := $(SPHERE_DECL) $(SPHERE_IMPL)
 include $(ROOT)/mk/topic-version.mk
 
+# 只在 V5 重放后追加分组补丁，保持原版本目录和普通模式的头搜索顺序。
+ifneq ($(origin SPHERE_LMUL),undefined)
+ifneq ($(TOPIC_VERSION),v5)
+$(error SPHERE_LMUL requires TOPIC_VERSION=v5)
+endif
+endif
+SPHERE_LMUL ?= m2
+ifeq ($(SPHERE_LMUL),m1)
+ifneq ($(filter board-benchmark report report-detail print-run-id print-run-dir plot,$(MAKECMDGOALS)),)
+$(error SPHERE_LMUL=m1 requires the three-program lmul targets)
+endif
+TOPIC_BUILD_ROOT := $(TOPIC_BUILD_ROOT)/m1
+TOPIC_LOG_ROOT := $(TOPIC_LOG_ROOT)/m1
+PCL_PATCH_FILES += common/include/pcl/rvv_point_traits.h common/include/pcl/impl/rvv_point_load.hpp
+PCL_PATCHES += $(TOPIC_PATCH_ROOT)/v5/m1/group.patch
+else ifneq ($(SPHERE_LMUL),m2)
+$(error SPHERE_LMUL must be m1 or m2)
+endif
+
 SPHERE_OVERLAY = $(if $(TOPIC_PATCH_VERSION),-I$(call sh_quote,$(PCL_OVERLAY_ROOT)/$(SPHERE_MODULE)))
+ifeq ($(SPHERE_LMUL),m1)
+SPHERE_OVERLAY += -I$(call sh_quote,$(PCL_OVERLAY_ROOT)/common/include)
+endif
 override MODE_FLAGS_compiler-auto-vec := -U__RVV10__ -DPCL_NO_PRECOMPILE
 override MODE_FLAGS_rvv = -D__RVV10__ -DPCL_NO_PRECOMPILE $(SPHERE_OVERLAY)
 
@@ -105,4 +127,5 @@ TOPIC_HELP := $(TOPIC_VERSION_HELP) \
   '  make print-run-id | make print-run-dir               Locate a board run'
 
 include $(TOPIC_DIR)/perf/mk/board.mk
+include $(TOPIC_DIR)/perf/mk/lmul.mk
 endif

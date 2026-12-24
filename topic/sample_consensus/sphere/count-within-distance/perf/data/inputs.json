@@ -1,0 +1,56 @@
+{
+  "local_swap-65536": {
+    "n": 65536,
+    "order": "local_swap",
+    "digest": 13294913235961180965,
+    "count": 13280
+  },
+  "ascending-65536": {
+    "n": 65536,
+    "order": "ascending",
+    "digest": 16609370635298665253,
+    "count": 13280
+  },
+  "shuffled-65536": {
+    "n": 65536,
+    "order": "shuffled",
+    "digest": 16580190405379754089,
+    "count": 13280
+  },
+  "local_swap-1024": {
+    "n": 1024,
+    "order": "local_swap",
+    "digest": 15123778192983639589,
+    "count": 264
+  },
+  "ascending-1024": {
+    "n": 1024,
+    "order": "ascending",
+    "digest": 12768490462700719141,
+    "count": 264
+  },
+  "shuffled-1024": {
+    "n": 1024,
+    "order": "shuffled",
+    "digest": 13104870647631426441,
+    "count": 264
+  },
+  "local_swap-1048576": {
+    "n": 1048576,
+    "order": "local_swap",
+    "digest": 4722704726200144677,
+    "count": 212480
+  },
+  "ascending-1048576": {
+    "n": 1048576,
+    "order": "ascending",
+    "digest": 8153443676815338277,
+    "count": 212480
+  },
+  "shuffled-1048576": {
+    "n": 1048576,
+    "order": "shuffled",
+    "digest": 16975808715393611477,
+    "count": 212480
+  }
+}

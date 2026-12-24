@@ -14,4 +14,6 @@
 - 缺少取点指令记录的旧直编批次保留 `RVV, PCL source`。
 - 补丁批次的图例注明对应实现的特点，例如逐字段读取、按 z、y、x 累加。
 
+[离线校验](../../../../../../util/lib/python/perf/workflow.py.md#核对批次版本)读取 `context.json` 的 `build.topic_version`，与请求的 `TOPIC_VERSION` 核对。报告与绘图复用 [presentation.py](presentation.py.md)，离线重印使用当前 TOML。时间图按配置换算，报告默认单位为微秒。
+
 [原文件](../../../../../../../../topic/sample_consensus/sphere/count-within-distance/perf/util/workflow.py) · [复跑命令](../../../../../../../../topic/sample_consensus/sphere/count-within-distance/doc/run-command.md) · [源码教程](../../../../../../../topic/sample_consensus/sphere/count-within-distance/tutorial.md)

@@ -152,3 +152,17 @@ make verify TOPIC="$sphere_topic" TEST_FILTER=SphereCount.NonFinitePoints
 ```
 
 - 大字节偏移的独立诊断见[成果报告](../../../../../doc/topic/sample_consensus/sphere/count-within-distance/report.md#正确性)。
+
+## 分组变体
+
+从根目录运行以下命令。两组各自的普通与 RVV 模式都应通过 `IndexedSubsetAndTail`。新增的 7、8、9、15、16、17 项序列中，前面重复点号 4，距离为 1.5，末项改为点号 0，距离等于内界 1.75。每次应只命中末项。间隔布局与未对齐分别用上面的 `RegisteredCoordinateOffsets` 和 `RegisteredUnalignedPointFallsBack` 检查。
+
+```bash
+sphere_topic=sample_consensus/sphere/count-within-distance
+for group in m2 m1; do
+  make verify TOPIC="$sphere_topic" SPHERE_LMUL="$group" TEST_FILTER=SphereCount.IndexedSubsetAndTail
+done
+python3 -B "topic/$sphere_topic/perf/util/test_lmul.py"
+```
+
+[选择与归属测试](../perf/util/test_lmul.py)检查原版本入口、非法组合、分组归档的 9 组和读法归档的 684 轮和合成记录中的漏项、重复、错组及跨批混入，不要求任何固定性能增益。[完整复跑步骤](run-command.md#v5-分组对照)

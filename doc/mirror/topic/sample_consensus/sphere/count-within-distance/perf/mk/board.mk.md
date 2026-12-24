@@ -7,3 +7,5 @@
 - 当前正文图表来自 `TOPIC_VERSION=pcl` 的板卡批次。
 
 [原文件](../../../../../../../../topic/sample_consensus/sphere/count-within-distance/perf/mk/board.mk) · [复跑命令](../../../../../../../../topic/sample_consensus/sphere/count-within-distance/doc/run-command.md) · [源码教程](../../../../../../../topic/sample_consensus/sphere/count-within-distance/tutorial.md)
+
+离线目标通过 [`board_replay`](../../../../../../mk/env.mk.md#离线命令的版本参数) 区分调用方指定的 `TOPIC_VERSION` 和主题默认值。只给运行号时，在支持的版本目录中查找唯一批次。重号时指定版本再查。
