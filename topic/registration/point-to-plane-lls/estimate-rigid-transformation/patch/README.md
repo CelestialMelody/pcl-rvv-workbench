@@ -26,7 +26,7 @@
 - 单精度分块累加、加入求解检查和扩宽累加的三个对照都逐字段读取坐标。
 - 候选构建从对应版本的 `pcl-overlay/registration/include/` 读取实现头。
 - `TOPIC_VERSION=pcl` 直接读取 `PCL_SOURCE` 中已经应用补丁的实现头。
-- 已应用补丁时，复跑版本补丁会用 `TOPIC_ADOPTED_PATCH_VERSION` 在构建副本内恢复普通基线。[隔离副本复验](../doc/run-command.md#隔离副本复验) · [补丁流程](../../../../../doc/workflow/pcl-patch.md)
+- 已应用补丁时，复跑版本补丁会用 `TOPIC_ADOPTED_PATCH_VERSION` 在构建副本内恢复普通基线。[隔离副本复验](../doc/run-command.md#隔离副本复验) · [补丁流程](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)
 
 
 ## 分块建行与索引配对

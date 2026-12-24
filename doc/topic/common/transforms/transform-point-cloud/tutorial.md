@@ -103,7 +103,7 @@ if constexpr (std::is_same_v<Scalar, float> && std::is_standard_layout_v<PointT>
 }
 ```
 
-非稠密时，PCL 普通循环仍通过具名的 x、y、z 跳过非有限点。对同时维护两份坐标的自定义点型，调用方要保证数据一致。退出向量路径后，普通 `se3` 仍需要对齐的浮点地址。[自定义点型的约定](../../../../workflow/point-access.md#自定义点型的约定) · [未对齐坐标的限制](deferred/unaligned-access.md)
+非稠密时，PCL 普通循环仍通过具名的 x、y、z 跳过非有限点。对同时维护两份坐标的自定义点型，调用方要保证数据一致。退出向量路径后，普通 `se3` 仍需要对齐的浮点地址。[自定义点型的约定](../../../../../.agents/skills/pcl-workbench-implementation/references/point-access.md#从普通实现确定取值) · [未对齐坐标的限制](deferred/unaligned-access.md)
 
 满足布局和矩阵要求后，稠密且至少有 16 点的整云进入向量循环。短云、双精度矩阵和非稠密输入按普通路径处理。[边界用例](../../../../../topic/common/transforms/transform-point-cloud/doc/test-command.md#短输入和回退) · [布局用例](../../../../../topic/common/transforms/transform-point-cloud/doc/test-command.md#坐标区与对齐)
 

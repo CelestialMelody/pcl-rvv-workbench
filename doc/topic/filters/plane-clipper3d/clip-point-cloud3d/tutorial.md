@@ -63,7 +63,7 @@ for (const auto& index : indices)
 
 编译时先确认点有三个单精度坐标成员，且输出元素是有符号 32 位整数。字节取数还要求对象对齐、点记录大小和三个坐标偏移满足 `float` 对齐。运行时类型信息（RTTI）确认实际对象是 `PlaneClipper3D<PointT>` 本身，让派生类继续调用它覆盖的逐点谓词。关闭 RTTI 的构建直接使用普通成员。[^current]<sup>,</sup>[^packed-test]
 
-空索引尝试整云助手，助手检查原云是否达到 64 点及其点号是否可表示。非空列表达到 64 项才尝试子集助手。索引长度可以超过原云点数，因为同一点号可能重复。合法点号均须位于原云内。将其乘以点记录大小即可得到记录偏移，所以子集助手用 `pcl::rvv::offsetsFitU32<PointT>(cloud_in.size())` 将原云点数限制在以下上限内，即 `floor(UINT32_MAX / sizeof(PointT))`。16 字节 PointXYZ 的上限为 268,435,455 点。超出该界限的云、别名输入或者最坏输出长度无法表示的调用都走普通成员。[点云读写约定](../../../../workflow/point-access.md)
+空索引尝试整云助手，助手检查原云是否达到 64 点及其点号是否可表示。非空列表达到 64 项才尝试子集助手。索引长度可以超过原云点数，因为同一点号可能重复。合法点号均须位于原云内。将其乘以点记录大小即可得到记录偏移，所以子集助手用 `pcl::rvv::offsetsFitU32<PointT>(cloud_in.size())` 将原云点数限制在以下上限内，即 `floor(UINT32_MAX / sizeof(PointT))`。16 字节 PointXYZ 的上限为 268,435,455 点。超出该界限的云、别名输入或者最坏输出长度无法表示的调用都走普通成员。[点云读写约定](../../../../../.agents/skills/pcl-workbench-implementation/references/point-access.md)
 
 ## 读出一批坐标并计算掩码
 

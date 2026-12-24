@@ -45,7 +45,7 @@ $$
 
 ## 在公开入口分流
 
-公开入口先检查法线云和模型。RISC-V 构建定义 `__RVV10__` 时尝试向量计数。RVV 成员先在编译期核对索引位宽、字段类型和对齐，再进入内核。空的 `std::optional` 表示回到普通计数。即使向量结果为 0，`optional` 仍然有值，会直接返回。[^rvv-count]<sup>,</sup>[^build]。[入口分流的写法](../../../../workflow/code-readability.md#在原入口分流)
+公开入口先检查法线云和模型。RISC-V 构建定义 `__RVV10__` 时尝试向量计数。RVV 成员先在编译期核对索引位宽、字段类型和对齐，再进入内核。空的 `std::optional` 表示回到普通计数。即使向量结果为 0，`optional` 仍然有值，会直接返回。[^rvv-count]<sup>,</sup>[^build]。[入口分流的写法](../../../../../.agents/skills/pcl-workbench-implementation/SKILL.md#在原入口分流)
 
 ```cpp
 #elif defined (__RVV10__)

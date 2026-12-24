@@ -4,17 +4,17 @@ description: 在 PCL RVV 工作台组织模块筛选与复筛、试验或复验�
 ---
 # PCL 工作台构建与主题布局
 
-- 已有主题从[工作台首页](../../../README.md#工作台命令)找到入口，核对它已经声明的操作。跨库共用的目录职责见 [Vecorge 工作台布局](../vecorge-workbench-layout/SKILL.md)。
+- 已有主题从工作台首页找到入口，核对它已经声明的操作。跨库共用的目录职责见 [Vecorge 工作台布局](../vecorge-workbench-layout/SKILL.md)。
 
 ## 模块筛选与复筛
 
-按 [SIMD 候选筛选](../vecorge-simd-screening/SKILL.md)检查工作台选用的 PCL 源码，模块名沿用 PCL 源码目录名。
+按 `vecorge-simd-screening` 的「SIMD 候选筛选」检查工作台选用的 PCL 源码，模块名沿用 PCL 源码目录名。
 
 **初筛与排期**
 
 - 在本机阶段目录保存独立初筛原稿、评审差异和本地证据。
-- 模块审定版按[筛选记录](../vecorge-simd-screening/references/screening-record.md#默认文件布局)放在 `doc/screen/<module>/`。
-- 从 `report.md` 查版本、范围、分类小计和清单。长表按[逐文件覆盖](../vecorge-simd-screening/references/screening-record.md#逐文件覆盖)放在同级 `coverage.md`。
+- 模块审定版按「筛选记录」放在 `doc/screen/<module>/`。
+- 从 `report.md` 查版本、范围、分类小计和清单。长表按「逐文件覆盖」放在同级 `coverage.md`。
 - 只在 `todo.md` 维护顺序、依赖和进度。按状态和依赖选择下一项。
 - 同一函数的多个优化角度共用一个主题和一行待办。已有主题逐个核对各角度的验证范围，写清已完成和剩余工作。只完成部分推荐工作时标为「部分完成」。
 - 正式记录用 PCL 源码树相对路径和限定函数名定位，源码链接按[正式引用约定](../pcl-workbench-authoring/SKILL.md#正式引用与本机材料)选择可随文查阅的目标。
@@ -23,32 +23,34 @@ description: 在 PCL RVV 工作台组织模块筛选与复筛、试验或复验�
 **模块复筛**
 
 - 以该模块初筛审定版 `deferred.md` 的完整候选清单为输入。
-- 将[复筛结果](../vecorge-simd-screening/references/screening-record.md#续接与复筛)放在同一模块的 `rescreen/report.md`，详细分析按需放在 `rescreen/analysis/`。
+- 将「复筛结果」放在同一模块的 `rescreen/report.md`，详细分析按需放在 `rescreen/analysis/`。
 - 由模块总览链接到复筛结果，将复筛结论为「做优化」的项并入模块 `todo.md`，保留已有进度。
 - 推荐函数中的待查角度留在原分析节，随主题处理，不单列为模块暂缓项。已经进入具体主题后暂缓的实现方案按[主题内的暂缓约定](#暂缓的优化候选)记录。
 
 ## 主题使用的源码
 
-- **试验新候选。** 固定可构建的 PCL 基线，在 `topic/<TOPIC>/` 保存候选源码和逐文件补丁。Make 在 `build/` 的隔离目录应用补丁并构建。已验收的 PCL 公共助手可直接作为依赖。
+新建、迁移、改进或交付主题前，先按[补丁与复跑](references/pcl-patch.md)确定基线、候选版本、构建副本和复验范围。写候选和审查分流时，使用 [PCL 实现与点云访问](../pcl-workbench-implementation/SKILL.md)。
+
+- **试验新候选。** 固定可构建的 PCL 基线，在 `topic/<TOPIC>/patch/` 按目标文件保存候选补丁。Make 在 `build/` 的隔离目录应用补丁并构建。已验收的 PCL 公共助手可直接作为依赖。
 - 制作或更新候选补丁时，按[写入 PCL 的注释](../pcl-workbench-authoring/SKILL.md#写入-pcl-的注释)选择注释语言。
 - **复验接入。** 直接编译已接入的 PCL 源码，或使用与该版本配套的库。注明验证的源码或安装，并核对编译依赖或实际加载位置。
 - **改进已有实现。** 从当前已验收的源码状态制作本轮增量补丁。对比两版 RVV 时，两侧采用相同的编译条件、输入和计时范围。
-- **复现旧对照。** 优先选用当时可构建的固定基线。需要在同一 PCL 源码状态保留其他改动时，可在副本反向应用已知补丁。核对实际使用的基线和候选。[补丁与源码来源流程](../../../doc/workflow/pcl-patch.md)
+- **复现旧对照。** 按[固定历史起点](../vecorge-workbench-layout/references/patch.md#固定历史重放的起点)优先从官方上游提交和随附增量恢复各版 V0。涉及共享头、测试源或构建登记时，按[共享文件规则](../vecorge-workbench-layout/references/patch.md#多个主题共用文件)分清创建与函数增量。
 - **主题入口。** 测试驱动、性能程序和命令由当前工作台提供。旧工作台和 PCL 研究分支中的主题文件用于查阅和迁移。当前 PCL 的原生测试可以直接列入驱动的源文件。[验证资产与保留](../pcl-workbench-validation/SKILL.md#验证资产与保留)
 
 ## 候选函数的编译与加载
 
-先确定待测函数的机器码由哪次编译生成，再选下面的构建方式。
+先按[编译与加载来源](references/compilation.md)确认每个驱动实际调用的函数由谁编译，再选下面的构建方式。
 
 ### 已有 SIMD 的接入位置
 
-- 迁移或改进点云循环时，按[点云读写方式](../../../doc/workflow/point-access.md)核对索引顺序和点内字段布局，并在当前函数里比较适用的实现。
-- 打开现有 SIMD 的公开分流、函数声明和辅助函数。核对声明归属、访问权限和调用方。等价的 RVV 实现沿用对应的位置与分流，字段布局若可跨算法复用，就由公共类型检查提供，由模型选取自己需要的字段和索引条件。
+- 迁移或改进点云循环时，按[点云读写方式](../pcl-workbench-implementation/references/point-access.md)核对索引顺序和点内字段布局，并在当前函数里比较适用的实现。
+- 按[原入口分流](../pcl-workbench-implementation/SKILL.md#在原入口分流)拆分普通与 RVV 计算。打开现有 SIMD 的公开分流、函数声明和辅助函数，核对声明归属、访问权限和调用方。字段布局若可跨算法复用，就由公共类型检查提供，由模型选取自己需要的字段和索引条件。
 
 ### 测试程序自己编译函数
 
 - 用副本试验 PCL 的 `.cpp` 改动时，把应用补丁后的文件列入主题的源码列表。直接复验时，列入所选 PCL 版本的 `.cpp`。
-- PCL 的模板函数通常由公开的 `.h` 声明，函数体写在 `impl/*.hpp`。如果公开头用 `PCL_NO_PRECOMPILE` 控制是否包含 `.hpp`，就定义这个宏，让编译测试程序时能读到函数体，并为测试所用的点型生成代码。
+- PCL 的模板函数通常由公开的 `.h` 声明，函数体写在 `impl/*.hpp`。先查公共头是否已包含实现。需要通过条件包含读入实现时定义 `PCL_NO_PRECOMPILE`，也可由调用方直接包含所选实现头。核对每个驱动的头依赖和调用目标。[模板定义怎样进入测试](references/compilation.md#模板定义怎样进入测试)
 - 对待测头文件应用补丁时，可用 `patch --output` 将结果写入副本，保留 `#include` 使用的相对路径。把副本根目录放在编译器的 `-I` 搜索顺序中原头文件目录之前。
 
 ### 测试程序调用库里编译好的函数
@@ -59,53 +61,77 @@ description: 在 PCL RVV 工作台组织模块筛选与复筛、试验或复验�
 
 ### PCL 接入补丁
 
-- 准备接入或复核接入范围时，按[接入前逐项核对](../../../doc/workflow/pcl-patch.md#接入前逐项核对)检查源码、构建、安装和测试归属，写明未改项的依据。
+- 准备接入或复核接入范围时，按[接入前逐项核对](references/pcl-patch.md#接入前逐项核对)检查源码、构建、安装和测试归属，写明未改项的依据。
 - 在隔离副本核对实际写入的实现和配套测试，按[写入 PCL 的注释](../pcl-workbench-authoring/SKILL.md#写入-pcl-的注释)检查本次差异。
 
-工作台的构建补丁可以引用主题候选。准备接入 PCL 时，另给出从指定 PCL 源码状态出发、以该仓库为根应用的评审补丁，按目标文件拆分并标明应用顺序。工作台新写的源码可以直接构建验证，PCL 新建的头或测试在接入时各自生成新增文件的补丁。在隔离的 PCL 副本核对构建与测试。确认范围后，按[工作台候选流程](../vecorge-workbench-layout/SKILL.md#在工作台试验优化候选)在目标库复测。
+工作台的构建补丁可以引用主题候选。准备接入 PCL 时，另给出从指定 PCL 源码状态出发、以该仓库为根应用的评审补丁，按目标文件拆分并标明应用顺序。工作台可直接编译独立研究实现。接入 PCL 时，为新增的头文件或测试分别生成补丁。在隔离的 PCL 副本核对构建与测试。确认范围后，按[工作台候选流程](../vecorge-workbench-layout/SKILL.md#在工作台试验优化候选)在目标库复测。
 
-- 接入后用实际源码或库复验。若主题继续提供候选或旧对照入口，也从已接入源码核对副本准备记录和编译依赖。[生成编译副本](../../../doc/mirror/mk/pcl-overlay.mk.md)
+- 接入后用实际源码或库复验。只有明确支持从该源码重放的版本，才从该处反向还原并复核依赖。[基线补丁的正反向检查](references/pcl-patch.md#基线补丁的正反向检查)
 
 ## 目标与职责
 
+- 新建或迁入主题时，按[主题命令与产物](../vecorge-workbench-layout/references/topic-commands.md)和[共用构建与终端](../vecorge-workbench-layout/references/build-and-console.md)检查根入口。
 - `util/env/` 存放依赖和 PCL 的构建脚本，`env/` 存放安装结果。构建补丁应用到 `build/` 中的源码副本。
 - 主题从配置指定的 PCL 源码和安装读取头文件与库。
-- 根 Makefile 按 `TOPIC` 加载主题入口。`mk/` 和 `util/mk/` 生成共用的编译、链接和检查命令[^root-make]。
+- 根 Makefile 按 `TOPIC` 加载主题入口。`mk/` 和 `util/mk/` 生成共用的编译、链接和检查命令。
 - `topic/<TOPIC>/Makefile` 声明输入、程序和支持的目标。`TOPIC` 是 `topic/` 下的主题相对路径，可以包含主题组。具名用例、测量任务、参数及命令见该主题的 `doc/`。
 - 同一个 PCL 源文件中有多个可独立改动和验收的函数时，按通用规则选择子主题范围。同一函数有多个测量任务时，在该主题内用 `BENCH` 选择。[函数子主题的划分](../vecorge-workbench-layout/SKILL.md#函数子主题的划分)
+- PCL 的主题组目录只放各子主题。每个子主题直接在自己的 `Makefile` 声明版本、依赖、编译和链接条件，并分别维护 `test/`、`perf/`、补丁和文档。不要依赖组级 Make 片段、组级测试或测量目录、兄弟主题的构建产物。公共能力沿用工作台的 `mk/` 和 `util/`。
 - `doc/topic/` 维护各主题的教程和报告。随正文提供的图放对应主题目录内的 `img/`。
-- `util/command/` 提供命令执行器，负责捕获输出、保存日志和处理信号。核对输出流和返回值时查[命令执行教程](../../../doc/topic/console/tutorial.md#工作台输出约定)[^runner]。
+- `util/command/` 提供命令执行器，负责捕获输出、保存日志和处理信号。核对输出流和返回值时查[命令执行规则](../vecorge-workbench-layout/references/build-and-console.md#输出和退出状态)。
 - `util/lib/` 提供共用的计时、统计和出图代码。主题维护自己的输入、比较方法和显示文案。
 
 ## 构建与验证范围
 
 - 在工作台根目录用 `make help` 查看所选主题支持的目标，用 `make check-config` 核对源码、头文件、库和工具。
-- 缺少安装时，按需[构建依赖](../../../doc/env/dependency/README.md)或[构建 PCL](../../../doc/env/pcl/rvv.md)。依赖问题可由配置、小范围副本补丁或告警说明处理。
+- 缺少安装时，按项目入口准备依赖及 PCL 安装。依赖问题可由配置、小范围副本补丁或告警说明处理。
 - 从主题的构建入口进入正确性检查。模拟器与真实硬件的分工按 [PCL 工作台验证](../pcl-workbench-validation/SKILL.md#性能测量与测试接入)执行。
 - 修改目标仓库的生产源码按相应任务授权。
 
 ## 主题资产与证据
 
-- 随主题复跑的测试放在 `test/`。
-- 测量程序放在 `perf/src/`，主题私有的头文件放在 `perf/include/`，配置与 Make 片段分别放在 `perf/config/` 和 `perf/mk/`。目录随实际文件建立。
-- 可共用的 C++ 支撑代码放在 `util/lib/cpp/`。
+新建或迁移主题时按用途放置源码，不在 `topic/<TOPIC>/` 下直接建立 `include/` 或 `src/`。对 PCL 文件的改动按[主题使用的源码](#主题使用的源码)保存为补丁。
+
+- 正确性用例放在 `test/src/`。测试用的头文件放在 `test/include/`。
+- 同一主题的测试和测量共用输入构造、独立参考或成员访问等辅助代码时，头文件放在 `test/include/`，需要单独编译的源文件放在 `test/src/`。共用代码不依赖测试框架。两个驱动按各自的构建条件编译，核对[实际调用的实现](references/compilation.md#编译与加载来源检查)。构造输入和计算参考值的时间不计入被测函数耗时。
+- 测量程序放在 `perf/src/`，仅供测量使用的头文件放在 `perf/include/`，配置与 Make 片段分别放在 `perf/config/` 和 `perf/mk/`。目录随实际文件建立。
+- 需要长期比较独立研究实现时，可在 `experiment/` 中保存这些实现和冻结参数。涉及数学函数拟合时，可将求解工具和配方放在 `fit/`。分别说明实验程序与 PCL 复验入口使用的源码。
+- 多个主题共用的 C++ 支撑代码放在 `util/lib/cpp/`。
 - 板卡样本、汇总、报告和图默认按主题与运行编号存放在 `log/topic/<TOPIC>/<run_id>/board/`。[实板采集与离线汇总](../pcl-workbench-validation/SKILL.md#实板采集与离线汇总)
 - 为单个文件写说明或为跨文件流程写教程时，按[文档类型与维护位置](../pcl-workbench-authoring/SKILL.md#文档类型与维护位置)选择存放位置。
 - 具体运行编号和核算过程留在阶段材料。正式用法用 `<run_id>`、`<deploy_id>` 表示可替换的值。
 
+### 主题报告与绘图配置
+
+新增、迁入或整改有板卡测量的主题时，在每个提供测量入口的 `topic/<TOPIC>/perf/config/` 中维护以下两份配置。核对已有主题时单列尚未迁移的入口。只做正确性检查的主题无需建立空配置。
+
+- `report.toml` 维护报告的显示文案，包括主题说明、方法显示名、表名、列标题和注释。让 `make board-benchmark` 生成报告时和 `make report`、`make report-detail` 离线重印时读取相应配置。
+- `plot.toml` 维护图例、系列样式、坐标轴、显示单位及详版文案。`make plot` 用同一份配置生成论文版和详版。多个测量任务可在同一文件内按 `BENCH` 选择内容。
+- 程序负责配置校验、原始样本归属、统计、单位换算和绘制。显示名和样式可改，原始方法标识、配对键和比较基线保持不变。已有公共工具支持的读取和校验直接复用。不要把可配置文案再硬编码一份作为静默回退。
+- 在命令页注明读取者与生效时机，补齐[配置镜像](../pcl-workbench-authoring/SKILL.md#镜像说明文件)。交付前做[报告与绘图配置验收](../pcl-workbench-validation/SKILL.md#报告与绘图配置验收)。
+
 ## 迁入已有主题
+
+交回开发仓时按[开发工作台交付](../vecorge-workbench-layout/references/patch.md#交付到开发工作台)核对增量。特别检查配置实际选择的 PCL 安装与本题输入一致。
 
 1. 对照旧测试和测量命令，找出各自运行的程序、被测函数、代表输入和预期结果。结合当前 PCL 和工作台已有用例，确定新主题要试验候选还是复验已接入的优化，以及需要覆盖哪些行为。[主题使用的源码](#主题使用的源码)
 2. 接入现行主题 Makefile 后，从工作台根目录用 `make check-config TOPIC=...` 核对输入，再用 `make verify TOPIC=...` 检查用例是否跑到、输出是否符合预期。主题提供 `perf-check` 时，用它核对计时程序的输出。把可复跑的命令和产物位置写入主题命令页。
-3. 交付主题命令前，对照本次接入的构建、测试和测量文件，检查应写的镜像页是否齐全、链接能否打开。[镜像说明文件](../pcl-workbench-authoring/SKILL.md#镜像说明文件)
+3. 交付前按[主题资产与证据](#主题资产与证据)检查目录。移动文件时同步 Make 的搜索路径、源码说明、命令页、教程和镜像，核对测试和测量对象的 `.d` 中均读到预期文件。检查镜像页是否齐全、链接能否打开。[镜像说明文件](../pcl-workbench-authoring/SKILL.md#镜像说明文件)
+4. 每个性能子主题从工作台根目录独立验证板卡采集和离线重放。逐题核对[主题报告与绘图配置](#主题报告与绘图配置)及[文档交付](../pcl-workbench-authoring/SKILL.md#逐主题交付复核)。
+
+在工作台根目录设置本次迁移的 `TOPIC` 后运行以下检查。返回非零时核对主题路径和直属目录。嵌套的 `test/include/`、`perf/src/` 以及 PCL 补丁中的路径不受影响。
+
+```bash
+topic_dir="topic/${TOPIC:?请先设置 TOPIC}"
+test -f "$topic_dir/Makefile" && test ! -e "$topic_dir/include" && test ! -e "$topic_dir/src"
+```
 
 ## 暂缓的优化候选
 
 - 在负责该候选的主题下使用 `doc/topic/<TOPIC>/deferred/`。影响多个主题时选一个主条目，其他主题链接到该条目。只在已有待记事项时建立目录。
-- 从主题的报告或教程链接到条目。分点说明暂缓原因、恢复前需要的证据和复验方法。落地后同步正式文档及引用，再移除暂缓条目。[通用正文写法](../vecorge-documentation/SKILL.md#正文写法)
+- 从主题的报告或教程链接到条目。分点说明暂缓原因、恢复前需要的证据和复验方法。实施后同步正式文档及引用，再移除已解决的暂缓条目。
 
 ## 参考资料
 
-[^root-make]: [根 Makefile 的主题选择](../../../Makefile)
-
-[^runner]: [命令执行器的进程与日志处理](../../../util/command/run.py)
+- [选择起点、整理补丁和验收接入](references/pcl-patch.md)
+- [追踪模板、独立源文件与实际加载的库](references/compilation.md)

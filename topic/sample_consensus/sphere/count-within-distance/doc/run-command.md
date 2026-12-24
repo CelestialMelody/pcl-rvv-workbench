@@ -314,7 +314,7 @@ make lmul-report lmul-plot TOPIC="$sphere_topic" SPHERE_SAMPLES="$samples" RUN_I
 ## 参考资料
 
 [^build]: [球模型计数补丁](../patch/README.md)
-[^overlay]: [补丁副本的正反向检查](../../../../../doc/workflow/pcl-patch.md#基线补丁的正反向检查)
+[^overlay]: [补丁副本的正反向检查](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md#基线补丁的正反向检查)
 [^sampling]: [采样默认值](../perf/config/sampling.mk)
 [^format]: [性能记录字段与配对汇总](../../../../../doc/output/perf.md)
 [^publication]: [发布板卡证据](../../../../../doc/output/perf.md#发布板卡证据)

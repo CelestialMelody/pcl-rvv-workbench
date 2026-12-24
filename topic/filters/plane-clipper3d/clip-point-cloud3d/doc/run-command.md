@@ -145,7 +145,7 @@ make plot TOPIC="$topic" TOPIC_VERSION=v4 BENCH="$bench" RUN_ID="$run_id" PUBLIS
 
 ### 比较整云和显式子集
 
-现行 V3 补丁用 `pcl::rvv::XYZMembers` 访问坐标。早期整云源码使用旧字段接口，不能用现行 V3 补丁反向还原。下面两次构建各自在副本中撤下 V4，再应用所选版本。无需切换 PCL 提交或改写源树。[补丁清单](../patch/README.md) · [正反向检查](../../../../../doc/workflow/pcl-patch.md#基线补丁的正反向检查)
+现行 V3 补丁用 `pcl::rvv::XYZMembers` 访问坐标。早期整云源码使用旧字段接口，不能用现行 V3 补丁反向还原。下面两次构建各自在副本中撤下 V4，再应用所选版本。无需切换 PCL 提交或改写源树。[补丁清单](../patch/README.md) · [正反向检查](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md#基线补丁的正反向检查)
 
 ```bash
 topic=filters/plane-clipper3d/clip-point-cloud3d

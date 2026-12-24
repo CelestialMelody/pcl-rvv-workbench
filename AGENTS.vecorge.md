@@ -7,6 +7,9 @@
 
 ## Vecorge 通用技能
 
+- 推进或恢复一个优化主题、根据实验决定下一步时，用 [vecorge-workflow](.agents/skills/vecorge-workflow/SKILL.md)。只要求审查或验证时，按指定范围选用对应技能。
+- 从普通实现设计向量候选、编写或审查 SIMD 补丁时，用 [vecorge-simd-implementation](.agents/skills/vecorge-simd-implementation/SKILL.md)。
+- 逐项数学运算影响选型，或需要复用、拟合、改进和验证近似时，用 [vecorge-math-approximation](.agents/skills/vecorge-math-approximation/SKILL.md)。初筛只查已有证据。
 - 判断何时写镜像说明文件，或撰写规则、计划、教程和报告时，用 [vecorge-documentation](.agents/skills/vecorge-documentation/SKILL.md)。
 - 从 C/C++ 源码筛选 SIMD 优化候选、评审多轮结果、安排推荐顺序或复筛模块全部暂缓项时，用 [vecorge-simd-screening](.agents/skills/vecorge-simd-screening/SKILL.md)。
 - 从零试验或迁移尚未接入的优化、建立工作台或划分函数子主题时，用 [vecorge-workbench-layout](.agents/skills/vecorge-workbench-layout/SKILL.md)。

@@ -21,7 +21,7 @@
 ## 生成实现头副本
 
 1. 主题 Makefile 将所选 `COUNT_VERSION` 的补丁组同时赋给 `PCL_BASE_PATCHES` 和 `PCL_PATCHES`。`check-config` 核对输入文件和 GNU `patch`，实际应用发生在构建时。若所选补丁与当前头的两面都不匹配，构建会停止。[^make]
-2. 公共规则先将要改动的 PCL 头复制到临时目录，再检查其中是否已有接入改动。恢复基线后，正向应用所选补丁。过程写入 `prepare-pcl-overlay.log`。[补丁工作流程](../../../../../workflow/pcl-patch.md#基线补丁的正反向检查)
+2. 公共规则先将要改动的 PCL 头复制到临时目录，再检查其中是否已有接入改动。恢复基线后，正向应用所选补丁。过程写入 `prepare-pcl-overlay.log`。[补丁工作流程](../../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md#基线补丁的正反向检查)
 3. 对象旁的 `.o.command` 记录实际编译命令，`.o.d` 记录编译器实际读到的头文件。先看搜索顺序，再用依赖记录核实选中的文件。[^make]<sup>,</sup>[^common]
 
 [历史版本的准备命令](../../../../../../topic/sample_consensus/normal-plane/count-within-distance/doc/run-command.md#复跑历史计数)先在构建目录外建立 `PCL_SOURCE`。`COUNT_OVERLAY_INCLUDES` 始终在补丁版的 RVV 编译中优先提供模型头。只有该版本带 `rvv_math.hpp.patch` 时才增加副本的 `common/include`。因此 V1 从 `initial` 读取数学头，V2 和 V3 从构建副本读取打过各自补丁的数学头。三版的 `rvv_point_traits.h` 均来自各自 `PCL_SOURCE` 中保留的当前公共头。[版本补丁清单](../../../../../../topic/sample_consensus/normal-plane/count-within-distance/patch/README.md#历史补丁构建)

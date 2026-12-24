@@ -14,6 +14,8 @@
 - 新增或修订规则时，先按内容的用途选文档。各类任务都应遵循的协作约定写入 `AGENTS` 文档，执行特定任务时查阅的判断条件、步骤和验收方法写入相应技能。
 - 再按适用范围选维护位置。跨库复用的协作约定写入 [AGENTS.vecorge.md](AGENTS.vecorge.md)，跨库复用的任务规则写入 [Vecorge 通用技能](AGENTS.vecorge.md#vecorge-通用技能)。仅在 PCL 工作台适用的协作约定写入本文件，依赖 PCL 接口、构建、目录或验收条件的任务规则写入下列 PCL 技能。需要落实共用规则时，PCL 技能链接它并补充本地条件。
 - 筛选 PCL 模块、审定候选或复筛暂缓项时，从[模块筛选与复筛](.agents/skills/pcl-workbench-layout/SKILL.md#模块筛选与复筛)进入通用筛选技能并确定交付位置。
+- 为 PCL 建立、迁移或复验主题时，用 [pcl-workbench-layout](.agents/skills/pcl-workbench-layout/SKILL.md) 选择源码、补丁和构建入口。
+- 为 PCL 设计、编写或审查向量实现时，用 [pcl-workbench-implementation](.agents/skills/pcl-workbench-implementation/SKILL.md) 核对分发、点型和回退。
 - 优化前核对输入约定，以及核对编译宏、选择正确性用例或实板测量、验证构建工具时，用 [pcl-workbench-validation](.agents/skills/pcl-workbench-validation/SKILL.md)。
 - 编写或审阅候选补丁、准备接入或提交 PCL 时，核对[写入 PCL 的注释](.agents/skills/pcl-workbench-authoring/SKILL.md#写入-pcl-的注释)。
 - 调整工作台命名、注释和交付语言，或确定文档存放位置时，用 [pcl-workbench-authoring](.agents/skills/pcl-workbench-authoring/SKILL.md)。

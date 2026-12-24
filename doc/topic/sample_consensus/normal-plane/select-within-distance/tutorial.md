@@ -60,7 +60,7 @@ if (&inliers != indices_.get() &&
   return;
 ```
 
-- `selectWithinDistanceRVV()` 在编译期选取布局相符的内核。内核先检查本次调用的偏移和参数范围，失败就提前返回。通过后，给内点索引和残差两个向量各准备 `indices.size()` 个可写元素。这是选点全通过时的上限。`i` 记录已经读过的输入数，`written` 记录已经留下的内点数。[^kernel]。[入口分流的写法](../../../../workflow/code-readability.md#在原入口分流)
+- `selectWithinDistanceRVV()` 在编译期选取布局相符的内核。内核先检查本次调用的偏移和参数范围，失败就提前返回。通过后，给内点索引和残差两个向量各准备 `indices.size()` 个可写元素。这是选点全通过时的上限。`i` 记录已经读过的输入数，`written` 记录已经留下的内点数。[^kernel]。[入口分流的写法](../../../../../.agents/skills/pcl-workbench-implementation/SKILL.md#在原入口分流)
 
 ## 用一次索引加载取齐字段
 

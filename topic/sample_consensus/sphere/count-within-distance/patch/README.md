@@ -34,4 +34,4 @@
 
 ## 参考资料
 
-[^overlay]: [补丁与源码来源流程](../../../../../doc/workflow/pcl-patch.md)
+[^overlay]: [补丁与源码来源流程](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)

@@ -17,7 +17,7 @@
 - 直接读取 `data` 数组时，未对齐的记录不会实例化向量助手。普通路径仍要求传给 `se3` 的浮点地址有效且对齐。[适用范围](../../../../../doc/topic/common/transforms/transform-point-cloud/deferred/unaligned-access.md)
 - 六个补丁各自以同一份普通 PCL 头文件为起点，只替换 `common/include/pcl/common/impl/transforms.hpp`。
 - 普通模式直接读取所选源码。应用补丁时，RVV 模式优先搜索 `build/` 中的头文件副本。
-- 若源码已包含变换补丁，`TOPIC_ADOPTED_PATCH_VERSION` 指定在构建副本中先反向应用的补丁。默认按直接读取 `data` 数组的实现识别。[补丁与源码来源](../../../../../doc/workflow/pcl-patch.md)
+- 若源码已包含变换补丁，`TOPIC_ADOPTED_PATCH_VERSION` 指定在构建副本中先反向应用的补丁。默认按直接读取 `data` 数组的实现识别。[补丁与源码来源](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)
 - 两项原生回归用例由 PCL 的 `test/common/test_transforms.cpp` 提供。[原生回归用例](../doc/test-command.md#整云变换原生回归) · [源码复验](../doc/run-command.md#使用接入副本复跑)
 
 [复跑入口](../doc/run-command.md) · [实现教程](../../../../../doc/topic/common/transforms/transform-point-cloud/tutorial.md)

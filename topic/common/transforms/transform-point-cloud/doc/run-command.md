@@ -86,7 +86,7 @@ done
 - 直接编译时核对对象依赖中的 `pcl/common/impl/transforms.hpp` 来自所选 PCL 源码。默认补丁模式的 RVV 对象应读取 `pcl-overlay/` 中的副本。
 
 - 复跑候选补丁时，`TOPIC_ADOPTED_PATCH_VERSION` 标识所选 PCL 源码里已应用的补丁。
-- 构建在头文件副本中反向应用该补丁，再应用所选候选。[基线补丁检查](../../../../../doc/workflow/pcl-patch.md#基线补丁的正反向检查)
+- 构建在头文件副本中反向应用该补丁，再应用所选候选。[基线补丁检查](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md#基线补丁的正反向检查)
 
 ```bash
 topic=common/transforms/transform-point-cloud

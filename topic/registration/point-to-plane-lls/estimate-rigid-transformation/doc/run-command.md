@@ -181,7 +181,7 @@ make verify TOPIC="$topic" TOPIC_VERSION=v4 TOPIC_ADOPTED_PATCH_VERSION=v6 PCL_S
 ```
 
 - 第二条命令先在构建副本恢复普通基线，再应用所选候选补丁。
-- 查 `prepare-pcl-overlay.log` 核对反向恢复及重新应用的结果。[基线恢复规则](../../../../../doc/workflow/pcl-patch.md#基线补丁的正反向检查)
+- 查 `prepare-pcl-overlay.log` 核对反向恢复及重新应用的结果。[基线恢复规则](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md#基线补丁的正反向检查)
 
 
 ## 索引配对重载

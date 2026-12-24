@@ -2,7 +2,7 @@
 
 在工作台根目录运行。构建需要 RISC-V 交叉工具链、QEMU、GNU `patch`、PCL 支撑安装及 Eigen、Boost、GoogleTest。本机覆盖由 `config/local.mk` 提供。[工作台配置](../../../../../README.md#配置与预览)
 
-测试与计时都保留 `-fno-fast-math`，乘加融合沿用目标编译器默认设置。用 `DRY_RUN=1` 检查两种模式的构建命令，再通过 `perf-asm` 核对实际指令。[乘加融合怎么核对](../../../../../doc/workflow/numerical-differences.md#乘加融合怎么核对)
+测试与计时都保留 `-fno-fast-math`，乘加融合沿用目标编译器默认设置。用 `DRY_RUN=1` 检查两种模式的构建命令，再通过 `perf-asm` 核对实际指令。[乘加融合怎么核对](../../../../../.agents/skills/vecorge-validation/references/numerical-differences.md#找到第一处差异)
 
 ## 选择源码
 

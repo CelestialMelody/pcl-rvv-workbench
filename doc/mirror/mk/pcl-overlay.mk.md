@@ -6,4 +6,4 @@
 
 `pcl-overlay.command` 记录本次生成命令和实际存在的输入文件列表。输入、补丁或命令变化时重新生成。成功后从编译对象的 `.o.command` 和 `.o.d` 核对副本顺序和实际读取路径，应用过程见该次运行的 `prepare-pcl-overlay.log`。在原构建命令后加 `DRY_RUN=1` 可预览生成命令。
 
-选择候选构建、直接复验或对已接入实现试验增量时，按[补丁工作流程](../../workflow/pcl-patch.md)确定源码基线。
+选择候选构建、直接复验或对已接入实现试验增量时，按[补丁工作流程](../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)确定源码基线。

@@ -7,7 +7,7 @@
 
 - `TOPIC_VERSION=v0` 编译普通检测。
 - 默认验证直接窗口评分（`TOPIC_VERSION=v1`）。普通模式编译 `PCL_SOURCE` 的 `dotmod.cpp`，RVV 模式编译版本补丁生成的 `dotmod.cpp`。
-- `TOPIC_VERSION=pcl` 的两种模式都编译已接入的 PCL 源码，用于直接复验。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
+- `TOPIC_VERSION=pcl` 的两种模式都编译已接入的 PCL 源码，用于直接复验。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)
 
 **日常复验。** 使用工作台配置的 PCL 源码。
 

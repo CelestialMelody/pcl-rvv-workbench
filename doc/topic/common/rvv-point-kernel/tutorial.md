@@ -93,7 +93,7 @@ XYZFields<T>::offsets     [16, 4, 8]    对齐，顺序不同
 └─ 数组或函数 → 保留原取值约定，单独核对等价条件
 ```
 
-整云变换直接操作 `data[0..3]`。球模型的 `getVector3fMap()` 与注册坐标须表示同一个点。布局检查无法验证自定义访问函数的返回值。[自定义点型的约定](../../../workflow/point-access.md#自定义点型的约定)
+整云变换直接操作 `data[0..3]`。球模型的 `getVector3fMap()` 与注册坐标须表示同一个点。布局检查无法验证自定义访问函数的返回值。[自定义点型的约定](../../../../.agents/skills/pcl-workbench-implementation/references/point-access.md#从普通实现确定取值)
 
 ### 点号与字节偏移
 

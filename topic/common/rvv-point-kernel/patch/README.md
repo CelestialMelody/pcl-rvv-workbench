@@ -11,4 +11,4 @@
 
 复跑调用方的历史补丁时，源码中的公共头和调用方要使用同一套名称。只检查类型时用 `XYZFields<T>::allF32`，按字节加载时检查 `alignedF32`。按顺序相邻还要看 `consecutiveF32`。读写共用 `pcl::rvv::byte_offsets_u32m2<T>`。
 
-从接入前的固定源码复跑时应用上述完整差异。已接入源码使用 `TOPIC_VERSION=pcl` 直接复验。[补丁工作流程](../../../../doc/workflow/pcl-patch.md)
+从接入前的固定源码复跑时应用上述完整差异。已接入源码使用 `TOPIC_VERSION=pcl` 直接复验。[补丁工作流程](../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)

@@ -2,7 +2,7 @@
 
 复跑时，所选 PCL 源码应提供[按字段间距选择指令的索引加载助手](../../../../../doc/topic/common/rvv-point-kernel/tutorial.md#索引加载的字节偏移)。如果同名入口固定逐字段加载，程序可能通过数值测试却缺少预期的分段指令。
 
-默认补丁以已接入 RVV 计数的 PCL 为起点。Make 为 RVV 模式在 `pcl-overlay/` 中准备法线平面实现和共用数学头。复验已接入的源码时选 `COUNT_VERSION=pcl`。[源码选择](../doc/run-command.md#选择计数版本) · [补丁工作流程](../../../../../doc/workflow/pcl-patch.md)
+默认补丁以已接入 RVV 计数的 PCL 为起点。Make 为 RVV 模式在 `pcl-overlay/` 中准备法线平面实现和共用数学头。复验已接入的源码时选 `COUNT_VERSION=pcl`。[源码选择](../doc/run-command.md#选择计数版本) · [补丁工作流程](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)
 
 ## 计数内核与基类点距
 

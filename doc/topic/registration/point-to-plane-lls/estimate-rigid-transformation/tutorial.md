@@ -113,7 +113,7 @@ if (detail::estimatePointToPlaneLLSFullCloudRVV<PointSource, PointTarget, Scalar
 
 普通入口用 `normal_x/y/z` 检查法线是否有限，建行时使用 `normal[0..2]`。向量入口按 `XYZFields<PointSource>`、`XYZFields<PointTarget>` 和 `NormalFields<PointTarget>` 给出的注册偏移读取源坐标、目标坐标和目标法线。自定义目标点若把法线数组和具名分量分开存放，点型作者应保证读到同一方向。
 
-例如，沿 x 轴平移 0.25 时，若数组中的法线为 (1, 0, 0)，该位移在法线上的投影为 0.25。若注册分量却为 (0, 0, 1)，投影就变成 0。两份法线都能通过有限值检查，建行得到的约束却不同。[自定义点型的约定](../../../../workflow/point-access.md#自定义点型的约定)
+例如，沿 x 轴平移 0.25 时，若数组中的法线为 (1, 0, 0)，该位移在法线上的投影为 0.25。若注册分量却为 (0, 0, 1)，投影就变成 0。两份法线都能通过有限值检查，建行得到的约束却不同。[自定义点型的约定](../../../../../.agents/skills/pcl-workbench-implementation/references/point-access.md#从普通实现确定取值)
 
 在当前 RISC-V 构建中，`PointXYZ` 占 16 字节，`PointNormal` 占 48 字节。二者的 XYZ 偏移都是 0、4、8，后者的法线偏移是 16、20、24。普通循环访问下标 2 时，源 XYZ 相对源数组起点位于 32、36、40 字节，目标 XYZ 相对目标数组起点位于 96、100、104 字节，目标法线位于 112、116、120 字节。这里的字节数取自这两个点型的实际布局[^layout]。
 

@@ -10,7 +10,7 @@
 
 - `TOPIC_VERSION=v0` 编译 `BENCH` 所选的普通 C++ 读写程序，用 0、1、16、37 个点检查读写。
 - 默认验证点字段读写接口（`TOPIC_VERSION=v1`）。两种模式都使用补丁生成的字段类型检查，普通计时仍用普通 C++ 循环。板卡配对使用同一份输入。
-- `TOPIC_VERSION=pcl` 从已包含 `pcl::rvv::Fields`、`offsetsFitU32`、公共换算函数和读写入口的 PCL 源码直接编译接口测试和性能程序。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
+- `TOPIC_VERSION=pcl` 从已包含 `pcl::rvv::Fields`、`offsetsFitU32`、公共换算函数和读写入口的 PCL 源码直接编译接口测试和性能程序。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)
 
 **日常复验。** 先从工作台补丁生成读写头并验证。
 

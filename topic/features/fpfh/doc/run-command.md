@@ -8,7 +8,7 @@
 - `TOPIC_VERSION=v1` 验证三段各 11 箱的历史专用 RVV 加权。[专用实现报告](../../../../doc/topic/features/fpfh/fixed-11-bins/report.md)
 - `TOPIC_VERSION=v2` 验证按实际列数执行逐邻居有序拓宽归约的统一实现。
 - 缺省验证按箱块在寄存器内逐箱累加的统一实现（`TOPIC_VERSION=v3`）。普通模式从 `PCL_SOURCE` 实例化，RVV 模式从版本补丁生成的头实例化。所有符合布局与参数约定的正箱数组合进入同一助手。[当前实现教程](../../../../doc/topic/features/fpfh/tutorial.md)
-- `TOPIC_VERSION=pcl` 的两种模式都读已接入寄存器内累加实现的 PCL 源码，用于直接复验。旧源码仍采用固定箱数专用分流时，通过 `TOPIC_ADOPTED_PATCH_VERSION=v1` 指定其已接入补丁。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../doc/workflow/pcl-patch.md)
+- `TOPIC_VERSION=pcl` 的两种模式都读已接入寄存器内累加实现的 PCL 源码，用于直接复验。旧源码仍采用固定箱数专用分流时，通过 `TOPIC_ADOPTED_PATCH_VERSION=v1` 指定其已接入补丁。[补丁清单](../patch/README.md) · [补丁工作流程](../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)
 
 **日常复验。** 使用工作台配置的 PCL 源码。
 

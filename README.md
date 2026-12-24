@@ -61,12 +61,12 @@ make verify DRY_RUN=1
 
 ### 构建与验证
 
-- 验证工作台候选、复验已接入的 PCL 或继续试验改动时，按[补丁与源码来源流程](doc/workflow/pcl-patch.md)选择基线和构建入口。
-- 改动点云循环时，按[点云读写方式](doc/workflow/point-access.md)核对索引、字段布局和实际调用耗时。
-- 接入 PCL 前，[逐项核对](doc/workflow/pcl-patch.md#接入前逐项核对)构建、安装和测试范围。
-- 优化可能影响浮点计算或点的去留时，按[数值差异处理流程](doc/workflow/numerical-differences.md)检查边界、定位原因和验证修法。
-- 修改已有优化时，按[源库代码组织与排版](doc/workflow/code-readability.md)处理入口分流、提前退出和代码段落。
-- 同步 PCL 上游、拆分提交或发布优化分支时，查 [Git 分支与提交](doc/workflow/git-workflow.md)。
+- 验证工作台候选、复验已接入的 PCL 或继续试验改动时，按[补丁与源码来源流程](.agents/skills/pcl-workbench-layout/references/pcl-patch.md)选择基线和构建入口。
+- 改动点云循环时，按[点云读写方式](.agents/skills/pcl-workbench-implementation/references/point-access.md)核对索引、字段布局和实际调用耗时。
+- 接入 PCL 前，[逐项核对](.agents/skills/pcl-workbench-layout/references/pcl-patch.md#接入前逐项核对)构建、安装和测试范围。
+- 优化可能影响浮点计算或点的去留时，按[数值差异处理流程](.agents/skills/pcl-workbench-validation/references/numerical.md)检查边界、定位原因和验证修法。
+- 修改已有优化时，按[源库代码组织与排版](.agents/skills/pcl-workbench-implementation/SKILL.md)处理入口分流、提前退出和代码段落。
+- 同步 PCL 上游、拆分提交或发布优化分支时，查 [Git 分支与提交](.agents/skills/pcl-workbench-authoring/references/git.md)。
 
 - 列出所选主题的测试源文件。
 

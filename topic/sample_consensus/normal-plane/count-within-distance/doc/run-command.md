@@ -7,7 +7,7 @@
 - 从工作台根目录运行。沿用交叉工具链、QEMU、PCL 支撑安装与依赖配置。本主题用 GNU `patch` 生成 PCL 实现头的构建副本。Make 读取 `PATCH`，默认从 `PATH` 查找 `patch`。[工作台配置](../../../../../README.md#配置与预览)
 - `PCL_SOURCE` 指向提供法线平面模板、字段组检查及数学修正的 PCL 源码。主题直接使用该树的 `test/sample_consensus/test_sample_consensus_plane_models.cpp` 和 `test/sac_plane_test.pcd`。PCL 支撑安装提供点云文件读取、控制台和其他链接依赖。测试驱动使用源码头中的样本一致性模型模板。[^topic-make]
 
-测试与计时都保留 `-fno-fast-math`，乘加融合沿用目标编译器默认设置。用 `DRY_RUN=1` 检查两种模式的构建命令，再通过 `perf-asm` 核对实际指令。[乘加融合怎么核对](../../../../../doc/workflow/numerical-differences.md#乘加融合怎么核对)
+测试与计时都保留 `-fno-fast-math`，乘加融合沿用目标编译器默认设置。用 `DRY_RUN=1` 检查两种模式的构建命令，再通过 `perf-asm` 核对实际指令。[乘加融合怎么核对](../../../../../.agents/skills/vecorge-validation/references/numerical-differences.md#找到第一处差异)
 
 ## 选择计数版本
 
@@ -26,7 +26,7 @@ make verify TOPIC=sample_consensus/normal-plane/count-within-distance
 make verify TOPIC=sample_consensus/normal-plane/count-within-distance COUNT_VERSION=pcl
 ```
 
-从固定源码取基线、保存各版补丁和准备接入评审的步骤见补丁流程。[版本补丁清单](../patch/README.md) · [PCL 补丁工作流程](../../../../../doc/workflow/pcl-patch.md)
+从固定源码取基线、保存各版补丁和准备接入评审的步骤见补丁流程。[版本补丁清单](../patch/README.md) · [PCL 补丁工作流程](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md)
 
 ## 从配置到验证
 
@@ -176,7 +176,7 @@ make perf-asm TOPIC=sample_consensus/normal-plane/count-within-distance BENCH=na
 ## 新建板卡采样
 
 - 配好 `BOARD_TARGET`、`BOARD_CPU`、板卡工具和本机 SSH 认证，再用 `check-board` 核对连接。板卡使用当前 PCL 的 common 支撑库和 RISC-V 运行库。[板卡配置](../../../../../doc/config/topic-build.md#板卡采样参数)
-- 每轮配对采集普通和所选 RVV 路径。下列命令用 `COUNT_VERSION=pcl` 测量从 PCL 源码实例化的完整计数。比较两种 RVV 加载方式时，另以同输入、同环境和同轮运行两个实现。[累计收益与本轮收益](../../../../../doc/workflow/pcl-patch.md#累计收益与本轮收益)
+- 每轮配对采集普通和所选 RVV 路径。下列命令用 `COUNT_VERSION=pcl` 测量从 PCL 源码实例化的完整计数。比较两种 RVV 加载方式时，另以同输入、同环境和同轮运行两个实现。[累计收益与本轮收益](../../../../../.agents/skills/pcl-workbench-layout/references/pcl-patch.md#累计收益与本轮收益)
 - 按访问布局依次采样。每个命令用一个运行编号保存构建、反汇编、原始样本、汇总和报告。默认每组 11 档、每档 8 轮，每条样本预热 16 次并计时 128 次。下列命令用 `BOARD_ITERATIONS=32` 复跑报告的计时条件。也可以用 `BOARD_SIZES`、`BOARD_ROUNDS` 和 `BOARD_WARMUP` 覆盖其余条件。[^sampling]
 
 ```bash
