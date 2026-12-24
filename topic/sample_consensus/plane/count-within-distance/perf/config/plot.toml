@@ -1,0 +1,47 @@
+# 由 perf/util/workflow.py 在离线重绘时读取。
+# 说明见 doc/mirror/topic/sample_consensus/plane/count-within-distance/perf/config/plot.toml.md。
+
+[style]
+marker_size = 2.8
+line_width = 1.05
+
+[series.compiler-auto-vec]
+label = "Ordinary C++"
+color = "#46576d"
+marker = "o"
+
+[series.rvv]
+label = "{implementation}"
+color = "#0072b2"
+marker = "s"
+
+[axes]
+x_label = "Input indices"
+latency_label = "Time ({unit}/call)"
+time_unit = "us"
+latency_scale = "log2"
+speedup_label = "Paired speedup (ordinary / RVV)"
+speedup_scale = "linear"
+
+[detail]
+context = [
+    "{board} | {run_id}",
+    "{rounds} paired rounds, {iterations} timed calls per sample",
+    "Points: medians. Error bars: observed minimum and maximum.",
+]
+notes = []
+
+[detail.title]
+identity = "Plane inlier count – identity"
+ordered-subset = "Plane inlier count – ordered-subset"
+shuffled-subset = "Plane inlier count – shuffled-subset"
+boundary-mixed = "Plane inlier count – boundary-mixed"
+axis-identity = "Plane inlier count – axis-identity"
+axis-adjacent-swap = "Plane inlier count – axis-adjacent-swap"
+
+[implementations]
+v1 = "RVV, widened distance comparison and field gather"
+v2 = "RVV, corrected distance and field gather"
+v3 = "RVV, corrected distance and segment gather"
+pcl = "RVV from selected PCL source"
+historical = "Historical RVV, d-first and rounded float threshold"

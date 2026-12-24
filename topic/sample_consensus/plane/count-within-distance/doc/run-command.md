@@ -98,3 +98,8 @@ make plot TOPIC=sample_consensus/plane/count-within-distance TOPIC_VERSION=v3 BE
 ```
 
 将 `<run_id>` 换为实际运行编号。主机从 `log/topic/sample_consensus/plane/count-within-distance/versions/<version>/<BENCH>/<run_id>/board/` 的 `sample.jsonl` 复算统计。`context.json` 中 `status=complete` 表示成功完成采集。修正后的 V1 单独使用 `versions/v1-wide/<BENCH>/`。旧 V1 的数据只描述从 d 累加和就近转换阈值的历史版本。选择正式主批时才发布图和脱敏摘要，定点诊断和其他候选可以用 `PUBLISH_REPORT=0` 独立重绘。[报告](../../../../../doc/topic/sample_consensus/plane/count-within-distance/report.md) · [原始样本字段](../../../../../doc/output/perf.md)
+
+## 修改展示配置
+
+- [展示代码](../perf/util/workflow.py)在采集前和每次 `make report`、`make report-detail` 时读取[报告文案](../perf/config/report.toml)。重印保留采集时的 `report.txt`。[报告字段](../../../../../doc/config/benchmark-report.md)
+- 选用同一批记录执行 `make plot PUBLISH_REPORT=0`，程序读取[绘图配置](../perf/config/plot.toml)并替换本机 `board/plot/` 下的同名图。改图例可比较两版 SVG。改时间单位还要检查点值和观测区间。[绘图字段](../../../../../doc/config/benchmark-plot.md)

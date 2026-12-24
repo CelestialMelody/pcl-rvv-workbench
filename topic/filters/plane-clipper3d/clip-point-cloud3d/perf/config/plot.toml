@@ -1,0 +1,59 @@
+# 由 perf/util/workflow.py 在离线重绘时读取。
+# 说明见 doc/mirror/topic/filters/plane-clipper3d/clip-point-cloud3d/perf/config/plot.toml.md。
+
+[style]
+marker_size = 2.8
+line_width = 1.05
+
+[series.compiler-auto-vec]
+label = "Compiler auto-vec"
+color = "#46576d"
+marker = "o"
+
+[series.rvv]
+label = "Explicit RVV"
+color = "#0072b2"
+marker = "s"
+
+[axes]
+latency_label = "Time per clipping call ({unit})"
+time_unit = "us"
+latency_scale = "log10"
+speedup_label = "Paired speedup (auto / RVV)"
+speedup_scale = "linear"
+
+[axes.x_label]
+balanced = "Input points per call"
+high-retention = "Input points per call"
+subset-contiguous-low = "Visited indices per call"
+subset-contiguous-balanced = "Visited indices per call"
+subset-contiguous-high = "Visited indices per call"
+subset-strided-low = "Visited indices per call"
+subset-strided-balanced = "Visited indices per call"
+subset-strided-high = "Visited indices per call"
+subset-random-low = "Visited indices per call"
+subset-random-balanced = "Visited indices per call"
+subset-random-high = "Visited indices per call"
+subset-repeated-low = "Visited indices per call"
+subset-repeated-balanced = "Visited indices per call"
+subset-repeated-high = "Visited indices per call"
+
+[detail]
+context = ["{board} | {run_id}", "{rounds} paired rounds, {iterations} timed calls per sample"]
+notes = ["Markers show medians. Whiskers show observed minima and maxima."]
+
+[detail.title]
+balanced = "Whole-cloud plane clipping · 50% retention"
+high-retention = "Whole-cloud plane clipping · 87.5% retention"
+subset-contiguous-low = "Indexed plane clipping · contiguous · nominal 12.5% retention"
+subset-contiguous-balanced = "Indexed plane clipping · contiguous · nominal 50% retention"
+subset-contiguous-high = "Indexed plane clipping · contiguous · nominal 87.5% retention"
+subset-strided-low = "Indexed plane clipping · strided · nominal 12.5% retention"
+subset-strided-balanced = "Indexed plane clipping · strided · nominal 50% retention"
+subset-strided-high = "Indexed plane clipping · strided · nominal 87.5% retention"
+subset-random-low = "Indexed plane clipping · random · nominal 12.5% retention"
+subset-random-balanced = "Indexed plane clipping · random · nominal 50% retention"
+subset-random-high = "Indexed plane clipping · random · nominal 87.5% retention"
+subset-repeated-low = "Indexed plane clipping · repeated · nominal 12.5% retention"
+subset-repeated-balanced = "Indexed plane clipping · repeated · nominal 50% retention"
+subset-repeated-high = "Indexed plane clipping · repeated · nominal 87.5% retention"

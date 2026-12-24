@@ -18,20 +18,11 @@ SUBSET_ORDERS = ("contiguous", "strided", "random", "repeated")
 RETENTION_LEVELS = {"low": 7, "balanced": 4, "high": 1}
 CLOUD_POINTS = 1 << 20
 MIN_LEVEL = {"balanced": 4, "high-retention": 1}
-TITLES = {"balanced": "Whole-cloud plane clipping · 50% retention",
-          "high-retention": "Whole-cloud plane clipping · 87.5% retention"}
 for access in SUBSET_ORDERS:
     for retention, level in RETENTION_LEVELS.items():
-        name = f"subset-{access}-{retention}"
-        MIN_LEVEL[name] = level
-        TITLES[name] = f"Indexed plane clipping · {access} · nominal {(8 - level) * 12.5:g}% retention"
-CANDIDATE_LABELS = {"v1": "RVV with the original whole-cloud dispatch",
-                    "v2": "RVV with field-wise XYZ loads and the Release multiply-add order",
-                    "v3": "RVV with segmented XYZ loads and the Release multiply-add order",
-                    "v4": "RVV with indexed XYZ loads and a dedicated Standard implementation",
-                    "pcl": "RVV from the selected PCL source"}
-SERIES = {"compiler-auto-vec": dict(label="Compiler auto-vec", color="#46576d", marker="o"),
-          "rvv": dict(label="Explicit RVV", color="#0072b2", marker="s")}
+        MIN_LEVEL[f"subset-{access}-{retention}"] = level
+VERSIONS = ("v1", "v2", "v3", "v4", "pcl")
+METHODS = ("compiler-auto-vec", "rvv")
 
 
 def parse_sizes(benchmark, text):
@@ -115,17 +106,20 @@ def check_outputs(benchmark, rows):
     return result
 
 
-def report_notes():
-    return ("Timing covers resetting the output (including its prefix for subsets), the public clipping call and accumulation of the appended count.",
-            "Output capacity is reserved up front. Exact ordered indices are checked before and after timing.",
-            "The speedup is the median of within-round ratios. The range spans the observed paired ratios.")
+def load_report_text(benchmark):
+    from util.lib.python.perf.config import load_report
+
+    return load_report(CONFIG, benchmark, columns={"summary": 7, "detail": 5},
+                       fields={"size": "visits" if benchmark.startswith("subset-") else "points"},
+                       labels={"implementations": VERSIONS})
 
 
 def call_us(points):
     return points / 1000
 
 
-def report(summary, context, notes, *, detail=False):
+def report(summary, context, text, *, detail=False):
+    notes = text["notes"]
     board, build = context["board"], context["build"]
     rows, pairs = [], []
     for group in summary["groups"]:
@@ -134,25 +128,23 @@ def report(summary, context, notes, *, detail=False):
         times = group["median_ns_per_point"]
         ratios = [row["speedup"]["rvv"] for row in group["rounds"]]
         rows.append((points, kept, group["round_count"],
-                     *(f"{times[method] * call_us(points):.6g}" for method in SERIES),
+                     *(f"{times[method] * call_us(points):.6g}" for method in METHODS),
                      f"{group['median_speedup']['rvv']:.5g}x", f"{min(ratios):.5g}x..{max(ratios):.5g}x"))
         if detail:
             for row in group["rounds"]:
                 pairs.append((points, row["round"],
-                              *(f"{row['ns_per_point'][method] * call_us(points):.6g}" for method in SERIES),
+                              *(f"{row['ns_per_point'][method] * call_us(points):.6g}" for method in METHODS),
                               f"{row['speedup']['rvv']:.5g}x"))
     size_label = "visits" if context["benchmark"].startswith("subset-") else "points"
-    tables = [Table("Summary", (size_label, "retained", "rounds", "auto µs/call", "RVV µs/call",
-                                "auto/RVV", "min..max"), rows, right=tuple(range(7)))]
+    tables = [Table(*text["summary"], rows, right=tuple(range(7)))]
     if detail:
-        tables.append(Table("Paired rounds", (size_label, "round", "auto µs/call", "RVV µs/call",
-                                              "auto/RVV"), pairs, right=tuple(range(5))))
+        tables.append(Table(*text["detail"], pairs, right=tuple(range(5))))
     start, end = board["environment"], board["environment_end"]
     workload = [("cloud points", context["cloud_points"]), ("output prefix", context["prefix_size"])] if size_label == "visits" else []
-    return Report(TITLES[context["benchmark"]], [
+    return Report(text["title"], [
         *workload,
         ("run", context["run_id"]),
-        ("candidate", CANDIDATE_LABELS[build["topic_version"]]),
+        ("candidate", text["implementations"][build["topic_version"]]),
         ("board", board["model"]),
         ("CPU / kernel / VLEN", f'{board["cpu"]} / {board["kernel"]} / {board["vlen_bits"]} bits'),
         ("governor start/end", f'{start["governor"]} / {end["governor"]}'),
@@ -167,35 +159,22 @@ def report(summary, context, notes, *, detail=False):
 
 
 def plot(summary, context, run):
-    from vecorge_plot import Axis, Details, Style
-    from util.lib.python.perf.plotting import Panel, save_plots, series_from_summary
+    from util.lib.python.perf.plotting import plot_calls
 
     groups = summary["groups"]
     sizes = [group["points"] for group in groups]
     ticks = [(size, f"{size:,}") for size in sizes if size in (64, 256, 4096, 65536, 1048576)]
-    x_label = "Visited indices per call" if context["benchmark"].startswith("subset-") else "Input points per call"
-    x_axis = Axis(x_label, "log2", ticks=ticks if len(ticks) >= 2 else None)
-    details = Details(TITLES[context["benchmark"]], (
-        f'{context["board"]["model"]} | {context["run_id"]}',
-        f'{context["rounds"]} paired rounds, {context["iterations"]} timed calls per sample',
-    ), ("Markers show medians. Whiskers show observed minima and maxima.",))
-    panels = [
-        Panel("latency", [series_from_summary(groups, method, "ns_per_point", appearance, scale=call_us)
-                          for method, appearance in SERIES.items()],
-              x_axis, Axis("Time per clipping call (µs)", "log10"), details),
-        Panel("speedup", [series_from_summary(groups, "rvv", "speedup", SERIES["rvv"])],
-              x_axis, Axis("Paired speedup (auto / RVV)"), details, 1),
-    ]
-    return save_plots(run, sizes, panels, style=Style(marker_size=2.8, line_width=1.05), paper_format="svg")
+    return plot_calls(CONFIG, summary, context, run, ticks=ticks if len(ticks) >= 2 else None)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 3 or sys.argv[1] not in MIN_LEVEL or sys.argv[2] not in ("v0", *CANDIDATE_LABELS):
+    if len(sys.argv) < 3 or sys.argv[1] not in MIN_LEVEL or sys.argv[2] not in ("v0", *VERSIONS):
         raise SystemExit("expected a plane clipping BENCH and TOPIC_VERSION (v0, v1, v2, v3, v4 or pcl)")
     benchmark, version = sys.argv[1:3]
     del sys.argv[1:3]
     workflow = BoardWorkflow(TOPIC, benchmark, CONFIG, "visits" if benchmark.startswith("subset-") else "points", partial(parse_sizes, benchmark),
                              partial(build_evidence, benchmark, version), partial(check_outputs, benchmark),
                              sys.modules[__name__], latest_board=version_pointer(f"latest-board-{benchmark}", version),
-                             figure_root=ROOT / "doc" / "topic" / TOPIC / "img")
+                             figure_root=ROOT / "doc" / "topic" / TOPIC / "img",
+                             version=version)
     raise SystemExit(workflow.main())

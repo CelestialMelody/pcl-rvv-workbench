@@ -1,0 +1,33 @@
+# 由 perf/util/workflow.py 在采集与离线重印时读取。
+# 说明见 doc/mirror/topic/common/transforms/transform-point-cloud/perf/config/report.toml.md。
+notes = [
+    "Each sample times calls to the public 4x4 matrix overload on dense PointXYZ clouds.",
+    "Output capacity is preallocated. The in-place task includes resetting the input on every call.",
+    "All output coordinates are checked against a double-precision reference outside the timer.",
+    "Speedups pair the ordinary and RVV calls in each round. The range shows observed extremes.",
+]
+
+[title]
+copy-all = "Whole-cloud transform with field copy"
+coordinates-only = "Whole-cloud transform without field copy"
+in-place = "In-place whole-cloud transform with reset"
+
+[summary]
+title = "Summary"
+columns = ["points", "rounds", "auto µs/call", "RVV µs/call", "auto/RVV", "min..max"]
+
+[detail]
+title = "Paired rounds"
+columns = ["points", "round", "auto µs/call", "RVV µs/call", "auto/RVV"]
+
+[implementations]
+v1 = "XYZ stores only"
+v2 = "XYZ and homogeneous component stores"
+v3 = "Rotation before translation"
+v4 = "Aligned XYZ and separate homogeneous store"
+v5 = "Segmented XYZ load and four-component store"
+v6 = "Direct load and store of the point coordinate array"
+pcl = "Whole-cloud matrix transform from PCL source"
+
+[checks]
+error = "Maximum absolute coordinate error: ordinary {ordinary}, RVV {rvv}, limit {limit}."

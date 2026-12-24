@@ -13,20 +13,9 @@ from vecorge_console import Cell, Report, Table
 from util.lib.python.perf.workflow import BoardWorkflow, ROOT, record_build, record_dependency
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
-TITLES = {"copy-all": "Whole-cloud transform with field copy",
-          "coordinates-only": "Whole-cloud transform without field copy",
-          "in-place": "In-place whole-cloud transform with reset"}
-IMPLEMENTATIONS = {
-    "v1": "XYZ stores only",
-    "v2": "XYZ and homogeneous component stores",
-    "v3": "Rotation before translation",
-    "v4": "Aligned XYZ and separate homogeneous store",
-    "v5": "Segmented XYZ load and four-component store",
-    "v6": "Direct load and store of the point coordinate array",
-    "pcl": "Whole-cloud matrix transform from PCL source",
-}
-METHODS = {"compiler-auto-vec": dict(label="Ordinary C++", color="#46576d", marker="o"),
-           "rvv": dict(label="Explicit RVV", color="#0072b2", marker="s")}
+BENCHMARKS = ("copy-all", "coordinates-only", "in-place")
+VERSIONS = ('v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'pcl')
+METHODS = ("compiler-auto-vec", "rvv")
 COORDINATE_TOLERANCE = 2.0e-5
 
 
@@ -68,18 +57,20 @@ def check_outputs(rows):
     return dict(max_abs_coordinate_error=errors)
 
 
-def report_notes():
-    return ("Each sample times calls to the public 4x4 matrix overload on dense PointXYZ clouds.",
-            "Output capacity is preallocated. The in-place task includes resetting the input on every call.",
-            "All output coordinates are checked against a double-precision reference outside the timer.",
-            "Speedups pair the ordinary and RVV calls in each round. The range shows observed extremes.")
+def load_report_text(benchmark):
+    from util.lib.python.perf.config import load_report
+
+    return load_report(CONFIG, benchmark, columns={"summary": 6, "detail": 5},
+                       labels={"implementations": VERSIONS},
+                       checks={"error": ("ordinary", "rvv", "limit")})
 
 
 def call_us(points):
     return points / 1000
 
 
-def report(summary, context, notes, *, detail=False):
+def report(summary, context, text, *, detail=False):
+    notes = text["notes"]
     board, build = context["board"], context["build"]
     rows, pairs = [], []
     for group in summary["groups"]:
@@ -96,18 +87,17 @@ def report(summary, context, notes, *, detail=False):
                 pairs.append((points, row["round"],
                               *(f"{row['ns_per_point'][m] * call_us(points):.6g}" for m in METHODS),
                               f"{row['speedup']['rvv']:.5g}x"))
-    tables = [Table("Summary", ("points", "rounds", "auto µs/call", "RVV µs/call",
-                                "auto/RVV", "min..max"), rows, right=tuple(range(6)))]
+    tables = [Table(*text["summary"], rows, right=tuple(range(6)))]
     if detail:
-        tables.append(Table("Paired rounds", ("points", "round", "auto µs/call", "RVV µs/call",
-                                               "auto/RVV"), pairs, right=tuple(range(5))))
+        tables.append(Table(*text["detail"], pairs, right=tuple(range(5))))
     start, end = board["environment"], board["environment_end"]
     errors = context["max_abs_coordinate_error"]
-    notes = (*notes, f"Maximum absolute coordinate error: ordinary {errors['compiler-auto-vec']:.6g}, "
-                     f"RVV {errors['rvv']:.6g}, limit {COORDINATE_TOLERANCE:.6g}.")
-    return Report(TITLES[context["benchmark"]], [
+    notes = (*notes, text["checks"]["error"].format(
+        ordinary=f"{errors['compiler-auto-vec']:.6g}", rvv=f"{errors['rvv']:.6g}",
+        limit=f"{COORDINATE_TOLERANCE:.6g}"))
+    return Report(text["title"], [
         ("run", context["run_id"]),
-        ("RVV implementation", IMPLEMENTATIONS[build["topic_version"]]),
+        ("RVV implementation", text["implementations"][build["topic_version"]]),
         ("board", board["model"]),
         ("CPU / kernel / VLEN", f'{board["cpu"]} / {board["kernel"]} / {board["vlen_bits"]} bits'),
         ("governor start/end", f'{start["governor"]} / {end["governor"]}'),
@@ -121,8 +111,7 @@ def report(summary, context, notes, *, detail=False):
 
 
 def plot(summary, context, run):
-    from vecorge_plot import Axis, Details, Style
-    from util.lib.python.perf.plotting import Panel, save_boundary_scaling_plot, save_plots, series_from_summary
+    from util.lib.python.perf.plotting import plot_calls, save_boundary_scaling_plot
 
     groups = summary["groups"]
     sizes = [group["points"] for group in groups]
@@ -130,32 +119,19 @@ def plot(summary, context, run):
     # 趋势从两批容量加一点的档位开始，并纳入非幂次的百万点档。
     scaling_sizes = {size for size in sizes if size >= 2 * lanes + 1}
     ticks = [(size, f"{size:,}") for size in sizes if size in (16, 33, 128, 2048, 32768, 1000000)]
-    x_axis = Axis("Input points", "log2", ticks=ticks if len(ticks) >= 2 else None)
-    details = Details(TITLES[context["benchmark"]], context=(
-        f'{context["board"]["model"]} | {context["run_id"]}',
-        IMPLEMENTATIONS[context["build"]["topic_version"]],
-        f'{context["rounds"]} paired rounds, {context["iterations"]} timed calls per sample',
-        "Points: medians. Error bars: observed minimum and maximum.",
-    ))
-    panels = [
-        Panel("latency", [series_from_summary(groups, method, "ns_per_point", style, scale=call_us)
-                          for method, style in METHODS.items()],
-              x_axis, Axis("Time (µs/call)", "log2"), details),
-        Panel("speedup", [series_from_summary(groups, "rvv", "speedup", METHODS["rvv"])],
-              x_axis, Axis("Paired speedup (ordinary / RVV)", "log2"), details, 1),
-    ]
-    return save_plots(run, sizes, panels, style=Style(marker_size=2.8, line_width=1.05),
+    return plot_calls(CONFIG, summary, context, run, ticks=ticks if len(ticks) >= 2 else None,
                       render=partial(save_boundary_scaling_plot, lanes=lanes, scaling_sizes=scaling_sizes),
-                      paper_format="svg")
+                      version=context["build"]["topic_version"])
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4 or sys.argv[2] not in TITLES or sys.argv[3] not in ("v0", *IMPLEMENTATIONS):
-        raise SystemExit(f"expected TOPIC, BENCH from {', '.join(TITLES)} and TOPIC_VERSION")
+    if len(sys.argv) < 4 or sys.argv[2] not in BENCHMARKS or sys.argv[3] not in ("v0", *VERSIONS):
+        raise SystemExit(f"expected TOPIC, BENCH from {', '.join(BENCHMARKS)} and TOPIC_VERSION")
     topic, benchmark, version = sys.argv[1:4]
     del sys.argv[1:4]
     workflow = BoardWorkflow(topic, benchmark, CONFIG, "points", parse_sizes,
                              partial(build_evidence, benchmark, version), check_outputs,
                              sys.modules[__name__], requires_libraries=True, latest_board=f"latest-board-{benchmark}",
-                             figure_root=ROOT / "doc" / "topic" / topic / "img")
+                             figure_root=ROOT / "doc" / "topic" / topic / "img",
+                             version=version)
     raise SystemExit(workflow.main())

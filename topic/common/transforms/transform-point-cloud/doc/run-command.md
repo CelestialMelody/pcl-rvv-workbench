@@ -193,3 +193,8 @@ make plot TOPIC="$topic" BENCH="$bench" RUN_ID="$run_id"
 - 查看仅写 XYZ 的批次时，加入 `TOPIC_VERSION=v1`。
 - 仅写 XYZ 的批次保存在 `log/topic/<TOPIC>/<run_id>/board/`。
 - 重绘结果写入所选批次的 `plot/`。
+
+## 修改展示配置
+
+- [展示代码](../perf/util/workflow.py)在采集前和每次 `make report`、`make report-detail` 时读取[报告文案](../perf/config/report.toml)。重印保留采集时的 `report.txt`。[报告字段](../../../../../doc/config/benchmark-report.md)
+- 选用同一批记录执行 `make plot PUBLISH_REPORT=0`，程序读取[绘图配置](../perf/config/plot.toml)并替换本机 `board/plot/` 下的同名图。改图例可比较两版 SVG。改时间单位还要检查点值和观测区间。[绘图字段](../../../../../doc/config/benchmark-plot.md)

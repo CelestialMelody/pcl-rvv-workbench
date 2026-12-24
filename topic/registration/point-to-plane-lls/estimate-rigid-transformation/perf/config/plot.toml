@@ -1,0 +1,52 @@
+# 由 perf/util/workflow.py 在离线重绘时读取。
+# 说明见 doc/mirror/topic/registration/point-to-plane-lls/estimate-rigid-transformation/perf/config/plot.toml.md。
+
+[style]
+marker_size = 2.8
+line_width = 1.05
+
+[series.compiler-auto-vec]
+label = "Ordinary C++"
+color = "#46576d"
+marker = "o"
+
+[series.rvv]
+label = "Explicit RVV"
+color = "#0072b2"
+marker = "s"
+
+[axes]
+x_label = "Point pairs"
+latency_label = "Time ({unit}/call)"
+time_unit = "us"
+latency_scale = "log2"
+speedup_label = "Paired speedup (ordinary / RVV)"
+speedup_scale = "linear"
+
+[detail]
+context = [
+    "{board} | CPU {cpu}, VLEN {vlen_bits} bits | {run_id}",
+    "{rounds} paired rounds, {warmup} warmup and {iterations} timed calls per sample",
+    "Points: medians. Error bars: observed minimum and maximum.",
+]
+notes = []
+
+[detail.title]
+point-normal = "Point-to-plane LLS, PointNormal to PointNormal"
+pointxyz-to-pointnormal = "Point-to-plane LLS, PointXYZ to PointNormal"
+pointxyz-to-pointxyzinormal = "Point-to-plane LLS, PointXYZ to PointXYZINormal"
+corrs-contiguous = "Point-to-plane LLS, PointNormal to PointNormal, corrs, contiguous"
+corrs-local = "Point-to-plane LLS, PointNormal to PointNormal, corrs, local"
+corrs-random = "Point-to-plane LLS, PointNormal to PointNormal, corrs, random"
+corrs-near-degenerate = "Point-to-plane LLS, PointNormal to PointNormal, corrs, near-degenerate"
+corrs-near-degenerate-random = "Point-to-plane LLS, PointNormal to PointNormal, corrs, near-degenerate-random"
+source-indices-contiguous = "Point-to-plane LLS, PointNormal to PointNormal, source-indices, contiguous"
+source-indices-local = "Point-to-plane LLS, PointNormal to PointNormal, source-indices, local"
+source-indices-random = "Point-to-plane LLS, PointNormal to PointNormal, source-indices, random"
+source-indices-near-degenerate = "Point-to-plane LLS, PointNormal to PointNormal, source-indices, near-degenerate"
+source-indices-near-degenerate-random = "Point-to-plane LLS, PointNormal to PointNormal, source-indices, near-degenerate-random"
+both-indices-contiguous = "Point-to-plane LLS, PointNormal to PointNormal, both-indices, contiguous"
+both-indices-local = "Point-to-plane LLS, PointNormal to PointNormal, both-indices, local"
+both-indices-random = "Point-to-plane LLS, PointNormal to PointNormal, both-indices, random"
+both-indices-near-degenerate = "Point-to-plane LLS, PointNormal to PointNormal, both-indices, near-degenerate"
+both-indices-near-degenerate-random = "Point-to-plane LLS, PointNormal to PointNormal, both-indices, near-degenerate-random"

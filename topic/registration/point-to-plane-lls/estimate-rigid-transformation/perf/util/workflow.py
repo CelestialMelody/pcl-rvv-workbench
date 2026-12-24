@@ -14,26 +14,13 @@ from vecorge_console import Cell, Report, Table
 from util.lib.python.perf.workflow import BoardWorkflow, ROOT, record_build, record_dependency
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
-TITLES = {
-    "point-normal": "PointNormal to PointNormal",
-    "pointxyz-to-pointnormal": "PointXYZ to PointNormal",
-    "pointxyz-to-pointxyzinormal": "PointXYZ to PointXYZINormal",
-}
-for pairing in ("corrs", "source-indices", "both-indices"):
-    for order in ("contiguous", "local", "random", "near-degenerate", "near-degenerate-random"):
-        TITLES[f"{pairing}-{order}"] = f"PointNormal to PointNormal, {pairing}, {order}"
-IMPLEMENTATIONS = {
-    "v0": "Ordinary PCL point iterators",
-    "v1": "Single-precision block accumulation",
-    "v2": "Single-precision blocks with conditioning checks",
-    "v3": "Subtract before projection, double-precision accumulation",
-    "v4": "Project before subtraction, double-precision accumulation",
-    "v5": "Indexed block gathering and double-precision reduction",
-    "v6": "Shared row blocks with direct indexed retry",
-    "pcl": "LLS from the selected PCL source",
-}
-METHODS = {"compiler-auto-vec": dict(label="Ordinary C++", color="#46576d", marker="o"),
-           "rvv": dict(label="Explicit RVV", color="#0072b2", marker="s")}
+BENCHMARKS = (
+    "point-normal", "pointxyz-to-pointnormal", "pointxyz-to-pointxyzinormal",
+    *(f"{pairing}-{order}" for pairing in ("corrs", "source-indices", "both-indices")
+      for order in ("contiguous", "local", "random", "near-degenerate", "near-degenerate-random")),
+)
+VERSIONS = ('v0', 'v1', 'v2', 'v3', 'v4', 'v5', 'v6', 'pcl')
+METHODS = ("compiler-auto-vec", "rvv")
 MATRIX_TOLERANCE = 1.0e-5  # 与 bench_lls.cpp 的输出检查一致。
 
 
@@ -91,18 +78,20 @@ def check_outputs(rows):
     return checks
 
 
-def report_notes():
-    return ("Both modes time the selected full public overload, including pair extraction and the solve.",
-            "The input has unit target normals and known translation. Near-degenerate benches exercise the solve guard.",
-            "Cloud/index setup and output checks are outside the timer. The 63-pair case uses the iterator.",
-            "Speedups pair ordinary and RVV calls in each round. Ranges show observed extremes.")
+def load_report_text(benchmark):
+    from util.lib.python.perf.config import load_report
+
+    return load_report(CONFIG, benchmark, columns={"summary": 6, "detail": 5},
+                       labels={"implementations": VERSIONS},
+                       checks={"error": ("ordinary", "rvv", "limit")})
 
 
 def call_us(points):
     return points / 1000
 
 
-def report(summary, context, notes, *, detail=False):
+def report(summary, context, text, *, detail=False):
+    notes = text["notes"]
     board, build = context["board"], context["build"]
     rows, pairs = [], []
     for group in summary["groups"]:
@@ -119,18 +108,17 @@ def report(summary, context, notes, *, detail=False):
                 pairs.append((points, row["round"],
                               *(f"{row['ns_per_point'][m] * call_us(points):.6g}" for m in METHODS),
                               f"{row['speedup']['rvv']:.5g}x"))
-    tables = [Table("Summary", ("pairs", "rounds", "auto µs/call", "RVV µs/call",
-                               "auto/RVV", "min..max"), rows, right=tuple(range(6)))]
+    tables = [Table(*text["summary"], rows, right=tuple(range(6)))]
     if detail:
-        tables.append(Table("Paired rounds", ("pairs", "round", "auto µs/call", "RVV µs/call",
-                                              "auto/RVV"), pairs, right=tuple(range(5))))
+        tables.append(Table(*text["detail"], pairs, right=tuple(range(5))))
     start, end = board["environment"], board["environment_end"]
     errors = context["max_abs_matrix_error"]
-    notes = (*notes, f"Maximum absolute matrix error: ordinary {errors['compiler-auto-vec']:.6g}, "
-                     f"RVV {errors['rvv']:.6g}, limit {MATRIX_TOLERANCE:.6g}.")
-    return Report(TITLES[context["benchmark"]], [
+    notes = (*notes, text["checks"]["error"].format(
+        ordinary=f"{errors['compiler-auto-vec']:.6g}", rvv=f"{errors['rvv']:.6g}",
+        limit=f"{MATRIX_TOLERANCE:.6g}"))
+    return Report(text["title"], [
         ("run", context["run_id"]),
-        ("implementation", IMPLEMENTATIONS[build["topic_version"]]),
+        ("implementation", text["implementations"][build["topic_version"]]),
         ("version", build["topic_version"]),
         ("board", board["model"]),
         ("CPU / kernel / VLEN", f'{board["cpu"]} / {board["kernel"]} / {board["vlen_bits"]} bits'),
@@ -170,39 +158,24 @@ def render_board_plot(stem, sizes, series, *, x_axis, y_axis, reference, details
 
 
 def plot(summary, context, run):
-    from vecorge_plot import Axis, Details, Style
-    from util.lib.python.perf.plotting import Panel, save_plots, series_from_summary
+    from util.lib.python.perf.plotting import plot_calls
 
     groups = summary["groups"]
     sizes = [group["points"] for group in groups]
     ticks = [(size, f"{size:,}") for size in sizes if size in (64, 257, 4096, 65536, 262144)]
-    x_axis = Axis("Point pairs", "log2", ticks=ticks if len(ticks) >= 2 else None)
-    board = context["board"]
-    details = Details(f'Point-to-plane LLS, {TITLES[context["benchmark"]]}', context=(
-        f'{board["model"]} | CPU {board["cpu"]}, VLEN {board["vlen_bits"]} bits | {context["run_id"]}',
-        f'{context["rounds"]} paired rounds, {context["warmup"]} warmup and '
-        f'{context["iterations"]} timed calls per sample',
-        "Points: medians. Error bars: observed minimum and maximum.",
-    ))
-    panels = [
-        Panel("latency", [series_from_summary(groups, method, "ns_per_point", style, scale=call_us)
-                          for method, style in METHODS.items()],
-              x_axis, Axis("Time (µs/call)", "log2"), details),
-        Panel("speedup", [series_from_summary(groups, "rvv", "speedup", METHODS["rvv"])],
-              x_axis, Axis("Paired speedup (ordinary / RVV)"), details, 1),
-    ]
-    return save_plots(run, sizes, panels, style=Style(marker_size=2.8, line_width=1.05),
-                      render=render_board_plot, paper_format="svg")
+    return plot_calls(CONFIG, summary, context, run, ticks=ticks if len(ticks) >= 2 else None,
+                      render=render_board_plot)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4 or sys.argv[2] not in TITLES or sys.argv[3] not in IMPLEMENTATIONS:
-        raise SystemExit(f"expected TOPIC, BENCH from {', '.join(TITLES)} and TOPIC_VERSION")
+    if len(sys.argv) < 4 or sys.argv[2] not in BENCHMARKS or sys.argv[3] not in VERSIONS:
+        raise SystemExit(f"expected TOPIC, BENCH from {', '.join(BENCHMARKS)} and TOPIC_VERSION")
     topic, benchmark, version = sys.argv[1:4]
     del sys.argv[1:4]
     workflow = BoardWorkflow(topic, benchmark, CONFIG, "pairs", parse_sizes,
                              partial(build_evidence, benchmark, version), check_outputs,
                              sys.modules[__name__], requires_libraries=True,
                              latest_board=f"latest-board-{benchmark}",
-                             figure_root=ROOT / "doc" / "topic" / topic / "img")
+                             figure_root=ROOT / "doc" / "topic" / topic / "img",
+                             version=version)
     raise SystemExit(workflow.main())

@@ -16,3 +16,5 @@ board_build_log = $(board_log_root)/$(RUN_ID)/board/build
 - 选择当前默认版本时，`plot` 可以导出正文图和脱敏简报。[运行与核对](../../../../../../../../topic/filters/plane-clipper3d/clip-point-cloud3d/doc/run-command.md#回看报告与重绘)
 
 - 当前已接入的整云与索引子集分流实现可在两类任务上通过 `PUBLISH_REPORT=1` 导出正式报告附件。历史版本重绘保存到对应运行目录。
+
+离线目标通过 [`board_replay`](../../../../../../mk/env.mk.md#离线命令的版本参数) 区分调用方指定的 `TOPIC_VERSION` 和主题默认值。只给运行号时，在支持的版本目录中查找唯一批次。重号时指定版本再查。

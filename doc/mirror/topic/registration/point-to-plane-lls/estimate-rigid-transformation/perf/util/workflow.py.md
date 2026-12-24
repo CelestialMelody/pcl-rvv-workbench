@@ -15,6 +15,12 @@ record_dependency(args.build_dir, run, "rvv", unit,
 
 普通路径的实现头来自 PCL。实现向量构建读取本批副本，直接构建读取指定的 PCL 源码树。每次调用的微秒数由每点对纳秒数乘以点对数后除以 1,000 得到。默认图左侧离散显示 63、64、65 对，右侧按实际规模展示趋势。两侧重复的 65 对点使用同一组中位数和上下界。详版另外显示板卡、向量位宽、批次及采样条件。[复跑入口](../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/run-command.md#复算同一批样本)
 
+[离线校验](../../../../../../util/lib/python/perf/workflow.py.md#核对批次版本)读取 `context.json` 的 `build.topic_version`，与请求的 `TOPIC_VERSION` 核对。
+
 ## 参考资料
 
 [^source]: [原文件](../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/perf/util/workflow.py)
+
+## 展示配置
+
+[重印与重绘](../../../../../../../../topic/registration/point-to-plane-lls/estimate-rigid-transformation/doc/run-command.md#修改展示配置)时，`load_report_text()` 校验[文案和表头](../config/report.toml.md)，`plot()` 读取[图例与轴单位](../config/plot.toml.md)。修改图例不改变同轮配对键。

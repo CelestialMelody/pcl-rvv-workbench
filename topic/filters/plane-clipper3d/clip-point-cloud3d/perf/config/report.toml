@@ -1,0 +1,38 @@
+# 由 perf/util/workflow.py 在采集与离线重印时读取。
+# 说明见 doc/mirror/topic/filters/plane-clipper3d/clip-point-cloud3d/perf/config/report.toml.md。
+notes = [
+    "Timing covers resetting the output (including its prefix for subsets), the public clipping call and accumulation of the appended count.",
+    "Output capacity is reserved up front. Exact ordered indices are checked before and after timing.",
+    "The speedup is the median of within-round ratios. The range spans the observed paired ratios.",
+]
+
+[title]
+balanced = "Whole-cloud plane clipping · 50% retention"
+high-retention = "Whole-cloud plane clipping · 87.5% retention"
+subset-contiguous-low = "Indexed plane clipping · contiguous · nominal 12.5% retention"
+subset-contiguous-balanced = "Indexed plane clipping · contiguous · nominal 50% retention"
+subset-contiguous-high = "Indexed plane clipping · contiguous · nominal 87.5% retention"
+subset-strided-low = "Indexed plane clipping · strided · nominal 12.5% retention"
+subset-strided-balanced = "Indexed plane clipping · strided · nominal 50% retention"
+subset-strided-high = "Indexed plane clipping · strided · nominal 87.5% retention"
+subset-random-low = "Indexed plane clipping · random · nominal 12.5% retention"
+subset-random-balanced = "Indexed plane clipping · random · nominal 50% retention"
+subset-random-high = "Indexed plane clipping · random · nominal 87.5% retention"
+subset-repeated-low = "Indexed plane clipping · repeated · nominal 12.5% retention"
+subset-repeated-balanced = "Indexed plane clipping · repeated · nominal 50% retention"
+subset-repeated-high = "Indexed plane clipping · repeated · nominal 87.5% retention"
+
+[summary]
+title = "Summary"
+columns = ["{size}", "retained", "rounds", "auto µs/call", "RVV µs/call", "auto/RVV", "min..max"]
+
+[detail]
+title = "Paired rounds"
+columns = ["{size}", "round", "auto µs/call", "RVV µs/call", "auto/RVV"]
+
+[implementations]
+v1 = "RVV with the original whole-cloud dispatch"
+v2 = "RVV with field-wise XYZ loads and the Release multiply-add order"
+v3 = "RVV with segmented XYZ loads and the Release multiply-add order"
+v4 = "RVV with indexed XYZ loads and a dedicated Standard implementation"
+pcl = "RVV from the selected PCL source"

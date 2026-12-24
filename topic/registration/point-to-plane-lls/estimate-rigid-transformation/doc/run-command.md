@@ -246,3 +246,8 @@ make report-detail TOPIC="$topic" TOPIC_VERSION=v6 BENCH=corrs-near-degenerate-r
 
 - 将 `BENCH` 改为上表中的其他任务即可分别采集。近退化任务可用 `BOARD_SIZES="65 1024 16384"` 定点测量完整回退。原整云复查使用 `point-normal` 和 `pointxyz-to-pointnormal`。
 - 两个向量版本之间的增量收益需要同轮交错采集普通、迭代器重算和直接索引重算三个程序。近退化随机对应表图使用上述普通与直接重算的双程序批次。此前的正常负载图选择 `TOPIC_VERSION=v5`，用 `point-normal`、`corrs-random`、`source-indices-random` 和 `both-indices-random` 分别运行，按[离线步骤](#复算同一批样本)查看图表。对应表任务采用固定匹配表回放，计时范围是估计器公开调用。
+
+## 修改展示配置
+
+- [展示代码](../perf/util/workflow.py)在采集前和每次 `make report`、`make report-detail` 时读取[报告文案](../perf/config/report.toml)。重印保留采集时的 `report.txt`。[报告字段](../../../../../doc/config/benchmark-report.md)
+- 选用同一批记录执行 `make plot PUBLISH_REPORT=0`，程序读取[绘图配置](../perf/config/plot.toml)并替换本机 `board/plot/` 下的同名图。改图例可比较两版 SVG。改时间单位还要检查点值和观测区间。[绘图字段](../../../../../doc/config/benchmark-plot.md)
