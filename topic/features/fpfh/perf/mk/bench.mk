@@ -3,7 +3,7 @@
 # 输入：主题的程序、PCL 实现头副本与当前交叉配置。
 # 输出：分模式二进制、.command、检查日志与反汇编日志。
 # 使用：从根目录执行 make perf-check TOPIC=features/fpfh 或 make perf-asm TOPIC=features/fpfh。
-PROGRAM_SOURCES := $(TOPIC_DIR)/perf/src/$(PROGRAM_NAME).cpp $(WEIGHTING_SOURCE)
+PROGRAM_SOURCES := $(TOPIC_DIR)/perf/src/$(PROGRAM_NAME).cpp
 TOPIC_BUILD_ROOT := $(TOPIC_BUILD_ROOT)/perf
 TOPIC_INCLUDE_DIRS := $(TOPIC_DIR)/perf/include $(ROOT)/util/lib/cpp $(FPFH_INCLUDE_DIRS)
 TOPIC_REQUIRED_FILES := $(FPFH_REQUIRED_FILES)

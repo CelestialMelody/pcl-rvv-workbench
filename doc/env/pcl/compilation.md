@@ -1,6 +1,29 @@
 # PCL 编译与测试验证
 
-- 修改的实现可以编入测试可执行文件，也可以先编入 PCL 模块库。选择取决于要验证局部实现还是已安装库及其消费者。已有支撑安装时，先确定这一轮要替换的头、目标文件或库[^pcl-install]。
+从被测函数的**定义**入手。声明给出函数名和参数等信息，定义还包括执行计算的函数体。找到函数体所在的文件，查哪条编译命令读了它，再从链接结果确认实际调用的实现。
+
+## 直接编译选定的源码
+
+例 1 和例 2 都把选定的 PCL 源码编入测试程序。差别在于函数体跟着哪个 `.cpp` 一起编译。例 3 使用已经编译进库的函数体。
+
+| 找到的函数体 | 怎样选中它 | 编译或链接时看什么 |
+| --- | --- | --- |
+| 例 1，模板定义在 `impl/*.hpp` | 让测试 `.cpp` 包含所选实现头，再以具体点型调用模板 | 测试对象的 `.d` 文件列出该 `.hpp` |
+| 例 2，函数定义在 PCL 的 `.cpp` | 将选定的 PCL `.cpp` 加入源文件列表 | 该 `.cpp` 有自己的编译命令，生成的对象参与链接 |
+| 例 3，所需定义已在安装库中 | 调用方使用声明，链接提供定义的模块库 | 查调用方的未定义引用、链接目标及运行时加载的库 |
+
+```text
+例 1    test_circle.cpp + 包含的 sac_model_circle.hpp
+        └─ 编译 → test_circle.o（含圆模型实现）
+
+例 2    test_dotmod.cpp → 编译 → test_dotmod.o ─┐
+        dotmod.cpp      → 编译 → dotmod.o      ─┴─ 链接
+
+例 3    test_circle_library.cpp → 编译 → test_circle_library.o
+        └─ 链接时由 libpcl_sample_consensus 提供圆模型实现
+```
+
+同一个函数也可以换一种方式验证。例如圆模型可以走例 1 或例 3。即使测试程序还链接了其他 PCL 库，也要单独确认被测函数的来源。
 
 ## 文件与构建参数
 
@@ -35,17 +58,79 @@ void check_circle(
 }
 ```
 
-- 公共头 `sac_model_circle.h` 末尾按下列条件读入实现。编译器根据测试使用的点类型实例化所需代码。编辑此 hpp 后，重编测试并重新链接即可验证该产物中的实现[^template-guide]<sup>,</sup>[^gcc-template]。
+### 模板定义怎样进入测试
+
+`PCL_NO_PRECOMPILE` 是部分 PCL 头文件检查的预处理宏。判断某个模板是否需要它，先找出**哪一行把实现头包含进来**，再看这行是否受 `#ifdef PCL_NO_PRECOMPILE` 控制。下面三种写法都属于例 1。
+
+#### 方式一　公共头有条件地包含实现
+
+打开上例的 `pcl/sample_consensus/sac_model_circle.h`，文件末尾有以下代码。
 
 ```cpp
+// sac_model_circle.h 末尾
 #ifdef PCL_NO_PRECOMPILE
 #include <pcl/sample_consensus/impl/sac_model_circle.hpp>
 #endif
 ```
 
+如果测试只包含这个公共头，且其他头没有带入实现，未定义宏时预处理器会跳过这条 `#include`。测试能看到 `selectWithinDistance` 的声明，但还需要从别处取得这个点型的函数定义，例如例 3 的安装库。
+
+要通过这条路径编译模板，在第一次包含公共头前定义宏，或为编译命令添加 `-DPCL_NO_PRECOMPILE`。两种写法选一种即可。[法线平面计数](../../../topic/sample_consensus/normal-plane/count-within-distance/Makefile)给普通和 RVV 两侧都传入这个选项，两侧再分别选择算法分支。
+
+#### 方式二　公共头无条件地包含实现
+
+点到平面 LLS 的调用方只需包含声明头。沿着下列两行查看，第二行由 PCL 写在公共头末尾。
+
+```cpp
+// 测试源码中
+#include <pcl/registration/transformation_estimation_point_to_plane_lls.h>
+
+// 上述公共头末尾，摘录自另一个文件
+#include <pcl/registration/impl/transformation_estimation_point_to_plane_lls.hpp>
+```
+
+第二行外面没有检查 `PCL_NO_PRECOMPILE` 的条件。即使没有定义这个宏，预处理器也会读入 LLS 的实现。调用方可以用具体点型实例化该模板。
+
+#### 方式三　调用方自己包含实现
+
+仍用方式一的圆模型。把上例测试开头改成以下三行，保留原来的 `check_circle` 函数。
+
+```cpp
+// test_circle.cpp 中，无需定义 PCL_NO_PRECOMPILE
+#include <pcl/point_types.h>
+#include <pcl/sample_consensus/sac_model_circle.h>
+#include <pcl/sample_consensus/impl/sac_model_circle.hpp>
+```
+
+即使公共头跳过了方式一的条件分支，测试的最后一行仍会读入同一个实现头。方式二与方式三的区别是这行 `#include` 分别写在 PCL 公共头和调用方中。直接包含实现头或定义 `PCL_NO_PRECOMPILE` 都不会改变类成员的访问权限。
+
+若要复用现有测试源码，可以在编译该 `.cpp` 时添加 `-include`，让编译器先读入指定头。此时 `test_circle.cpp` 保留最初的两个 `#include`，去掉 `#define PCL_NO_PRECOMPILE`。编译器仍然只编译 `test_circle.cpp`，不会单独生成 `sac_model_circle.o`。
+
+```make
+test_circle.o: test_circle.cpp
+	$(CXX) -I$(PCL_SRC)/sample_consensus/include $(CPPFLAGS) $(CXXFLAGS) \
+	  -include pcl/sample_consensus/impl/sac_model_circle.hpp \
+	  -MMD -MF test_circle.o.d -c test_circle.cpp -o test_circle.o
+```
+
+**宏的作用范围。** 为一个编译单元定义 `PCL_NO_PRECOMPILE`，可能使它包含的多个 PCL 公共头都带入各自的实现。直接指定一个实现头时，只需处理该头及其依赖。判断时要逐个查看所需模板的包含条件。最终生成独立函数还是内联到调用处，还取决于实例化和编译优化[^template-guide]<sup>,</sup>[^gcc-template]。
+
+#### 用同一个调用核对编译结果
+
+保留例 1 的 `check_circle` 函数，只改变文件开头的包含方式和编译选项。用交叉工具链的 `nm -C test_circle.o` 查找 `SampleConsensusModelCircle2D<pcl::PointXYZI>::selectWithinDistance`。下面是工作台 GCC 构建中观察到的结果。
+
+| 圆模型测试的写法 | 对象依赖中有 `impl/sac_model_circle.hpp` | `nm` 中的该成员 |
+| --- | --- | --- |
+| 只包含公共头，未定义宏 | 否 | `U`，调用要由其他对象或库提供定义 |
+| 包含公共头前定义宏 | 是 | `W`，测试对象中有弱定义 |
+| 直接添加实现头的 `#include` | 是 | `W`，测试对象中有弱定义 |
+| 编译命令添加 `-include` 指定实现头 | 是 | `W`，测试对象中有弱定义 |
+
+这里的三种本地写法都读入了同一份实现。若编译器把函数内联，可能看不到单独的 `W` 符号。若多个对象都提供了定义，仍要核对链接器最终选用的代码。[编译与加载来源检查](#编译与加载来源检查)
+
 ### 头文件依赖规则
 
-- Make 根据依赖判断是否重编。下面只列出一个直接头依赖，实际项目可由编译器生成完整的依赖文件[^topic-make-guide]。
+- Make 根据依赖判断是否重编。下面只列出一个相关头文件，实际项目可由编译器生成完整的依赖文件[^topic-make-guide]。
 
 ```make
 test_circle.o: test_circle.cpp $(PCL_SRC)/sample_consensus/include/pcl/sample_consensus/impl/sac_model_circle.hpp
@@ -63,17 +148,26 @@ test_circle.o: test_circle.cpp $(PCL_SRC)/sample_consensus/include/pcl/sample_co
 -I$(PCL_INSTALL)/include/pcl-1.15
 ```
 
-- 对本例的尖括号 include，多项普通 `-I` 按顺序查找头文件。`-L` 则供链接器查找 `-l` 指定的库。根据编译和链接的具体需要补齐 common、生成配置及第三方依赖，再从实际命令核对读入路径[^gcc-directory]。
+- `-I` 增加头文件的搜索目录，`-include` 要求编译器实际读入一个头。仅把源码目录放在前面，不能让缺少包含语句的实现头自动参与编译。对本例的尖括号 include，多项普通 `-I` 按顺序查找头文件。`-L` 则供链接器查找 `-l` 指定的库。根据编译和链接的具体需要补齐 common、生成配置及第三方依赖，再从实际命令核对读入路径[^gcc-directory]。
+
+- 使用补丁时，先在构建副本中生成修改后的头文件，按原来的相对路径组织，再将副本的包含目录放在源码和安装目录之前。核对对象的 `.d` 文件，确认声明与实现来自预期路径。若调用方只读到声明，链接时仍可能由安装库提供定义。[编译与加载来源检查](#编译与加载来源检查)
 
 ## 例2：直接编译 PCL cpp
 
-- 若改动位于 `recognition/src/dotmod.cpp`，测试通过公共头取得声明，同时把实际 PCL cpp 加为编译输入。
+在 `recognition/include/pcl/recognition/dotmod.h` 中搜索 `detectTemplates`，声明以分号结束。继续到 `recognition/src/dotmod.cpp` 中搜索同名函数，可以找到带花括号的定义。下面省略参数和函数体，只展示定位时的特征。
 
 ```cpp
-// 工作台的 test_dotmod.cpp
-#include <pcl/recognition/dotmod.h>
-// 测试创建 pcl::DOTMOD 并调用 detectTemplates；输入和判定略。
+// dotmod.h 中，位于 DOTMOD 类内
+void detectTemplates(/* 参数略 */) const;
+
+// dotmod.cpp 中，类外定义
+void pcl::DOTMOD::detectTemplates(/* 参数略 */) const
+{
+  // 按编译条件调用普通或 RVV 实现
+}
 ```
+
+测试 `test_dotmod.cpp` 包含 `<pcl/recognition/dotmod.h>` 就可以编译调用语句。公共头没有包含 `dotmod.cpp`，定义 `PCL_NO_PRECOMPILE` 也不会让编译器读入这个源文件。要验证改动，把 `dotmod.cpp` 作为另一份编译输入。使用补丁时，将下面命令中的路径换成打过补丁的副本。
 
 - 下面示意将测试及所需辅助 cpp 交给同一编译和链接命令。第一个 `-I` 供头查找。随后列出的 cpp 是分别处理的编译单元[^gcc-directory]。
 
@@ -93,6 +187,7 @@ test_circle.o: test_circle.cpp $(PCL_SRC)/sample_consensus/include/pcl/sample_co
 - PCL 为常用点类型预先实例化模板，并把生成代码编入模块库。圆模型的 `sample_consensus/src/sac_model_circle.cpp` 在保留预实例化的构建中生成一组点类型。下面以单个类型示意显式实例化[^template-guide]<sup>,</sup>[^gcc-template]。
 
 ```cpp
+// 构建 PCL 模块时编译的源码，示意
 #include <pcl/point_types.h>
 #include <pcl/sample_consensus/impl/sac_model_circle.hpp>
 
@@ -101,7 +196,7 @@ template class pcl::SampleConsensusModelCircle2D<pcl::PointXYZI>;
 #endif
 ```
 
-- 若安装库提供所需定义，调用方使用公共声明。对于圆模型的 `selectWithinDistance`，测试对象记录调用，链接时由 sample_consensus 模块提供定义[^gcc-template]<sup>,</sup>[^pcl-install]。
+- 这里的 `#ifndef` 控制构建库时是否预先生成模板实例。例 1 的 `#ifdef` 控制调用方是否读入模板定义。两处条件分别用于不同编译单元。若安装库提供所需定义，调用方使用公共声明。对于圆模型的 `selectWithinDistance`，测试对象记录调用，链接时由 sample_consensus 模块提供定义[^gcc-template]<sup>,</sup>[^pcl-install]。
 
 ```cpp
 // 工作台的 test_circle_library.cpp
@@ -120,8 +215,19 @@ template class pcl::SampleConsensusModelCircle2D<pcl::PointXYZI>;
 
 ## 局部验证与库集成
 
-- **频繁检查局部改动。** 把被测模板或 cpp 编入测试，复用其余兼容的库。每轮确认实际编入了哪份实现。
-- **检查模块或应用。** 将修改编入并安装到所需模块库，再由应用或测试调用。几个消费者可共用同一套兼容安装。尚无支撑时可[构建 PCL RVV 安装](rvv.md#首次构建)。
+- **频繁检查局部改动。** 把被测模板或 `.cpp` 编入测试，复用其余兼容的库。每轮确认实际编入了哪份实现。
+- **检查模块或应用。** 将修改编入并安装到所需模块库，再由应用或测试调用。尚无支撑时可[构建 PCL RVV 安装](rvv.md#首次构建)。
+
+### 模板可见性和 RVV 开关
+
+以实现中用 `#if defined(__RVV10__)` 选择分支的函数为例，构建时分别核对两件事。
+
+| 要确认的问题 | 核对位置 |
+| --- | --- |
+| 本次编译能否看到模板定义 | 例 1 的包含路径、条件宏和对象依赖 |
+| 编入的是哪个算法分支 | 编译函数体时所用的源码版本和 `-D__RVV10__` 或 `-U__RVV10__` |
+
+例如按例 2 构建时，要看编译 `dotmod.cpp` 的命令。按例 3 调用安装库时，要看当初构建该模块的命令。预编译库可以包含普通实现，也可以包含 RVV 实现。仅给调用方切换宏不会重新编译已安装的库。若两份程序最终都调用同一个库函数，即便数值检查通过，也不能据此认定测到了两个不同分支。
 
 ## 共用库中的函数改动
 

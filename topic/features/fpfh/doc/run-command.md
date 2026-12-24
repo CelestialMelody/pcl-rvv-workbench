@@ -52,7 +52,7 @@ make verify TOPIC=features/fpfh
 
 - 预览可添加 `DRY_RUN=1`。实际构建把对象、`.command` 和测试程序写入 `build/topic/features/fpfh/<version>/<mode>/`，QEMU 与符号检查日志位于 `log/topic/features/fpfh/<run_id>/<version>/`。
 - 应用补丁后，加权声明和实现头生成到 `pcl-overlay/features/include/`。
-- 用 `<mode>/obj/weighting.o.d` 查对应模式实际读取的 `fpfh.hpp`，用 `prepare-pcl-overlay.log` 查补丁处理。[构建入口说明](../../../../doc/mirror/topic/features/fpfh/Makefile.md)
+- 用测试的 `<mode>/obj/test_fpfh_weighting.o.d` 和性能程序的 `perf/<mode>/obj/bench_weighted_spfh.o.d` 查对应模式实际读取的 `fpfh.hpp`，用 `prepare-pcl-overlay.log` 查补丁处理。[构建入口说明](../../../../doc/mirror/topic/features/fpfh/Makefile.md)
 
 3. 直接复验已接入的真实 PCL 库时，按[PCL 构建与安装](../../../../doc/env/pcl/rvv.md)重建 features 模块，并用[原生测试目标](test-command.md#pcl-原生测试目标)检查预实例化调用。将 `pcl_install` 设为独立 PCL 安装目录，通过 `PCL_INSTALL` 传给工作台，普通与 RVV 各自从所选源码编译加权实例。
 
@@ -193,6 +193,11 @@ cmp "$run_dir/summary.json" "$scratch/summary.json"
 - `make print-run-dir TOPIC=features/fpfh` 默认显示寄存器内累加实现最近的板卡批次。
 - 用 `TOPIC_VERSION=pcl` 选择直接编译 PCL 的最近批次，或用 `RUN_ID` 指定已有批次。
 - 采样失败时先查 `context.json` 和构建或 SSH 日志，再以新的 `RUN_ID` 重跑。
+
+## 修改展示配置
+
+- [展示代码](../perf/util/presentation.py)在采集前和每次 `make report`、`make report-detail` 时读取[报告文案](../perf/config/report.toml)。重印保留采集时的 `report.txt`。[报告字段](../../../../doc/config/benchmark-report.md)
+- 选用同一批记录执行 `make plot PUBLISH_REPORT=0`，程序读取[绘图配置](../perf/config/plot.toml)并替换本机 `board/plot/` 下的同名图。改图例可比较两版 SVG。改时间单位还要检查点值和观测区间。[绘图字段](../../../../doc/config/benchmark-plot.md)
 
 ## 参考资料
 

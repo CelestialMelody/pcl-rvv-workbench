@@ -1,7 +1,7 @@
 // 文件说明：doc/mirror/topic/features/fpfh/test/src/case/test_variable_rvv.cpp.md
 // 直接核对变长 RVV 助手的接受与拒绝契约。
 // 运行：make verify TOPIC=features/fpfh TOPIC_VERSION=v3 TEST_FILTER='FPFHWeightingRVV.*'。
-#include "weighting_reference.hpp"
+#include "weighting.hpp"
 
 #include <pcl/features/impl/fpfh.hpp>
 

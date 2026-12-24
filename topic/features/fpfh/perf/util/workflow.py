@@ -33,11 +33,11 @@ def build_evidence(version, args, run):
     rvv_headers = feature_headers if version == 'pcl' else args.build_dir / 'pcl-overlay/features/include'
     includes = () if version == 'pcl' else (rvv_headers,)
     info = record_build(args, run, 'bench_weighted_spfh', 'weighting',
-                        ('weighting', 'bench_weighted_spfh'), rvv_include_dirs=includes)
+                        ('bench_weighted_spfh',), rvv_include_dirs=includes)
     info['topic_version'] = version
     for mode, source in zip(METHODS, (feature_headers, rvv_headers), strict=True):
         headers = (source / 'pcl/features/fpfh.h', source / 'pcl/features/impl/fpfh.hpp')
-        record_dependency(args.build_dir, run, mode, 'weighting', headers)
+        record_dependency(args.build_dir, run, mode, 'bench_weighted_spfh', headers)
     info['ordinary_weighting_sha256'] = sha256(
         (feature_headers / 'pcl/features/impl/fpfh.hpp').read_bytes()).hexdigest()
     info['pcl_weighting_sha256'] = sha256(
@@ -63,5 +63,6 @@ if __name__ == '__main__':
     version = sys.argv.pop(1)
     workflow = BoardWorkflow('features/fpfh', 'weighted_spfh', presentation.CONFIG, 'neighbors',
                              parse_sizes, partial(build_evidence, version), check_outputs, presentation,
-                             requires_libraries=True, latest_board=version_pointer('latest-board', version))
+                             requires_libraries=True, latest_board=version_pointer('latest-board', version),
+                             version=version)
     raise SystemExit(workflow.main())

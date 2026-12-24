@@ -3,12 +3,35 @@
 // 从工作台根使用 make perf-check 或 make board-benchmark TOPIC=features/fpfh。
 #include "weighting_data.hpp"
 
+#include <pcl/features/impl/fpfh.hpp>
 #include <perf/timer.hpp>
 
 #include <charconv>
 #include <iomanip>
 #include <iostream>
 #include <string_view>
+
+// 与历史测量保持相同的公开调用边界。普通侧若内联，会直接调用普通成员。
+template __attribute__((visibility("hidden"), noipa)) void
+fpfh::Estimator::weightPointSPFHSignature(
+    const Eigen::MatrixXf&,
+    const Eigen::MatrixXf&,
+    const Eigen::MatrixXf&,
+    const pcl::Indices&,
+    const std::vector<float>&,
+    Eigen::VectorXf&);
+
+#if defined(__RVV10__)
+// 单独保留回退成员，供反汇编检查。
+template __attribute__((visibility("hidden"))) void
+fpfh::Estimator::weightPointSPFHSignatureStandard(
+    const Eigen::MatrixXf&,
+    const Eigen::MatrixXf&,
+    const Eigen::MatrixXf&,
+    const pcl::Indices&,
+    const std::vector<float>&,
+    Eigen::VectorXf&);
+#endif
 
 namespace {
 constexpr std::string_view benchmark = "weighted_spfh";

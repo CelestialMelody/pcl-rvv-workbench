@@ -67,6 +67,8 @@ weightPointSPFHSignature (hist_f1_, hist_f2_, hist_f3_,
 
 三块 `Eigen::MatrixXf` 在本次构建中采用列主序存储。如果矩阵有 $R$ 行，行号为 $r$、箱下标为 $b$，这个箱在数据区的下标为 `r + b * R`。同一行的相邻箱相隔 `R * sizeof(float)` 字节，输出向量的箱则连续存放。这一布局决定了输入使用跨步加载，输出使用连续加载或写入。
 
+[工作台估计器](../../../../topic/features/fpfh/test/include/weighting.hpp)的输出点型是 PCL 自带的 `FPFHSignature33`。直接调用 `weightPointSPFHSignature()` 时，结果写入调用者传入的 `Eigen::VectorXf`。例如 17/33/19 会得到 69 个值，三段从下标 0、17、50 开始。这一步没有写入输出点。
+
 完整特征计算随后将动态向量复制到输出点的 `histogram` 数组。`FPFHSignature33` 提供 33 个 float，长段配置需要使用匹配容量的点型，例如 `Histogram<69>`。串行估计器用 `setNrSubdivisions()` 设置箱数。OMP 类另有自身的三项同名成员，构造其 SPFH 矩阵和复制输出时使用这些成员。加权函数读取实际矩阵列数，继承的设置接口及输出容量由调用者核对。[实际调用检查](report.md#完整特征调用)
 
 ## 普通加权怎样计算和归一化
@@ -302,6 +304,10 @@ for (Eigen::Index bin = 0; bin < bins;) {
 
 ## 如何核对实现
 
+测试和性能程序都直接编译所选的 `pcl/features/impl/fpfh.hpp`。测试通过编译参数 `-include` 读入实现，原生用例与工作台用例共用这一设置。测试允许内联，因而只看到普通成员的本地符号也可能是正常的。`make verify` 核对各测试对象的头依赖，并检查测试程序是否从共享库导入加权函数。
+
+[性能程序](../../../mirror/topic/features/fpfh/perf/src/bench_weighted_spfh.cpp.md)在源码中包含实现头，并保留公开入口的独立调用，便于复核历史测量。可先查 `bench_weighted_spfh.o.d` 中的头文件路径，再用 `make perf-asm` 核对公开分流和实际加权循环。[编译与加载来源检查](../../../env/pcl/compilation.md#编译与加载来源检查)
+
 PCL 原生加权测试通过公开成员检查 7/5/9、10/11/12 的分段边界、单箱与混合窄段、多批尾部、重复和乱序行、零距离、空邻域、预填非零输出及集中贡献的归一化。原生 7/5/9 和四项新用例的逐箱绝对容差为 `1e-5`。工作台直接复用原生测试，另有手算、清零、合法普通回退与助手接受和拒绝契约的检查。独立构建 features 共享库后，原生目标还可验证实际预实例化的公开入口，并通过原有串行与 OMP 特征测试检查完整输出。[测试及复跑入口](../../../../topic/features/fpfh/doc/test-command.md)
 
 ```bash
@@ -311,4 +317,6 @@ make perf-check TOPIC=features/fpfh FPFH_CHECK_PROFILE='17 33 19 scattered'
 make perf-asm TOPIC=features/fpfh
 ```
 
-实板程序 `bench_weighted_spfh.cpp` 在计时前构造输入和两份独立参考，计时迭代经过实际公开入口，随后逐箱检查。同一邻居数、箱数组合和行顺序的11/11/11 专用分流、统一向量实现及普通程序按轮配对。它测量的是一次加权调用，完整特征计算的邻域搜索、SPFH 构造与输出点云复制各有自己的成本。[实验与结果](report.md#实验设计)
+以某个箱值 10、距离输入 3 为例，[数学参考](../../../mirror/topic/features/fpfh/perf/include/weighting_data.hpp.md)直接用双精度计算 `10 / 3` 并累加。[普通浮点参考](../../../mirror/topic/features/fpfh/test/include/weighting.hpp.md)先用单精度算 `1 / 3`，再乘 10 并保存单精度乘积。它按原顺序累加单精度箱值和双精度段和。多个邻居的舍入差异会影响归一化后的箱值，所以性能程序分别报告对两份参考的最大偏差及其位置。
+
+实板程序 `bench_weighted_spfh.cpp` 在计时前构造输入和两份参考，每次计时迭代调用公开加权入口，计时前后都逐箱检查。比较 11/11/11 专用分流、统一向量实现和普通程序时，按轮配对具有相同邻居数、箱数组合及行顺序的样本。它测量的是一次加权调用，完整特征计算的邻域搜索、SPFH 构造与输出点云复制各有自己的成本。[实验与结果](report.md#实验设计)

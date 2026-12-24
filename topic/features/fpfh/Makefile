@@ -20,7 +20,7 @@ empty :=
 space := $(empty) $(empty)
 PCL_RUNTIME_PATH := $(subst $(space),:,$(PCL_SUPPORT_DIRS))
 
-FPFH_INCLUDE_DIRS = $(TOPIC_DIR)/include $(FEATURE_HEADERS) \
+FPFH_INCLUDE_DIRS = $(TOPIC_DIR)/test/include $(FEATURE_HEADERS) \
   $(PCL_SOURCE_ROOT)/common/include $(PCL_HEADERS) \
   $(DEPENDENCY_INSTALL_ROOT)/eigen/include/eigen3 $(DEPENDENCY_INSTALL_ROOT)/boost/include
 FPFH_LINK_LIBS := $(addprefix $(PCL_LIB_DIR)/libpcl_,$(addsuffix .so,features search common))
@@ -31,7 +31,6 @@ FPFH_REQUIRED_FILES := $(FEATURE_HEADERS)/pcl/features/fpfh.h \
   $(PCL_HEADERS)/pcl/pcl_config.h $(DEPENDENCY_INSTALL_ROOT)/eigen/include/eigen3/Eigen/Core \
   $(DEPENDENCY_INSTALL_ROOT)/boost/include/boost/version.hpp $(FPFH_LINK_LIBS) $(FPFH_RUNTIME_LIBS)
 FPFH_LDLIBS := $(FPFH_LINK_LIBS) $(foreach dir,$(PCL_SUPPORT_DIRS),-Wl,-rpath-link,$(dir)) -pthread -lm
-WEIGHTING_SOURCE := $(TOPIC_DIR)/src/weighting.cpp
 override MODE_FLAGS_compiler-auto-vec := -U__RVV10__
 override MODE_FLAGS_rvv = -D__RVV10__ $(if $(TOPIC_PATCH_VERSION),-I$(call sh_quote,$(PCL_OVERLAY_ROOT)/features/include))
 
@@ -44,7 +43,7 @@ BINARY_INSPECTOR := $(call sh_quote,$(PYTHON_EXECUTABLE)) -B \
 define check_weighting
 @$(RUN_COMMAND) --phase symbol --label $(call sh_quote,$(TOPIC)/$(1)) $(PREVIEW_OPTION) \
   --log $(call sh_quote,$(TOPIC_LOG_ROOT)/weighting-symbol-$(1).log) -- \
-  $(BINARY_INSPECTOR) --mode $(1) $(call sh_quote,$(call binary,$(1)))
+  $(BINARY_INSPECTOR) $(call test_check_args,$(1)) --mode $(1) $(call sh_quote,$(call binary,$(1)))
 endef
 
 PROGRAM_NAME := test_fpfh
@@ -62,7 +61,12 @@ RVV_TEST_SOURCE := $(CASE_DIR)/test_variable_rvv.cpp
 else
 RVV_TEST_SOURCE := $(CASE_DIR)/test_rvv_guard.cpp
 endif
-PROGRAM_SOURCES_compiler-auto-vec := $(TEST_SOURCES) $(WEIGHTING_SOURCE)
+# 原生测试和工作台用例都直接编译所选头中的加权模板。
+override CPPFLAGS += -include pcl/features/impl/fpfh.hpp
+test_headers = $(if $(and $(filter rvv,$(1)),$(TOPIC_PATCH_VERSION)),$(PCL_OVERLAY_ROOT)/features/include,$(FEATURE_HEADERS))
+test_check_args = --test-headers $(call sh_quote,$(call test_headers,$(1))) \
+  $(foreach obj,$(call objects,$(1)),--dependency $(call sh_quote,$(obj).d))
+PROGRAM_SOURCES_compiler-auto-vec := $(TEST_SOURCES)
 PROGRAM_SOURCES_rvv := $(PROGRAM_SOURCES_compiler-auto-vec) $(RVV_TEST_SOURCE)
 
 TOPIC_INCLUDE_DIRS := $(FPFH_INCLUDE_DIRS) $(PCL_TEST_DIR)/include $(GTEST_ROOT)/include

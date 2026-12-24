@@ -1,7 +1,7 @@
 // 文件说明：doc/mirror/topic/features/fpfh/test/src/case/test_variable_bins.cpp.md
 // 检查普通加权可处理但 RVV 助手拒绝的合法矩阵形状。
 // 运行：make verify TOPIC=features/fpfh。
-#include "weighting_reference.hpp"
+#include "weighting.hpp"
 
 #include <gtest/gtest.h>
 

@@ -4,7 +4,6 @@
 """
 
 from pathlib import Path
-import tomllib
 
 from vecorge_console import Cell, Report, Table
 
@@ -28,15 +27,14 @@ def _speedup(ratio):
     return Cell(f'{ratio:.5g}x', tone)
 
 
-def report_notes():
-    with (CONFIG / 'report.toml').open('rb') as stream:
-        notes = tomllib.load(stream).get('notes')
-    if not isinstance(notes, list) or any(not isinstance(line, str) or not line.strip() for line in notes):
-        raise ValueError('report.toml notes must be an array of nonempty strings')
-    return tuple(notes)
+def load_report_text(benchmark):
+    from util.lib.python.perf.config import load_report
+
+    return load_report(CONFIG, benchmark, columns={"summary": 6, "detail": 5})
 
 
-def report(summary, context, notes, *, detail=False):
+def report(summary, context, text, *, detail=False):
+    notes = text["notes"]
     board = context['board']
     build = context['build']
     start, end = board['environment'], board['environment_end']
@@ -56,13 +54,10 @@ def report(summary, context, notes, *, detail=False):
                 pairs.append((neighbors, row['round'], _number(_call_us(values[base], neighbors)),
                               _number(_call_us(values['rvv'], neighbors)), _speedup(row['speedup']['rvv'])))
 
-    tables = [Table('Summary (medians and paired range)',
-                    ('neighbors', 'rounds', 'auto µs/call', 'RVV µs/call', 'auto/RVV', 'min..max'),
-                    rows, right=(0, 1, 2, 3, 4, 5))]
+    tables = [Table(*text["summary"], rows, right=(0, 1, 2, 3, 4, 5))]
     if detail:
-        tables.append(Table('Paired rounds', ('neighbors', 'round', 'auto µs/call', 'RVV µs/call', 'auto/RVV'),
-                            pairs, right=(0, 1, 2, 3, 4)))
-    return Report('FPFH weighted SPFH', [
+        tables.append(Table(*text["detail"], pairs, right=(0, 1, 2, 3, 4)))
+    return Report(text["title"], [
         ('run', context['run_id']),
         ('board', board['model']),
         ('CPU / kernel', f'{board["cpu"]} / {board["kernel"]}'),
@@ -82,31 +77,13 @@ def report(summary, context, notes, *, detail=False):
 
 
 def plot(summary, context, run):
-    from vecorge_plot import Axis, Details, Style
-    from util.lib.python.perf.plotting import Panel, save_plots, series_from_summary
+    from util.lib.python.perf.plotting import plot_calls
 
-    with (CONFIG / 'plot.toml').open('rb') as stream:
-        config = tomllib.load(stream)
-    style = Style(**config['style'])
     groups = summary['groups']
     sizes = [group['points'] for group in groups]
     ticks = [(size, str(size)) for size in sizes] if len(sizes) <= 12 else None
-    x_axis = Axis(config['axes']['x_label'], 'log2', ticks=ticks)
-    base = summary['baseline']
-    detail_context = (
-        f'{context["board"]["model"]} | CPU {context["board"]["cpu"]} | Run {context["run_id"]}',
-        f'{context["rounds"]} rounds | {context["iterations"]} timed calls and '
-        f'{context["warmup"]} warmup calls per sample',
-    )
-    notes = ('Markers show medians. Whiskers span the observed range across rounds.',)
-    panels = []
-    for name, methods, metric, title, reference, scale in (
-        ('latency', (base, 'rvv'), 'ns_per_point', 'FPFH weighting latency', None,
-         lambda neighbors: _call_us(1, neighbors)),
-        ('speedup', ('rvv',), 'speedup', 'FPFH paired weighting speedup', 1, None),
-    ):
-        series = [series_from_summary(groups, method, metric, config['series'][method], scale=scale)
-                  for method in methods]
-        y_axis = Axis(config['axes'][name + '_label'])
-        panels.append(Panel(name, series, x_axis, y_axis, Details(title, detail_context, notes), reference))
-    return save_plots(run, sizes, panels, style=style)
+    return plot_calls(CONFIG, summary, context, run, ticks=ticks or None,
+                      paper_format='png')
+
+
+# 文件说明见 doc/mirror/topic/features/fpfh/perf/util/presentation.py.md。

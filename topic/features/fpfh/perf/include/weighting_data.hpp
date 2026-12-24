@@ -3,7 +3,7 @@
 // 输入为 1..4096 个邻居及三段箱数，输出为参考值与待核对的生产输入。
 #pragma once
 
-#include "weighting_reference.hpp"
+#include "weighting.hpp"
 
 #include <algorithm>
 #include <array>

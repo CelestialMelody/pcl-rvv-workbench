@@ -27,7 +27,7 @@
 
 - `FPFHWeighting.MapsWeightedRowsIntoThreeSegments` 按 `9、1、4` 取行，第 1 行距离为零。第三段的参与行均为零，逐项核对手算的 33 个值。[手算用例](../test/src/case/test_weighted_bins.cpp)
 - `FPFHWeighting.ClearsOutputWithoutContributingNeighbors` 传入空邻域及全部零距离，输出重置为 33 个零。[清零用例](../test/src/case/test_empty_neighbors.cpp)
-- `FPFHWeighting.VariableBinsPreserveOrdinaryFallback` 检查直接加权中合法的不同矩阵行数及零列，并验证普通回退输出。独立参考先物化 float 乘积，分别求 double 段和及各 float 输出箱，再按 double 系数归一化。[回退用例](../test/src/case/test_variable_bins.cpp) · [普通公式参考](../include/weighting_reference.hpp)
+- `FPFHWeighting.VariableBinsPreserveOrdinaryFallback` 检查直接加权中合法的不同矩阵行数及零列，并验证普通回退输出。独立参考先物化 float 乘积，分别求 double 段和及各 float 输出箱，再按 double 系数归一化。[回退用例](../test/src/case/test_variable_bins.cpp) · [普通公式参考](../test/include/weighting.hpp)
 
 **显式 RVV 专用用例**
 

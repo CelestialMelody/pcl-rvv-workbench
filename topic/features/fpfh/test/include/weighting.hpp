@@ -1,13 +1,16 @@
-// 文件说明：doc/mirror/topic/features/fpfh/include/weighting_reference.hpp.md
+// 文件说明：doc/mirror/topic/features/fpfh/test/include/weighting.hpp.md
 // 独立计算普通加权的浮点结果，供测试与性能输出核对。
 // 从根目录 make verify 或 make perf-check TOPIC=features/fpfh 使用。
 #pragma once
 
-#include "estimator.hpp"
+#include <pcl/features/fpfh.h>
+#include <pcl/point_types.h>
 
 #include <array>
 
 namespace fpfh {
+using Estimator =
+    pcl::FPFHEstimation<pcl::PointNormal, pcl::PointNormal, pcl::FPFHSignature33>;
 using Histograms = std::array<Eigen::MatrixXf, 3>;
 using BinCounts = std::array<int, 3>;
 

@@ -1,6 +1,6 @@
 """用交叉 nm/objdump 检查并导出最终 ELF 中的 FPFH 加权入口。
 
-输入为编译模式和测试或性能程序路径。make verify 核对本地入口，
+输入为编译模式和测试或性能程序路径。make verify 核对用例读入的模板定义和未定义引用，
 make perf-asm 还将生产分流和热点写入对应模式的反汇编日志。
 文件说明见 doc/mirror/topic/features/fpfh/perf/util/inspect_binary.py.md。
 """
@@ -26,12 +26,26 @@ def select(names, key, *, required):
 
 
 def inspect(args):
+    if args.test_headers:
+        # 普通入口可能内联，测试可执行文件无需保留独立调用边界。
+        expected = {str(args.test_headers / 'pcl/features' / h) for h in ('fpfh.h', 'impl/fpfh.hpp')}
+        if not args.dependency:
+            raise ValueError('missing test dependencies')
+        for dep in args.dependency:
+            if not expected.issubset(dep.read_text().split()):
+                raise ValueError(f'{dep}: missing selected FPFH headers')
+        imports = symbol_names(args.nm, args.binary, '-D', '--undefined-only')
+        if any('weightPointSPFHSignature' in name or 'weightFPFH' in name for name in imports):
+            raise ValueError('test imports FPFH weighting from a shared library')
+        print(f'{args.mode}: weighting compiled from {args.test_headers}')
+        return
+
     names = symbol_names(args.nm, args.binary, '--defined-only')
     entry = select(names, 'weightPointSPFHSignatureE', required=True)
     standard = select(names, 'weightPointSPFHSignatureStandardE', required=args.mode == 'rvv')
     dynamic = symbol_names(args.nm, args.binary, '-D')
     if entry in dynamic or standard in dynamic:
-        raise ValueError('the weighting entries must link to the local production object')
+        raise ValueError('expected local weighting entries in the benchmark')
     print(f'{args.mode}: local weightPointSPFHSignature in {args.binary}')
     if not args.objdump:
         return
@@ -77,6 +91,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--nm', required=True)
     parser.add_argument('--objdump')
+    parser.add_argument('--test-headers', type=Path)
+    parser.add_argument('--dependency', action='append', type=Path)
     parser.add_argument('--mode', choices=('compiler-auto-vec', 'rvv'), required=True)
     parser.add_argument('--unified-bins', action='store_true')
     parser.add_argument('--lane-sums', action='store_true')
