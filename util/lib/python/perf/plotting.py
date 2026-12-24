@@ -1,4 +1,4 @@
-"""从配对汇总组装折线系列，导出论文版和详版。
+"""从配对汇总组装绘图系列，导出论文版和详版。
 
 主题的 presentation.plot() 提供坐标、单位、系列样式和详版说明。
 文件说明见 doc/mirror/util/lib/python/perf/plotting.py.md。
@@ -114,6 +114,34 @@ def save_boundary_scaling_plot(stem, sizes, series, *, x_axis, y_axis, reference
     right = PlotPanel(scaling_x, _select_series(series, scaling), scaling_axis, 'b  Size scaling (log2)')
     return save_two_panel_plot(stem, left, right,
                                reference_label='1× (Baseline)' if reference == 1 else None, **options)
+
+
+def save_image_groups(stem, sizes, series, *, x_axis, y_axis, reference, details, style, svg_salt):
+    """按每档的像素数匹配宽高标签，用等距分组点图比较整幅图像的耗时或倍率。"""
+    from matplotlib import rc_context
+    from vecorge_plot import save_grouped_point_plot
+
+    ticks = x_axis.ticks or ()
+    labels = dict(ticks)
+    if len(labels) != len(ticks) or len(labels) != len(sizes) or labels.keys() != set(sizes):
+        raise ValueError('expected one width × height label per measured pixel count')
+    with rc_context({'svg.hashsalt': svg_salt}):
+        png, svg, pdf = save_grouped_point_plot(
+            stem, [labels[n] for n in sizes], series, x_label=x_axis.label, y_axis=y_axis,
+            reference=reference, details=details, style=style,
+        )
+
+    # 沿用两个图像主题的无日期导出约定，在 save_plots 的临时目录内处理。
+    lines = svg.read_text(encoding='utf-8').splitlines()
+    svg.write_text(''.join(line.rstrip() + '\n' for line in lines
+                           if not line.lstrip().startswith('<dc:date>')), encoding='utf-8')
+    # 当前绘图库未开放 metadata 参数。仅清空 Matplotlib 信息字典中的日期，
+    # 保持字节长度，避免改变 PDF 交叉引用表记录的对象偏移。
+    data = pdf.read_bytes()
+    date = re.search(rb"(?<=\s)/CreationDate\s+\(D:[0-9Z+'-]+\)(?=\s*>>\s*endobj)", data)
+    if date:
+        pdf.write_bytes(data[:date.start()] + b' ' * len(date[0]) + data[date.end():])
+    return png, svg, pdf
 
 
 def save_plots(run, x, panels, *, style, render=None, paper_format='png'):

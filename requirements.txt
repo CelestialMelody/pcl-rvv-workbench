@@ -1,3 +1,4 @@
 # 文件说明：doc/mirror/requirements.txt.md
-# 主机端 Python 依赖。安装方式见 doc/topic/console/tutorial.md。
+# 主机端终端与绘图依赖。安装方式见 doc/topic/console/tutorial.md。
 vecorge-console @ git+https://github.com/CelestialMelody/vecorge-console.git@438b31f319a215cf140dffc00986b25abf3cc058
+vecorge-plot @ git+https://github.com/CelestialMelody/vecorge-plot.git@3cc43a40efe9b1acb9f57d52c267bf36c35cdabc

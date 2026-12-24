@@ -7,17 +7,29 @@
 
 ## 安装绘图库
 
-- 准备独立的 `vecorge-plot` 源码工作副本。下例从工作台根运行，将 `/path/to/vecorge-plot` 换成包含绘图库 `pyproject.toml` 的目录。若 Make 通过 `PYTHON` 选择了其他解释器，用该解释器执行安装和检查。
+- 首次使用按[工作台安装](../topic/console/tutorial.md#工作台安装)建立环境。[主机清单](../../requirements.txt)同时安装两个库。普通绘图无需另取绘图库源码。更新已有环境时在工作台根目录执行下列命令。Make 指定了 `PYTHON` 时，安装和检查使用同一解释器。
 
 ```bash
-.venv/bin/python -m pip install /path/to/vecorge-plot
+.venv/bin/python -m pip install -r requirements.txt
 ```
+
+- 检查四个保存入口、热图色标和分组数表。默认环境应从 `.venv` 的 `site-packages` 导入。若路径仍指向开发副本，先[核对安装来源](../mirror/requirements.txt.md#核对安装来源)。
 
 ```bash
-.venv/bin/python -c 'from vecorge_plot import save_line_plot'
+.venv/bin/python -c 'import vecorge_plot as p; from vecorge_plot import ColorScale, ValueTable, save_line_plot, save_two_panel_plot, save_heatmap, save_grouped_point_plot; print(p.__file__)'
 ```
 
-- 导入检查成功后可[离线重绘](../../topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)。绘图库源码中的 `.agents/skills/vecorge-plot/` 提供通用接入规则，`example/` 提供合成示例，`doc/mirror/` 说明接口与导出。
+- 按[绘图技能](../../.agents/skills/vecorge-plot/SKILL.md)选择图式。用已完成的记录[离线重绘](../../topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)，仅检查时指定 `PUBLISH_REPORT=0`。该选项保留正式附件，仍会更新所选批次目录下的同名图。
+
+### 联调绘图库
+
+- 仅在同时开发两个仓库时，从工作台根将开发副本装入所选环境。用包含绘图库 `pyproject.toml` 的实际目录替换示例路径。此后导入会直接读取该副本，修改源码后再次运行绘图命令即可检查。
+
+```bash
+.venv/bin/python -m pip install -e /path/to/vecorge-plot
+```
+
+- 结束联调后[恢复清单版本](../mirror/requirements.txt.md#核对安装来源)。升级公共依赖时同步[绘图库与技能](../mirror/requirements.txt.md#更新绘图库与技能)。
 
 ## 配置段
 

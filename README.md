@@ -9,7 +9,7 @@
 
 **首次使用**
 
-1. 准备 GNU Make 和 RISC-V 交叉工具链，在主机[安装终端库](doc/topic/console/tutorial.md#工作台安装)，使用 `requirements.txt` 固定的 `vecorge-console` 版本。
+1. 准备 GNU Make 和 RISC-V 交叉工具链，在主机[安装终端库和绘图库](doc/topic/console/tutorial.md#工作台安装)。[依赖清单](requirements.txt)分别固定 `vecorge-console` 和 `vecorge-plot` 的上游 Git 提交。
 2. [按顺序构建八项依赖](doc/env/dependency/README.md)，再[构建 PCL 支撑安装](doc/env/pcl/rvv.md)，逐项查看日志和安装产物。依赖脚本在 `util/env/dependency/`，PCL 脚本在 `util/env/pcl/`[^pcl-compilation]。
 3. [填写主题配置并预览](#配置与预览)，检查源码、头文件、库和工具位置。
 

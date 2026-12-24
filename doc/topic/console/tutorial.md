@@ -17,7 +17,7 @@ sample output
 
 ## 工作台安装
 
-- 在工作台根目录运行。主机需要 Python 3.11 或更新版本和 Git。`requirements.txt` 固定安装的终端库。已有 `.venv` 时从第二行开始[^requirements]。
+- 在工作台根目录运行。主机需要 Python 3.11 或更新版本和 Git。`requirements.txt` 从上游固定提交安装终端库和绘图库。已有 `.venv` 时从第二行开始[^requirements]。
 
 ```bash
 python3 -m venv .venv
@@ -25,7 +25,9 @@ python3 -m venv .venv
 .venv/bin/python -c 'from vecorge_console import Console; Console().status("ok", "check", "package")'
 ```
 
-- 最后一行验证能否导入并输出 `[OK]   check    package`。Make 和 Bash 构建包装优先选工作台的 `.venv/bin/python`，也支持通过 `PYTHON` 选择解释器。使用自定义解释器时，依赖装在对应的 Python 环境[^make-defaults]<sup>,</sup>[^build-adapter]。
+- 最后一行验证终端库能否导入并输出 `[OK]   check    package`。Make 和 Bash 构建包装优先选工作台的 `.venv/bin/python`，也支持通过 `PYTHON` 选择解释器。使用自定义解释器时，依赖装在对应的 Python 环境[^make-defaults]<sup>,</sup>[^build-adapter]。
+
+- 运行[绘图导入检查](../../config/benchmark-plot.md#安装绘图库)确认新旧绘图入口均可用。已有开发环境切换回固定提交时，按[核对安装来源](../../mirror/requirements.txt.md#核对安装来源)检查两个库的实际提交。
 
 ## 终端接入技能
 
@@ -246,7 +248,7 @@ esac
 [^board-collector]: [板卡采样标签与完成数的更新顺序](../../../util/lib/python/perf/board.py)
 [^progress-text]: [采样进度标签的读取与覆盖](../../config/benchmark-progress.md)
 [^report-text]: [主题报告的标题、字段和说明](../../config/benchmark-report.md)
-[^requirements]: [主机依赖安装位置与终端库锁定方式](../../mirror/requirements.txt.md#安装位置)
+[^requirements]: [主机依赖安装位置与两个库的锁定方式](../../mirror/requirements.txt.md#安装位置)
 [^library-repo]: [vecorge-console 源码仓库](https://github.com/CelestialMelody/vecorge-console)
 [^make-defaults]: [Make 对宿主解释器的选择](../../../config/default.mk)
 [^library-source]: [终端库源码的锁定入口与文件分工](../../mirror/requirements.txt.md#终端库源码)

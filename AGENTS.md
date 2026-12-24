@@ -20,7 +20,7 @@
 - 撰写或审阅命令页、教程和报告时，打开对应的[文种参考页](.agents/skills/vecorge-documentation/SKILL.md#按文种阅读)。
 - 写 PCL 源码教程时，同时按[代码实现讲解](.agents/skills/pcl-workbench-authoring/SKILL.md#代码实现讲解)核对实际构建和点类型。
 - 接入 `vecorge-console` 时使用库提供的[终端接入技能](doc/topic/console/tutorial.md#终端接入技能)，项目的输出与退出码见[终端教程](doc/topic/console/tutorial.md#工作台输出约定)。
-- 生成、重绘或审阅测量图时，读独立 `vecorge-plot` 仓库的绘图技能，并按工作台入口核对论文版和详版成图。[绘图技能位置](doc/config/benchmark-plot.md#安装绘图库) · [工作台图表验收](doc/config/benchmark-plot.md#复核导出)
+- 生成、重绘或审阅测量图时，使用工作台随附的 [vecorge-plot 技能](.agents/skills/vecorge-plot/SKILL.md)，按[工作台图表验收](doc/config/benchmark-plot.md#复核导出)核对论文版和详版。升级绘图库时，从[锁定提交同步整个技能目录](doc/mirror/requirements.txt.md#更新绘图库与技能)。
 
 ## 工作副本设置
 

@@ -7,3 +7,17 @@
 - `save_plots()` 返回出图目录和 `paper_format` 所选的论文版图。`publish_report()` 从发布副本中去掉运行标识、源码提交和系数指纹，并清理本机路径及连接信息。原批次的报告和构建上下文保存这些信息。当调用方提供 `figure_directory` 时，图与简报分目录准备，再替换同批内容。[发布板卡证据](../../../../../output/perf.md#发布板卡证据)
 
 [共用实现](../../../../../../util/lib/python/perf/plotting.py) · [图配置与统计](../../../../../config/benchmark-plot.md)
+
+## 图像尺寸分组
+
+- 主题用 `sizes` 给出像素数，用 `x_axis.ticks` 给出像素数与宽高标签的对应关系。每个实测像素数应对应一个标签。缺少、重复或多出档位时，`save_image_groups` 会在导出前报错。
+- 按系列的实测顺序取标签，将点值和区间原样交给绘图库。组内从左到右按方法顺序错开，横轴档距不代表图像尺寸差值。
+
+```python
+        png, svg, pdf = save_grouped_point_plot(
+            stem, [labels[n] for n in sizes], series, x_label=x_axis.label, y_axis=y_axis,
+            reference=reference, details=details, style=style,
+        )
+```
+
+- 各主题传入固定的 `svg_salt`，保持 SVG 元素编号稳定。两版均在临时目录去掉 SVG 日期和行尾空白。绘图库当前没有导出元数据参数，回调将 Matplotlib 写出的 PDF 创建日期字段替换为等长空格，维持交叉引用表的字节偏移。升级绘图库或 Matplotlib 时，需复核两次导出的文件和 PDF 可读性。
