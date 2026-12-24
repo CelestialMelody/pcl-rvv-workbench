@@ -5,7 +5,7 @@
    const auto bounded_u = __riscv_vfmerge_vfm_f32m2(u, 0.0f, saturate, vl);
    return detail::acosRVVFromOneMinusDot(bounded_u, vl);
  }
- 
+
 +/** \brief Approximate the acute angle in radians to one unit direction.
 + * The first direction varies by lane. The three scalar coefficients give the
 + * second direction shared by all lanes. The dot uses the same float operation
@@ -32,5 +32,5 @@
 +}
 +
  } // namespace pcl
- 
+
  #endif // __RVV10__

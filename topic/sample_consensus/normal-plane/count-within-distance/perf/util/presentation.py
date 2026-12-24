@@ -5,31 +5,27 @@
 
 from functools import partial
 from pathlib import Path
-import tomllib
 
 from vecorge_console import Cell, Report, Table
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
-TITLES = {
-    "count": "Normal plane count with shuffled indices",
-    "count-contiguous": "Normal plane count with contiguous indices",
-    "count-ordered": "Normal plane count with ordered indices",
-    "nan-tail": "Normal plane count with NaN at tail",
-    "count-precomputed-angle": "Normal plane count with precomputed angles and shuffled indices",
-    "count-precomputed-angle-ordered": "Normal plane count with precomputed angles and ordered indices",
-}
+BENCHMARKS = ("count", "count-contiguous", "count-ordered", "nan-tail",
+              "count-precomputed-angle", "count-precomputed-angle-ordered")
 
 
-def report_notes():
-    with (CONFIG / "report.toml").open("rb") as stream:
-        return tuple(tomllib.load(stream)["notes"])
+def load_report_text(benchmark):
+    from util.lib.python.perf.config import load_report
+
+    return load_report(CONFIG, benchmark, columns={"summary": 7, "detail": 5},
+                       checks={"precomputed": ()})
 
 
 def call_us(indices):
     return indices / 1000
 
 
-def report(summary, context, notes, *, detail=False):
+def report(summary, context, text, *, detail=False):
+    notes = text["notes"]
     board, build = context["board"], context["build"]
     base = summary["baseline"]
     rows, pairs = [], []
@@ -47,16 +43,13 @@ def report(summary, context, notes, *, detail=False):
                 latency = row["ns_per_point"]
                 pairs.append((size, row["round"], f"{latency[base] * call_us(size):.5g}",
                               f"{latency['rvv'] * call_us(size):.5g}", f"{row['speedup']['rvv']:.5g}x"))
-    tables = [Table("Summary", ("indices", "inliers", "rounds", "auto µs/call", "RVV µs/call",
-                                "auto/RVV", "min..max"), rows, right=tuple(range(7)))]
+    tables = [Table(*text["summary"], rows, right=tuple(range(7)))]
     if detail:
-        tables.append(Table("Paired rounds", ("indices", "round", "auto µs/call", "RVV µs/call",
-                                              "auto/RVV"), pairs, right=tuple(range(5))))
+        tables.append(Table(*text["detail"], pairs, right=tuple(range(5))))
     start, end = board["environment"], board["environment_end"]
     if context["benchmark"].startswith("count-precomputed-angle"):
-        notes = (*notes, "Acute angles are prepared before timing. The measured call reads given "
-                 "angles, coordinates and curvature, then weights distances and counts inliers.")
-    return Report(TITLES[context["benchmark"]], [
+        notes = (*notes, text["checks"]["precomputed"])
+    return Report(text["title"], [
         ("run", context["run_id"]),
         ("board", board["model"]),
         ("CPU / kernel / VLEN", f'{board["cpu"]} / {board["kernel"]} / {board["vlen_bits"]} bits'),
@@ -73,27 +66,11 @@ def report(summary, context, notes, *, detail=False):
 
 
 def plot(summary, context, run, *, speedup_limits=None):
-    from vecorge_plot import Axis, Details, Style
-    from util.lib.python.perf.plotting import Panel, save_boundary_scaling_plot, save_plots, series_from_summary
+    from util.lib.python.perf.plotting import plot_calls, save_boundary_scaling_plot
 
-    with (CONFIG / "plot.toml").open("rb") as stream:
-        config = tomllib.load(stream)
     groups = summary["groups"]
     sizes = [group["points"] for group in groups]
     lanes = context["board"]["vlen_bits"] * 2 // 32
     ticks = [(size, f"{size:,}") for size in sizes if size in (lanes, 2 * lanes, 128, 512, 4096, 65536)]
-    x_axis = Axis("Indices visited per call", "log2", ticks=ticks if len(ticks) >= 2 else None)
-    title = TITLES[context["benchmark"]]
-    detail = (f'{context["board"]["model"]} | CPU {context["board"]["cpu"]} | {context["run_id"]}',
-              f'{context["rounds"]} paired rounds, {context["iterations"]} timed calls per sample')
-    notes = ("Markers show medians. Whiskers show the observed minimum and maximum.",)
-    panels = [
-        Panel("latency", [series_from_summary(groups, method, "ns_per_point", appearance, scale=call_us)
-                          for method, appearance in config["series"].items()],
-              x_axis, Axis("Time (µs / call)", "log10"), Details(title, detail, notes)),
-        Panel("speedup", [series_from_summary(groups, "rvv", "speedup", config["series"]["rvv"])],
-              x_axis, Axis("Paired speedup (ordinary / RVV)", limits=speedup_limits),
-              Details(title, detail, notes), 1),
-    ]
-    return save_plots(run, sizes, panels, style=Style(**config["style"]),
-                      render=partial(save_boundary_scaling_plot, lanes=lanes), paper_format="svg")
+    return plot_calls(CONFIG, summary, context, run, ticks=ticks if len(ticks) >= 2 else None,
+                      render=partial(save_boundary_scaling_plot, lanes=lanes), speedup_limits=speedup_limits)

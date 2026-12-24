@@ -224,6 +224,7 @@ done
 
 ## 回看样本和重绘
 
+- 只指定 `RUN_ID` 回看时，按记录的 `build.count_version` 选择版本。若同时指定 `COUNT_VERSION`，两者必须匹配。缺少版本的旧记录仅可定位或按编号带警告重印。[按编号核对版本](../../../../../doc/topic/topic-make/report.md#按编号核对版本)
 - 省略 `RUN_ID` 时，`BENCH` 和 `COUNT_VERSION` 共同选择对应任务和版本的最近一次采样尝试。`report-detail` 核对样本并输出逐轮统计，`plot` 同时导出单次调用耗时和配对加速比。通过下方的 `bench` 选择已采样的任务，任务名可用 `make list-benches` 查阅。
 - 下例用 `PUBLISH_REPORT=0` 只重绘批次内的图，会替换该批次的同名图。要保留原图，可[在副本中重绘](../../../../../doc/topic/topic-make/plot.md#在副本中重绘)。
 
@@ -241,6 +242,11 @@ make plot TOPIC="$topic" BENCH="$bench" COUNT_VERSION="$version" RUN_ID="$run_id
 
 - 默认产物位于 `log/topic/<TOPIC>/<run_id>/board/`。从 `sample.jsonl` 查询逐轮输入和耗时，从 `context.json` 查询版本、源码校验值、设备和编译条件，从 `summary.json` 查询配对统计。在 `plot/paper/` 和 `plot/detail/` 查看两个版式。
 - 默认档位在左子图按离散位置显示向量段边界，右子图按实际规模显示趋势，两个子图都显示 16、32 项作为对照。完整逐轮结果可用 `report-detail` 查阅。[^plot]
+
+## 修改展示配置
+
+- [展示代码](../perf/util/presentation.py)在采集前和每次 `make report`、`make report-detail` 时读取[报告文案](../perf/config/report.toml)。重印保留采集时的 `report.txt`。[报告字段](../../../../../doc/config/benchmark-report.md)
+- 选用同一批记录执行 `make plot PUBLISH_REPORT=0`，程序读取[绘图配置](../perf/config/plot.toml)并替换本机 `board/plot/` 下的同名图。改图例可比较两版 SVG。改时间单位还要检查点值和观测区间。[绘图字段](../../../../../doc/config/benchmark-plot.md)
 
 ## 参考资料
 

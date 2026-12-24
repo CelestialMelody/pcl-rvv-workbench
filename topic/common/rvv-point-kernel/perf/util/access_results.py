@@ -169,14 +169,106 @@ def aggregate(args):
     return cases, cross
 
 
+def _heatmaps(root, cases, cross):
+    """按实测条件组装矩阵。色标只影响显示，逐轮配对方向由主题决定。"""
+    from vecorge_plot import ColorScale, Details, save_heatmap
+
+    def draw(name, values, columns, labels, title, scale, rows, note):
+        rounds = ', '.join(map(str, sorted({row['rounds'] for row in rows})))
+        runs = ', '.join(dict.fromkeys(row['run_id'] for row in rows))
+        detail = Details(title, (f'Rounds per case: {rounds} | Runs: {runs}',), (note,))
+        for version, desc in [('paper', None), ('detail', detail)]:
+            save_heatmap(root / version / name, values, row_labels=labels, column_labels=columns,
+                         color_scale=scale, details=desc)
+
+    def ratio_scale(label):
+        return ColorScale(label, scale='log10', cmap='RdBu', center=1)
+
+    paired = ('Median of same-round ratios. At 2×, segments take half the time. '
+              'At 0.5×, fields take half the time.')
+    latency = 'Cells show median elapsed time across rounds. Lower is faster.'
+    multi = [c for c in cases if c['category'] == 'multi']
+    if multi:
+        lookup = {(c['points'], c['access'], c['workload']): c for c in multi}
+        sizes = (4096, 65536)
+        expected = {(n, access, w) for n in sizes for access in planning.ORDERS for w in planning.MULTI}
+        if len(lookup) != len(multi) or lookup.keys() != expected:
+            raise ValueError('incomplete or duplicate multi-field cases')
+        values, labels = [], []
+        for n in sizes:
+            for access in planning.ORDERS:
+                row = []
+                for w in planning.MULTI:
+                    key = 'field-wise/segment' if w == 'xyzi-intensity' else 'fields-fields/segment-segment'
+                    row.append(lookup[n, access, w]['paired'][key]['median'])
+                values.append(row)
+                labels.append(f'{n:,} {access}')
+        draw('multi-ratios', values, ['XYZ+I', 'XYZ+normal', 'XYZ+normal+C', 'Two clouds'],
+             labels, 'Multi-field extraction', ratio_scale('Fields / segments (×)'), multi, paired)
+
+    values, labels = [], []
+    indexed = [c for c in cases if c['category'] == 'cross-index']
+    groups = {c['group'] for c in indexed}
+    for point in planning.REPRESENTATIVES:
+        for n in planning.CROSS_SIZES:
+            group = f'xyz-{point}-{n}'
+            if group not in groups:
+                continue  # 单批次只包含小规模或大规模。
+            rows = [r for r in cross if r['group'] == group and r['method'] == 'segment'
+                    and r['numerator_access'] == 'direct' and r['numerator_cloud'] == r['denominator_cloud'] == n]
+            lookup = {r['denominator_access']: r['ratio']['round_values'] for r in rows}
+            if len(rows) != 2 or set(lookup) != {'identity', 'shuffled'}:
+                raise ValueError(f'incomplete or duplicate cross comparison: {group}')
+            labels.append(f'{point}, {n:,}')
+            values.append([median(1 / v for v in lookup[o]) for o in ('identity', 'shuffled')])
+    if values:
+        draw('cross-segment', values, ['Identity / direct', 'Shuffled / direct'], labels,
+             'Paired traversal times at cross points', ColorScale('Time ratio (×)', 'log10', reference=1),
+             indexed, 'Median of same-round indexed / direct times. Above 1× direct traversal is faster.')
+
+    large = [c for c in cases if c['category'] == 'direct' and c['points'] >= 32768]
+    if large:
+        nums = [n for n in planning.SIZES if n >= 32768]
+        lookup = {(c['workload'], c['points']): c for c in large}
+        if len(lookup) != len(large) or len(large) != len(planning.POINTS) * len(nums):
+            raise ValueError('incomplete or duplicate large direct cases')
+        table = [[lookup[p, n]['paired']['field-wise/segment']['median'] for n in nums] for p in planning.POINTS]
+        draw('direct-large-ratios', table, [f'{n:,}' for n in nums], list(planning.POINTS),
+             'Direct XYZ large sizes', ratio_scale('Fields / segment (×)'), large, paired)
+
+    nm = [c for c in cases if c['category'] == 'nm' or
+          (c['group'] == 'xyz-PointXYZI-65536' and c['category'] == 'cross-index')]
+    if nm:
+        nm.sort(key=lambda c: (c['cloud_points'], c['access']))
+        if len({(c['cloud_points'], c['access']) for c in nm}) != 5 or len(nm) != 5:
+            raise ValueError('incomplete or duplicate fixed-M cases')
+        draw('nm-load', [[c['ns_per_point'][m] for m in planning.METHODS] for c in nm],
+             ['C++', 'Fields', 'Segment'], [f"N={c['cloud_points']:,} {c['access']}" for c in nm],
+             'Fixed M=65,536: original cloud size and order', ColorScale('Time (ns/point)', 'log10'), nm, latency)
+
+    for name, categories, methods, columns, title in (
+        ('plane-public', ('plane-nm', 'plane-odd'), planning.PLANE_METHODS,
+         ['C++', 'Current', 'Fields'], 'Public plane count, same point IDs'),
+        ('sphere-public', ('sphere-replay',), planning.METHODS,
+         ['C++', 'Fields', 'Segment'], 'Public sphere count replay'),
+    ):
+        rows = [c for c in cases if c['category'] in categories]
+        if not rows:
+            continue
+        if name == 'plane-public':
+            labels = [f"N={c['cloud_points']:,} M={c['points']:,} {c['access']}" for c in rows]
+        else:
+            labels = [f"{c['workload'].removeprefix('sphere-')} {c['points']:,} {c['access']}" for c in rows]
+        values = [[c['ns_per_point'][m] * c['points'] / 1e6 for m in methods] for c in rows]
+        draw(name, values, columns, labels, title, ColorScale('Time per call (ms)', 'log10'), rows, latency)
+
+
 def plots(out,cases,cross):
     if os.getenv('PUBLISH_REPORT')!='0': raise ValueError('use PUBLISH_REPORT=0')
     from vecorge_plot import Axis,Details,Series,save_line_plot
     from matplotlib import rc_context
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
-    from matplotlib.colors import TwoSlopeNorm,LogNorm
-    import numpy as np
     colors=('#46576d','#0072b2','#cc5a16')
     marks=('o','s','^')
     root=out/'figures'
@@ -198,78 +290,7 @@ def plots(out,cases,cross):
             for version,desc in [('paper',None),('detail',detail)]:
                 save_line_plot(root/version/f'{point}-{name}',sizes,series,x_axis=x,y_axis=Axis(y),
                                reference=reference,details=desc)
-    # Comparison heatmaps contain only actual categorical settings; no interpolated sizes.
-    def heatmap(name,values,columns,labels,title,cbar,center=1,log=False):
-        for version in ('paper','detail'):
-            dest=root/version;dest.mkdir(parents=True,exist_ok=True)
-            with rc_context({'font.family':'DejaVu Sans','font.size':8,'svg.fonttype':'none','pdf.fonttype':42}):
-                fig=Figure(figsize=(7.1,max(2.8,0.34*len(labels)+1.25)),layout='constrained',facecolor='white')
-                FigureCanvasAgg(fig);ax=fig.subplots()
-                data=np.array(values)
-                norm=LogNorm(vmin=max(.1,float(data.min())),vmax=float(data.max())) if log else TwoSlopeNorm(
-                    vmin=center-max(.05,float(max(abs(data-center).flat))),vcenter=center,
-                    vmax=center+max(.05,float(max(abs(data-center).flat))))
-                im=ax.imshow(data,aspect='auto',cmap='viridis' if log else 'RdBu',norm=norm)
-                ax.set_xticks(range(len(columns)),columns);ax.set_yticks(range(len(labels)),labels)
-                for i in range(data.shape[0]):
-                    for j in range(data.shape[1]):
-                        col=im.cmap(im.norm(data[i,j]));lum=.299*col[0]+.587*col[1]+.114*col[2]
-                        ax.text(j,i,f'{data[i,j]:.3f}',ha='center',va='center',color='black' if lum>.52 else 'white')
-                fig.colorbar(im,ax=ax,label=cbar)
-                if version=='detail': ax.set_title(title+'\nJupiter CPU 4 | f32m2 | paired medians')
-                for ext in ('png','svg','pdf'): fig.savefig(dest/f'{name}.{ext}',dpi=600)
-    multi=[c for c in cases if c['category']=='multi']
-    if len(multi)==24:
-        values=[];labels=[]
-        for n in (4096,65536):
-            for access in planning.ORDERS:
-                row=[]
-                for w in planning.MULTI:
-                    c=next(c for c in multi if (c['points'],c['access'],c['workload'])==(n,access,w))
-                    k='field-wise/segment' if w=='xyzi-intensity' else 'fields-fields/segment-segment'
-                    row.append(c['paired'][k]['median'])
-                values.append(row);labels.append(f'{n:,} {access}')
-        heatmap('multi-ratios',values,['XYZ+I','XYZ+normal','XYZ+normal+C','Two clouds'],
-                labels,'Multi-field extraction','Fields / segments (×)')
-    values=[];labels=[]
-    for point in planning.REPRESENTATIVES:
-        for n in planning.CROSS_SIZES:
-            g=f'xyz-{point}-{n}'
-            rows=[r for r in cross if r['group']==g and r['method']=='segment' and
-                    r['numerator_access']=='direct' and r['numerator_cloud']==n and r['denominator_cloud']==n]
-            if len(rows)==2:
-                labels.append(f'{point}, {n:,}')
-                values.append([median(1/v for v in next(r['ratio']['round_values'] for r in rows if r['denominator_access']==o))
-                               for o in ('identity','shuffled')])
-    if values:
-        heatmap('cross-segment',values,['Identity / direct','Shuffled / direct'],labels,
-                'Paired traversal times at cross points','Time ratio (×)',log=True)
-    large=[c for c in cases if c['category']=='direct' and c['points']>=32768]
-    if len(large)==42:
-        nums=sorted({c['points'] for c in large})
-        table=[[next(c['paired']['field-wise/segment']['median'] for c in large
-                     if (c['workload'],c['points'])==(p,n)) for n in nums] for p in planning.POINTS]
-        heatmap('direct-large-ratios',table,[f'{n:,}' for n in nums],list(planning.POINTS),
-                'Direct XYZ large sizes','Fields / segment (×)')
-    nm=[c for c in cases if c['category']=='nm' or
-        (c['group']=='xyz-PointXYZI-65536' and c['category']=='cross-index')]
-    if len(nm)==5:
-        nm.sort(key=lambda c:(c['cloud_points'],c['access']))
-        heatmap('nm-load',[[c['ns_per_point'][m] for m in planning.METHODS] for c in nm],
-                ['C++','Fields','Segment'],[f"N={c['cloud_points']:,} {c['access']}" for c in nm],
-                'Fixed M=65,536: original cloud size and order','Time (ns/point)',log=True)
-    plane=[c for c in cases if c['category'] in ('plane-nm','plane-odd')]
-    if plane:
-        heatmap('plane-public',[[c['ns_per_point'][m]*c['points']/1e6 for m in planning.PLANE_METHODS] for c in plane],
-                ['C++','Current','Fields'],
-                [f"N={c['cloud_points']:,} M={c['points']:,} {c['access']}" for c in plane],
-                'Public plane count, same point IDs','Time per call (ms)',log=True)
-    sphere=[c for c in cases if c['category']=='sphere-replay']
-    if sphere:
-        heatmap('sphere-public',[[c['ns_per_point'][m]*c['points']/1e6 for m in planning.METHODS] for c in sphere],
-                ['C++','Fields','Segment'],
-                [f"{c['workload'].removeprefix('sphere-')} {c['points']:,} {c['access']}" for c in sphere],
-                'Public sphere count replay','Time per call (ms)',log=True)
+    _heatmaps(root, cases, cross)
     real=[c for c in cases if c['category']=='real']
     if len(real)==1:
         c=real[0]

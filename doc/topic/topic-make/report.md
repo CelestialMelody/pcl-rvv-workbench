@@ -29,7 +29,19 @@ RUN_ID := $(RUN_ID)
 记住这个区别就能解释两个常见现象。
 
 - 报 `no previous board attempt` 时，先核对 `LOG_ROOT`、`BENCH` 和 `COUNT_VERSION`。有旧批次时，可以把 `run_id` 设为已有目录的编号，从第二条定位命令继续。
-- 最近一次尝试可能在构建或采集中失败。定位命令仍能找到它，`report` 却会拒绝未完成批次。查看 `context.json` 的状态、任务和 `build.count_version`，再决定要回看哪一批。显式编号直接定位目录，不能只凭命令行的版本值判断这批程序来自哪里[^shared-workflow]。
+- 最近一次尝试可能在构建或采集中失败。定位命令仍能找到它，`report` 却会拒绝未完成批次。查看 `context.json` 的状态、任务和 `build.count_version`，再决定要回看哪一批。请求版本和记录版本冲突时，命令会给出运行号、请求版本和记录版本[^shared-workflow]。
+
+### 按编号核对版本
+
+同一主题和任务下，省略 `COUNT_VERSION`、只传 `RUN_ID` 时，报告使用记录中的版本，并在状态行显示。例如下面的编号来自前面的 `pcl` 批次，即使当前默认补丁版本不同，也应看到 `COUNT_VERSION=pcl`。
+
+```bash
+make report TOPIC="$topic" BENCH=count-contiguous RUN_ID="$run_id"
+```
+
+同时给出版本与编号时，两者必须匹配。把上例改为 `COUNT_VERSION=v2` 会在读取计时样本前报错。查阅其他版本时，应换用对应的编号。
+
+同一个编号若出现在该任务的多个版本目录中，显式指定版本再查询。旧记录缺少版本字段时，可以用 `print-run-dir` 定位，或仅按编号重印报告与明细。重印会提示版本未知，不能据此绘图或发布。具体适用入口见[批次版本检查](../../mirror/util/lib/python/perf/workflow.py.md#核对批次版本)。
 
 ## 已经有 report.txt，为什么还要读样本
 

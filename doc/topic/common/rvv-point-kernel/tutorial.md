@@ -243,16 +243,15 @@ else {
 
 ### 按字段标签选择读取指令
 
-- 工作台的 `pcl_rvv_workbench::indexed_load3_f32m2()` 让调用方传入三个字段标签。它使用 `rvv_point_traits.h` 检查字段组，再把注册偏移交给 PCL 公共入口。法线平面的给定角度性能程序用它读取 XYZ。[字段组检查](../../../../topic/common/rvv-point-kernel/patch/README.md#字段特征与读写入口) · [读取入口](../../../../topic/common/rvv-point-kernel/include/rvv_point_load_candidate.hpp)
+[按标签加载用例](../../../../topic/common/rvv-point-kernel/test/src/case/test_indexed_load3.cpp)用 `Fields` 将三个字段标签转换为按请求顺序排列的偏移。`alignedF32` 确认记录和字段可按单精度读取，`pcl::rvv_load::indexed_load3_f32m2` 再按实际间距选取指令。只读取坐标时，可以像[给定角度的法线平面计数](../../../../topic/sample_consensus/normal-plane/count-within-distance/perf/src/bench_precomputed_angle.cpp)一样用 `XYZFields` 取得同一组偏移。[字段组检查](../../../../topic/common/rvv-point-kernel/patch/README.md#字段特征与读写入口)
 
-~~~cpp
-using Layout = pcl::rvv::Fields<PointT, Field0, Field1, Field2>;
-static_assert(Layout::alignedF32,
-              "Fields must be registered single floats with aligned byte offsets.");
-pcl::rvv_load::indexed_load3_f32m2<
-    PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(
-    base, offsets, vl, v0, v1, v2);
-~~~
+```cpp
+  using Layout = pcl::rvv::Fields<PointT, Field0, Field1, Field2>;
+  static_assert(Layout::alignedF32);
+  pcl::rvv_load::indexed_load3_f32m2<
+      PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(
+      reinterpret_cast<const std::uint8_t*>(points), offsets, vl, v0, v1, v2);
+```
 
 - 用 `[1,0,1]` 读取点型 `{x,gap,y,z}` 时，每个通道按点内偏移 0、8、12 读出 XYZ，跳过中间的填充值。相同的索引读 `pcl::Normal` 的三个连续法线字段时，编译器选用分段加载。两次都逐通道核对返回值。[单项命令](../../../../topic/common/rvv-point-kernel/doc/test-command.md#三字段加载与写回)
 

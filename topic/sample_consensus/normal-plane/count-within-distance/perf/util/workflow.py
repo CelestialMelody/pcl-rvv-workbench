@@ -11,7 +11,7 @@ import presentation
 
 from util.lib.python.perf.workflow import BoardWorkflow, ROOT, record_build, record_dependency
 
-DATASETS = tuple(presentation.TITLES)
+DATASETS = presentation.BENCHMARKS
 
 
 def parse_sizes(text):
@@ -42,16 +42,17 @@ def build_evidence(topic, benchmark, version, args, run):
         "pcl_impl": pcl_headers / impl_path,
         "pcl_math": (overlay if has_math_patch else args.pcl) / math_path,
         "point_access_traits": args.pcl / "common/include/pcl/rvv_point_traits.h",
+        "pcl_point_load": args.pcl / "common/include/pcl/rvv_point_load.h",
+        "pcl_point_load_impl": args.pcl / "common/include/pcl/impl/rvv_point_load.hpp",
         "driver": topic_dir / "perf/src" / f"{unit}.cpp",
         "fixture": topic_dir / "perf/include/bench_normal_plane.hpp",
         "plane_distance": pcl_headers / "sample_consensus/include/pcl/sample_consensus/sac_model_plane.h",
         "count_declaration": pcl_headers / "sample_consensus/include/pcl/sample_consensus/sac_model_normal_plane.h",
     }
     record_dependency(args.build_dir, run, "compiler-auto-vec", unit, (sources["ordinary_impl"],))
-    rvv_headers = ("pcl_impl", "pcl_math", "point_access_traits", "plane_distance", "count_declaration")
+    rvv_headers = ("pcl_impl", "pcl_math", "point_access_traits", "pcl_point_load",
+                   "pcl_point_load_impl", "plane_distance", "count_declaration")
     record_dependency(args.build_dir, run, "rvv", unit, (sources[header] for header in rvv_headers))
-    if unit == "bench_precomputed_angle":
-        sources["point_access_load"] = ROOT / "topic/common/rvv-point-kernel/include/rvv_point_load_candidate.hpp"
     for patch in patches:
         sources[f"patch/{patch.name}"] = patch
     info["source_sha256"] = {name: sha256(path.read_bytes()).hexdigest() for name, path in sources.items()}
@@ -81,5 +82,6 @@ if __name__ == "__main__":
     workflow = BoardWorkflow(topic, benchmark, presentation.CONFIG, "indices", parse_sizes,
                              partial(build_evidence, topic, benchmark, version), partial(check_outputs, benchmark),
                              presentation, requires_libraries=True, latest_board=latest,
-                             figure_root=ROOT / "doc" / "topic" / topic / "img")
+                             figure_root=ROOT / "doc" / "topic" / topic / "img",
+                             version=version, version_field='count_version')
     raise SystemExit(workflow.main())

@@ -11,6 +11,9 @@ import tomllib
 
 from vecorge_console import Cell, Report, Table
 
+from util.lib.python.perf.config import (configuration, expand, report_table, series_styles,
+                                         strings, table, text as field_text, time_unit)
+
 
 CONFIG = Path(__file__).parent.parent / 'config'
 BENCHMARK_CONFIG_PATH = CONFIG / 'benchmarks.toml'
@@ -19,7 +22,6 @@ PLOT_CONFIG_PATH = CONFIG / 'plot.toml'
 
 NORMALIZED_POINTS = 1024
 CHART_NAMES = ('latency', f'latency-per-{NORMALIZED_POINTS}', 'speedup')
-TIME_UNITS = {'ns': ('ns', 1), 'us': ('µs', 1000), 'ms': ('ms', 1e6), 's': ('s', 1e9)}
 AXIS_KEYS = {'x_label', 'x_scale', 'y_scale', 'x_limits', 'y_limits', 'x_ticks', 'y_ticks'}
 
 METHOD_LABELS = {'compiler-auto-vec': 'auto', 'field-wise': 'fields', 'segment': 'segment'}
@@ -69,37 +71,19 @@ def _benchmark_description(benchmark, context=None):
 
 def load_report_text(benchmark, context=None):
     """读取报告文案，检查 Context 字段、标题、列数与说明。"""
-    path = REPORT_TEXT_PATH
-    try:
-        with path.open('rb') as stream:
-            text = tomllib.load(stream)
-        fields = text.get('context')
-        if not isinstance(fields, dict):
-            raise ValueError('context must be a table')
+    counts = {'compact': 6, 'detail': 5, 'summary': 6}
+    with configuration(REPORT_TEXT_PATH) as text:
+        table(text, {'context', 'notes', 'detail_notes', *counts}, 'report')
+        fields = table(text.get('context'), CONTEXT_FIELDS, 'context')
         for name, label in fields.items():
-            if name not in CONTEXT_FIELDS:
-                raise ValueError(f'unknown context field: {name}')
-            if not _has_text(label):
-                raise ValueError(f'context.{name} must be a nonempty string')
+            field_text(label, f'context.{name}')
+        for name, count in counts.items():
+            report_table(text.get(name), name, count, {})
+        operation = _benchmark_description(benchmark, context)['operation']
         for name in ('notes', 'detail_notes'):
-            notes = text.get(name)
-            if not isinstance(notes, list) or not notes or not all(_has_text(note) for note in notes):
-                raise ValueError(f'{name} must be a nonempty list of nonempty strings')
-        for name, column_count in (('compact', 6), ('detail', 5), ('summary', 6)):
-            section = text.get(name)
-            if not isinstance(section, dict):
-                raise ValueError(f'{name} must be a table')
-            if not _has_text(section.get('title')):
-                raise ValueError(f'{name}.title must be a nonempty string')
-            columns = section.get('columns')
-            if (not isinstance(columns, list) or len(columns) != column_count
-                    or not all(_has_text(column) for column in columns)):
-                raise ValueError(f'{name}.columns must contain {column_count} nonempty strings')
-    except (OSError, ValueError) as error:
-        raise ValueError(f'cannot load report text from {path}: {error}') from error
-    operation = _benchmark_description(benchmark, context)['operation']
-    text['notes'] = [note.replace('{operation}', operation) for note in text['notes']]
-    return text
+            text[name] = [expand(note, {'operation': operation}, name)
+                          for note in strings(text.get(name), name)]
+        return text
 
 
 def _source(context):
@@ -253,25 +237,10 @@ def build_report(summary, context, text, *, orders=None, detail=False) -> Report
                   _context_rows(summary, context, orders, text['context']), tables, notes)
 
 
-def _table(value, keys, name):
-    if not isinstance(value, dict):
-        raise ValueError(f'{name} must be a table')
-    unknown = value.keys() - keys
-    if unknown:
-        raise ValueError(f'unknown field in {name}: {", ".join(sorted(unknown))}')
-    return value
-
-
-def _text(value, name):
-    if not _has_text(value):
-        raise ValueError(f'{name} must be a nonempty string')
-    return value
-
-
 def _paragraphs(values, substitutions, name):
     if not isinstance(values, list):
         raise ValueError(f'{name} must be an array of strings')
-    return tuple(_text(value, name).format_map(substitutions) for value in values)
+    return tuple(expand(value, substitutions, name) for value in values)
 
 
 def _numbers(value, name):
@@ -308,32 +277,24 @@ def _axis(options, dimension, label, default_ticks=None):
 
 
 def plot(summary, context, run):
-    try:
-        with PLOT_CONFIG_PATH.open('rb') as stream:
-            config = tomllib.load(stream)
+    with configuration(PLOT_CONFIG_PATH) as config:
         return _plot_configured(summary, context, run, config)
-    except (OSError, KeyError, TypeError, ValueError) as error:
-        raise ValueError(f'cannot plot with {PLOT_CONFIG_PATH}: {error}') from error
 
 
 def _plot_configured(summary, context, run, config):
     from vecorge_plot import Details, Style
     from util.lib.python.perf.plotting import Panel, save_plots, series_from_summary
 
-    _table(config, {'style', 'series', 'axes', 'detail', 'plots'}, 'plot configuration')
+    table(config, {'style', 'series', 'axes', 'detail', 'plots'}, 'plot configuration')
     groups = sorted(summary['groups'], key=lambda group: group['points'])
     points = [group['points'] for group in groups]
     candidates = tuple(groups[0]['median_speedup'])
     methods = (summary['baseline'], *candidates)
     style = Style(**config.get('style', {}))
-    series_styles = _table(config['series'], set(methods), 'series')
-    for method in methods:
-        info = _table(series_styles[method], {'label', 'color', 'marker'}, f'series.{method}')
-        for field in ('label', 'color', 'marker'):
-            _text(info.get(field), f'series.{method}.{field}')
-    axes = _table(config['axes'], AXIS_KEYS, 'axes')
-    detail = _table(config.get('detail', {}), {'context', 'notes'}, 'detail')
-    charts = _table(config['plots'], set(CHART_NAMES), 'plots')
+    styles = series_styles(config, methods)
+    axes = table(config['axes'], AXIS_KEYS, 'axes')
+    detail = table(config.get('detail', {}), {'context', 'notes'}, 'detail')
+    charts = table(config['plots'], set(CHART_NAMES), 'plots')
     substitutions = {name: context[name] for name in ('run_id', 'rounds', 'iterations', 'warmup')}
     substitutions.update(board=context['board']['model'], cpu=context['board']['cpu'],
                          normalized_points=f'{NORMALIZED_POINTS:,}')
@@ -347,27 +308,24 @@ def _plot_configured(summary, context, run, config):
         keys = AXIS_KEYS | {'title', 'y_label', 'detail_notes'}
         if name != 'speedup':
             keys.add('time_unit')
-        chart = _table(charts[name], keys, f'plots.{name}')
+        chart = table(charts[name], keys, f'plots.{name}')
         options = axes | chart
-        title = _text(chart.get('title'), f'plots.{name}.title').format_map(substitutions)
-        ylabel = _text(chart.get('y_label'), f'plots.{name}.y_label')
+        title = expand(chart.get('title'), substitutions, f'plots.{name}.title')
+        ylabel = field_text(chart.get('y_label'), f'plots.{name}.y_label')
         extra_notes = _paragraphs(chart.get('detail_notes', []), substitutions, f'plots.{name}.detail_notes')
         if name == 'speedup':
             reference = 1
-            series = [series_from_summary(groups, method, 'speedup', series_styles[method])
+            series = [series_from_summary(groups, method, 'speedup', styles[method])
                       for method in candidates]
         else:
             reference = None
-            unit = _text(chart.get('time_unit'), f'plots.{name}.time_unit')
-            if unit not in TIME_UNITS:
-                raise ValueError(f'plots.{name}.time_unit must be ns, us, ms, or s')
-            label, divisor = TIME_UNITS[unit]
+            label, divisor = time_unit(chart.get('time_unit'))
             ylabel += f' ({label})'
-            series = [series_from_summary(groups, method, 'ns_per_point', series_styles[method],
+            series = [series_from_summary(groups, method, 'ns_per_point', styles[method],
                                          scale=lambda n: (n if name == 'latency' else NORMALIZED_POINTS) / divisor)
                       for method in methods]
         ticks = _ticks(points) if options.get('x_scale') == 'log2' else None
-        x_axis = _axis(options, 'x', _text(options.get('x_label'), 'x_label'), ticks)
+        x_axis = _axis(options, 'x', field_text(options.get('x_label'), 'x_label'), ticks)
         y_axis = _axis(options, 'y', ylabel + source_label)
         panels.append(Panel(name, series, x_axis, y_axis, Details(title, run_fields, notes + extra_notes), reference))
     return save_plots(run, points, panels, style=style)

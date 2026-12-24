@@ -1,5 +1,12 @@
-# 法线平面计数图的档位与样式
+# 图例与两版图样式
 
-`make plot` 复算配对汇总后，从本配置读取线宽、点形、颜色和图例。默认规模用双子图呈现向量段边界和规模趋势。[配置源文件](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/perf/config/plot.toml) · [报告与绘图逻辑](../util/presentation.py.md)
+[主题入口](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/doc/run-command.md#修改展示配置)执行 `make plot` 时由 [presentation.py](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/perf/util/presentation.py) 读取 [plot.toml](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/perf/config/plot.toml)。
 
-可以从 `report-detail` 查询所有规模的逐轮数据。生成的两版图随各自的 `BENCH` 与 `RUN_ID` 查阅。[复算与重绘命令](../../../../../../../../topic/sample_consensus/normal-plane/count-within-distance/doc/run-command.md#回看样本和重绘)
+```toml
+[series.compiler-auto-vec]
+label = "Ordinary C++"
+color = "#46576d"
+marker = "o"
+```
+
+将 `label` 改成 `C++ baseline`，用同一运行编号加 `PUBLISH_REPORT=0` 重绘。两版耗时图的普通方法图例都会更新，样本方法名仍为 `compiler-auto-vec`。 [字段说明](../../../../../../../config/benchmark-plot.md)

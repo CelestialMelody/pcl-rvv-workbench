@@ -1,7 +1,26 @@
-# 性能报告的共用样本说明，由 perf/util/presentation.py 读取。
+# 由 perf/util/presentation.py 在采集与离线重印时读取。
 # 说明见 doc/mirror/topic/sample_consensus/normal-plane/count-within-distance/perf/config/report.toml.md。
 notes = [
-  "Time covers one measured call and accumulation of the returned count.",
-  "Each pair uses the same PointXYZ / Normal fixture and index order.",
-  "The range spans the minimum and maximum paired speedup observed across rounds.",
+    "Time covers one measured call and accumulation of the returned count.",
+    "Each pair uses the same PointXYZ / Normal fixture and index order.",
+    "The range spans the minimum and maximum paired speedup observed across rounds.",
 ]
+
+[title]
+count = "Normal plane count with shuffled indices"
+count-contiguous = "Normal plane count with contiguous indices"
+count-ordered = "Normal plane count with ordered indices"
+nan-tail = "Normal plane count with NaN at tail"
+count-precomputed-angle = "Normal plane count with precomputed angles and shuffled indices"
+count-precomputed-angle-ordered = "Normal plane count with precomputed angles and ordered indices"
+
+[summary]
+title = "Summary"
+columns = ["indices", "inliers", "rounds", "auto µs/call", "RVV µs/call", "auto/RVV", "min..max"]
+
+[detail]
+title = "Paired rounds"
+columns = ["indices", "round", "auto µs/call", "RVV µs/call", "auto/RVV"]
+
+[checks]
+precomputed = "Acute angles are prepared before timing. The measured call reads given angles, coordinates and curvature, then weights distances and counts inliers."

@@ -89,7 +89,7 @@ make verify TOPIC=common/rvv-point-kernel
 ```
 
 - `build` 生成 `compiler-auto-vec` 和 `rvv` 两份驱动以及各自的链接命令。`verify` 依次运行普通侧 2 项类型特征、显式侧 2 项类型特征和 14 项读写检查。成功时三个分组各有 `[  PASSED  ]`，计数依次为 2、2、14，最后出现 `[PASS] verify`[^topic-makefile]。
-- `make list-tests TOPIC=common/rvv-point-kernel` 列出测试用到的源文件。各文件的补丁在 `pcl-overlay/common/include/` 生成读写原语和字段组检查。按标签加载的入口从主题的 `include/` 编译。对象的 `.o.d` 记录两种来源，`test/src/compile_api.cpp` 随两个构建模式检查接口。[补丁清单](../patch/README.md) · [构建入口说明](../../../../doc/mirror/topic/common/rvv-point-kernel/Makefile.md)
+- `make list-tests TOPIC=common/rvv-point-kernel` 列出测试用到的源文件。`TOPIC_VERSION=v1` 使用 `pcl-overlay/common/include/` 中的公共头，`TOPIC_VERSION=pcl` 直接使用所选 PCL 源码。按标签加载用例通过 `Fields` 取得注册偏移后调用 PCL 索引加载。对象的 `.o.d` 记录实际头文件来源，`test/src/compile_api.cpp` 随两个构建模式检查接口。[补丁清单](../patch/README.md) · [构建入口说明](../../../../doc/mirror/topic/common/rvv-point-kernel/Makefile.md)
 
 ## 产物与定位
 

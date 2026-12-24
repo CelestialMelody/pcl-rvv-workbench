@@ -60,10 +60,9 @@ PROGRAM_SOURCES_rvv := $(PROGRAM_SOURCES)
 MODE_FLAGS_compiler-auto-vec := -U__RVV10__
 MODE_FLAGS_rvv := -D__RVV10__
 
-TOPIC_INCLUDE_DIRS := $(TEST_DIR)/include $(TOPIC_DIR)/include $(POINT_OVERLAY_INCLUDE) \
+TOPIC_INCLUDE_DIRS := $(TEST_DIR)/include $(POINT_OVERLAY_INCLUDE) \
   $(PCL_INCLUDE_DIRS) $(DEPENDENCY_INSTALL_ROOT)/gtest/include
 TOPIC_REQUIRED_FILES := $(PCL_REQUIRED_FILES) \
-  $(TOPIC_DIR)/include/rvv_point_load_candidate.hpp \
   $(DEPENDENCY_INSTALL_ROOT)/gtest/include/gtest/gtest.h \
   $(DEPENDENCY_INSTALL_ROOT)/gtest/lib/libgtest_main.so \
   $(DEPENDENCY_INSTALL_ROOT)/gtest/lib/libgtest.so

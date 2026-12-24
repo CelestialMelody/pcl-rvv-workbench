@@ -11,6 +11,8 @@
 - `report`、`report-detail` 和 `plot` 读取主机记录。`report-detail` 给同一个 `report` 子命令加上 `--detail`。
 - `print-run-id`、`print-run-dir` 定位运行。传入显式 `RUN_ID` 时使用该编号，省略时查所选版本的最近一次尝试。具体步骤见[按编号查看报告](../../../../../../../topic/common/rvv-point-kernel/doc/run-command.md#回看已有报告)[^source]<sup>,</sup>[^workflow]。
 
+离线目标通过 [`board_replay`](../../../../../mk/env.mk.md#离线命令的版本参数) 区分调用方指定的 `TOPIC_VERSION` 和主题默认值。只给运行号时，按批次记录的版本回看。
+
 ## 参考资料
 
 [^source]: [板卡目标和采样参数的 Make 展开](../../../../../../../topic/common/rvv-point-kernel/perf/mk/board.mk)

@@ -19,9 +19,8 @@
 #if defined(__RVV10__)
 #include <pcl/point_types.h>
 #include <pcl/rvv_point_load.h>
-#include <pcl/rvv_point_store.h>
+#include <pcl/rvv_point_traits.h>
 #include "point_data.hpp"
-#include "rvv_point_load_candidate.hpp"
 
 using pcl_rvv_point_test::makePoints;
 using pcl_rvv_point_test::readVector;
@@ -50,7 +49,10 @@ void checkIndexedLoad3ByTag(const PointT (&points)[2], const float (&expected)[2
   const auto offsets = pcl::rvv::byte_offsets_u32m2<PointT>(
       __riscv_vle32_v_u32m2(indices, vl), vl);
   vfloat32m2_t v0, v1, v2;
-  pcl_rvv_workbench::indexed_load3_f32m2<PointT, Field0, Field1, Field2>(
+  using Layout = pcl::rvv::Fields<PointT, Field0, Field1, Field2>;
+  static_assert(Layout::alignedF32);
+  pcl::rvv_load::indexed_load3_f32m2<
+      PointT, Layout::offsets[0], Layout::offsets[1], Layout::offsets[2]>(
       reinterpret_cast<const std::uint8_t*>(points), offsets, vl, v0, v1, v2);
   const auto values0 = readVector(v0, vl);
   const auto values1 = readVector(v1, vl);

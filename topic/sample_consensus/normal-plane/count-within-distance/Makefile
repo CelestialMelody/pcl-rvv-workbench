@@ -18,7 +18,6 @@ TOPIC_LOG_ROOT := $(TOPIC_LOG_ROOT)/$(COUNT_VERSION)
 
 TOPIC_PYTHON = env PYTHONPATH=$(call sh_quote,$(ROOT))$${PYTHONPATH:+:"$$PYTHONPATH"} $(call sh_quote,$(PYTHON_EXECUTABLE)) -B
 PCL_COMMON_HEADERS := $(PCL_SOURCE_ROOT)/common/include
-POINT_ACCESS_INCLUDE := $(ROOT)/topic/common/rvv-point-kernel/include
 PCL_SAC_HEADERS := $(PCL_SOURCE_ROOT)/sample_consensus/include
 PCL_HEADERS := $(PCL_INSTALL_ROOT)/include/pcl-1.15
 PCL_LIB_DIR := $(PCL_INSTALL_ROOT)/lib
@@ -62,13 +61,13 @@ endif
 override MODE_FLAGS_compiler-auto-vec := -U__RVV10__ $(COUNT_FLAGS)
 override MODE_FLAGS_rvv = -D__RVV10__ $(COUNT_FLAGS) $(foreach dir,$(COUNT_OVERLAY_INCLUDES),-I$(call sh_quote,$(dir)))
 
-COUNT_INCLUDES := $(POINT_ACCESS_INCLUDE) $(PCL_SAC_HEADERS) $(PCL_COMMON_HEADERS) \
+COUNT_INCLUDES := $(PCL_SAC_HEADERS) $(PCL_COMMON_HEADERS) \
   $(PCL_HEADERS) $(EIGEN_DIR) $(DEPENDENCY_INSTALL_ROOT)/boost/include
 COUNT_FILES := $(PCL_HEADERS)/pcl/pcl_config.h $(PCL_IMPL) $(PCL_MATH) \
   $(PCL_SAC_HEADERS)/$(PCL_PLANE_PATH) $(PCL_SAC_HEADERS)/$(PCL_NORMAL_PLANE_PATH) \
   $(PCL_COMMON_HEADERS)/$(PCL_POINT_TRAITS_PATH) \
-  $(POINT_ACCESS_INCLUDE)/rvv_point_load_candidate.hpp \
-  $(PCL_COMMON_HEADERS)/pcl/rvv_point_load.h $(EIGEN_DIR)/Eigen/Core
+  $(PCL_COMMON_HEADERS)/pcl/rvv_point_load.h \
+  $(PCL_COMMON_HEADERS)/pcl/impl/rvv_point_load.hpp $(EIGEN_DIR)/Eigen/Core
 
 BENCHMARKS := count count-contiguous count-ordered nan-tail count-precomputed-angle count-precomputed-angle-ordered
 BENCH ?= count

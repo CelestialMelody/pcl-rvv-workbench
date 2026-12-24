@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT))
 from util.command.run import load_console
 from util.lib.python.perf.plotting import publish_report, report_directory
 from util.lib.python.perf.summary import summarize
-from util.lib.python.perf.workflow import version_pointer
+from util.lib.python.perf.workflow import add_replay_options, check_run_version, version_pointer
 
 import presentation
 
@@ -257,6 +257,8 @@ def offline(args, console):
     if not run.is_dir():
         raise ValueError(f'board run not found: {run.parent.name}')
     if args.action in ('print-run-id', 'print-run-dir'):
+        if (run / 'context.json').is_file():
+            check_run_version(args, console, run, args.version, read(run / 'context.json'))
         print(run.parent.name if args.action == 'print-run-id' else run)
         return
     context = read(run / 'context.json')
@@ -267,6 +269,7 @@ def offline(args, console):
         raise ValueError('run context does not match the selected topic and run ID')
     if context.get('source_kind') not in ('board', 'synthetic'):
         raise ValueError('expected a physical board run or an explicitly labeled synthetic fixture')
+    check_run_version(args, console, run, args.version, context)
     for filename in ('sample.jsonl', 'report.txt'):
         if not (run / filename).is_file():
             raise ValueError(f'missing {filename} in run {run.parent.name}')
@@ -316,6 +319,7 @@ def parse_args():
     actions = parser.add_subparsers(dest='action', required=True)
     for action in ('check', 'begin', 'collect', 'build-failed', 'report', 'plot', 'print-run-id', 'print-run-dir'):
         p = actions.add_parser(action)
+        add_replay_options(p, action)
         p.add_argument('--dry-run', action='store_true')
         if action == 'plot':
             p.add_argument('--publish-report', action='store_true')

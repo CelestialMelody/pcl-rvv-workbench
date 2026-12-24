@@ -5,7 +5,8 @@
 #include "bench_normal_plane.hpp"
 
 #if defined(__RVV10__)
-#include "rvv_point_load_candidate.hpp"
+#include <pcl/rvv_point_load.h>
+#include <pcl/rvv_point_traits.h>
 #endif
 
 #include <cmath>
@@ -29,6 +30,8 @@ normal_plane_count_precomputed_angle(const CountInput& input, const std::vector<
 #if defined(__RVV10__)
   static_assert(std::is_same_v<std::make_unsigned_t<pcl::index_t>, std::uint32_t>,
                 "precomputed-angle RVV benchmark requires 32-bit indices");
+  using XYZ = pcl::rvv::XYZFields<pcl::PointXYZ>;
+  static_assert(XYZ::alignedF32);
   // 稀疏子集的原云最多有两倍的记录。角度也按原云点号访问。
   constexpr auto max_cloud_size = 2 * normal_plane_bench::max_indices;
   static_assert(pcl::rvv::offsetsFitU32<pcl::PointXYZ>(max_cloud_size));
@@ -43,7 +46,8 @@ normal_plane_count_precomputed_angle(const CountInput& input, const std::vector<
     const auto point_offsets = pcl::rvv::byte_offsets_u32m2<pcl::PointXYZ>(index, vl);
     const auto normal_offsets = pcl::rvv::byte_offsets_u32m2<pcl::Normal>(index, vl);
     vfloat32m2_t px, py, pz;
-    pcl_rvv_workbench::indexed_load3_f32m2<pcl::PointXYZ, pcl::fields::x, pcl::fields::y, pcl::fields::z>(
+    pcl::rvv_load::indexed_load3_f32m2<
+        pcl::PointXYZ, XYZ::offsets[0], XYZ::offsets[1], XYZ::offsets[2]>(
         point_base, point_offsets, vl, px, py, pz);
     const auto euclidean = normal_plane_bench::Model::distRVV_f32m2(px, py, pz, a, b, c, d, vl);
     const auto curvature = pcl::rvv_load::indexed_load_field_f32m2<pcl::Normal, pcl::fields::curvature>(

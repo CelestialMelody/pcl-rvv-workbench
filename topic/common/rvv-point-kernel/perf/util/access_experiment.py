@@ -354,7 +354,7 @@ def collect(args):
                     for artifact in artifacts.values(): host.sendall(artifact)
                     ready=json.loads(board._line(host))
                     hardware=ready['ready']
-                    for field in ('model','arch','kernel','cpu','isa','boot_id'):
+                    for field in ('model','arch','kernel','cpu','isa','boot_id','runtime'):
                         if hardware[field]!=probe[field]: raise RuntimeError('board identity changed')
                     if hardware['vlen_bits']!=256 or ready['sha256']!=hashes:
                         raise RuntimeError('wrong VLEN or deployment hash')

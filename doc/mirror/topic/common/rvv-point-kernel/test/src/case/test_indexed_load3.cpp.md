@@ -15,7 +15,7 @@ EXPECT_FLOAT_EQ(zs[lane], points[source].z);
 
 - 加载后将三个向量读回标量数组。逐通道按源点成员核对，顺序误用第 0 号点时，三条比较都会失败。末块也按实际 `vl` 计算源点。
 
-- `IndexedThreeFieldLoadUsesFieldTags` 用索引 `[1,0,1]` 核对公共候选。输入一组连续法线和一组 X、Y 之间带空位的坐标，分别验证分段和逐字段读取的结果。[加载候选](../../../include/rvv_point_load_candidate.hpp.md)
+- `IndexedThreeFieldLoadUsesFieldTags` 通过 `Fields<PointT, Field0, Field1, Field2>` 检查字段对齐，将三个注册偏移交给 `pcl::rvv_load::indexed_load3_f32m2`。用索引 `[1,0,1]` 检查每个通道，包括重复点号。输入一组连续法线和一组 X、Y 之间带空位的坐标，分别验证分段和逐字段读取的结果。[公共加载实现](../../../patch/v1/rvv_point_load.hpp.patch.md)
 
 **单项运行**
 

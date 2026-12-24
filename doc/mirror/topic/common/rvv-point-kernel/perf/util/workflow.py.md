@@ -17,6 +17,8 @@
 - 研究运行可在上下文中声明 `indexed_input`，其中含点型、记录大小、对齐、坐标偏移、索引顺序、种子和每档实际点号文件的摘要。
 - 复算样本时逐条对照输入归属和点号摘要，再核对三种方法的同轮配对。旧记录沿用原有上下文。
 
+[离线校验](../../../../../util/lib/python/perf/workflow.py.md#核对批次版本)读取 `context.json` 的 `topic_version`，与请求的 `TOPIC_VERSION` 核对。
+
 ## 参考资料
 
 [^source]: [编号、采样状态和离线复核的命令入口](../../../../../../../topic/common/rvv-point-kernel/perf/util/workflow.py)
