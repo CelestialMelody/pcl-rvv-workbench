@@ -3,6 +3,19 @@
 - 一次采集对应一块目标板卡、同一批构建和一个测量任务。板端 C++ 每次成功测量输出一行 JSON（结构化文本），主机校验后追加到 `sample.jsonl`。采集完成后，主机读取该文件并写出同目录的 `summary.json`[^collector]<sup>,</sup>[^workflow]。
 - 本页提供字段、单位和主题算例。接入新的测量程序时，按技能中的约定选用公共字段和主题附加字段。[性能结果格式规则](../../.agents/skills/pcl-workbench-validation/SKILL.md#性能结果格式)
 
+## 板端运行库记录
+
+新采集的 `context.json` 在 `board` 下记录以下字段。普通双程序和点字段实验使用各自的批次目录。球计数与 DOTMOD 的 LMUL 分组实验在 `events.jsonl` 旁保存相同的板卡字段，取自首条 `start` 事件。只有完整的原始记录通过相应验收后，才能引用该批数据[^collector]。
+
+| 字段 | 读取方式 |
+| --- | --- |
+| `runtime.root`、`runtime.launcher` | 板端运行库根目录和启动器路径。系统模式分别为 `""` 和 `null` |
+| `runtime.glibc_version` | 按所选方式运行 `getconf GNU_LIBC_VERSION` 得到的版本字符串 |
+| `runtime.files` | 版本探测程序解析出的加载器和核心库 |
+| `runtime_files` | 以部署的程序名为键。每个程序按库名记录解析符号链接后的 `path` 与文件 `sha256` |
+
+`runtime_files` 只列出该程序启动时解析到的加载器、libc、libm、libstdc++ 及 libgcc_s。未依赖的库不填，启动以后才由程序动态打开的库不在此清单中。程序哈希与部署的支撑库哈希沿用各主题的原有证据。比较批次时先核对这些文件和[运行库配置](../config/topic-build.md#板端运行库)。版本相同仍可能对应不同构建。旧批缺少这些字段时保留原值，不按当前配置补写或合并跨环境样本。
+
 ## 原始样本
 
 **生成与校验**

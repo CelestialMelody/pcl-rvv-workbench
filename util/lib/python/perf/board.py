@@ -8,6 +8,7 @@
 from contextlib import ExitStack, contextmanager
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -73,7 +74,8 @@ def _session(target, arguments, log):
     # 板端先读定长的工作进程源码，余下的标准输入留给二进制文件和测量命令。
     source = WORKER.read_bytes()
     loader = "import sys;exec(compile(sys.stdin.buffer.read(int(sys.argv.pop(1))), 'board_worker.py', 'exec'))"
-    remote = shlex.join(['python3', '-u', '-c', loader, str(len(source)), *arguments])
+    remote = shlex.join(['env', 'BOARD_GLIBC_ROOT=' + os.environ.get('BOARD_GLIBC_ROOT', ''),
+                         'python3', '-u', '-c', loader, str(len(source)), *arguments])
     command = ['ssh', '-T', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=8',
                '-o', 'StrictHostKeyChecking=yes', '-o', 'UpdateHostKeys=no',
                '-o', 'ConnectionAttempts=1', '-o', 'ServerAliveInterval=5',
@@ -149,11 +151,29 @@ def check_board(console, target, cpu):
                 _completed(host, process)
                 if not isinstance(board, dict) or not board.get('model') or type(board.get('cpu')) is not int:
                     raise ValueError('invalid board identity response')
-                return board
-        except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
+                runtime = board['runtime']
+                if runtime['root'] != os.environ.get('BOARD_GLIBC_ROOT', ''):
+                    raise RuntimeError('board runtime differs from BOARD_GLIBC_ROOT')
+        except (OSError, KeyError, ValueError, RuntimeError, subprocess.TimeoutExpired) as error:
             diagnostics.seek(0)
             detail = diagnostics.read().decode(errors='replace').strip()
             raise RuntimeError(f'board check failed: {detail or error}') from error
+    console.status('info', 'runtime', 'glibc ' + runtime['glibc_version'], runtime['root'] or 'system')
+    return board
+
+
+def save_study_context(directory, run_id):
+    # 两类 LMUL 实验在 start 事件中记录板卡，保留原始事件供各自的离线报告复算。
+    with (directory / 'events.jsonl').open() as stream:
+        start = json.loads(stream.readline())
+    if start['event'] != 'start' or start['run'] != run_id:
+        raise ValueError('invalid study start event')
+    board = start['board']
+    if board['runtime']['root'] != os.environ.get('BOARD_GLIBC_ROOT', ''):
+        raise ValueError('study runtime differs from BOARD_GLIBC_ROOT')
+    with (directory / 'context.json').open('x') as stream:
+        json.dump({'run_id': run_id, 'board': board}, stream, indent=2)
+        stream.write('\n')
 
 
 def _validate(line, benchmark, points, number, method, iterations, warmup):
@@ -242,6 +262,8 @@ def collect(console, target, cpu, build_dir, run_dir, benchmark, sizes, rounds, 
                     for key in ('model', 'arch', 'kernel', 'cpu', 'isa', 'boot_id'):
                         if board[key] != checked[key]:
                             raise RuntimeError(f'board identity changed between sessions: {key}')
+                    if board['runtime'] != checked['runtime']:
+                        raise RuntimeError('board runtime changed between sessions')
                     if ready['sha256'] != hashes:
                         raise RuntimeError('deployed file hashes differ from local artifacts')
                     board['artifact_sha256'] = hashes

@@ -18,4 +18,6 @@ DEPENDENCY_ROOT = env/dependency/install
 # 板卡连接使用 SSH alias 或 user@host，须已核对主机密钥并配置非交互认证。
 # BOARD_TARGET = rvv-board
 # BOARD_CPU = 4
+# 板端独立运行库根目录，需包含 run 启动器和 lib/。留空使用板端系统库。
+# BOARD_GLIBC_ROOT = /opt/glibc-2.43.9000
 # 主题采样参数在 topic/common/rvv-point-kernel/perf/config/sampling.mk。

@@ -21,6 +21,8 @@ import time
 
 MODES = ('compiler-auto-vec', 'rvv')
 SAMPLE_TIMEOUT = 120
+LOADER = 'ld-linux-riscv64-lp64d.so.1'
+RUNTIME_FILES = (LOADER, 'libc.so.6', 'libm.so.6', 'libstdc++.so.6', 'libgcc_s.so.1')
 
 
 def read_field(path):
@@ -47,6 +49,82 @@ def environment(cpu):
         'temperatures_millic': temperatures,
         'load_average': list(os.getloadavg()),
     }
+
+
+def file_identity(path):
+    resolved = Path(path).resolve(strict=True)
+    return {'path': str(resolved), 'sha256': sha256(resolved.read_bytes()).hexdigest()}
+
+
+def runtime_files(runtime, program, env):
+    """在计时外按采样时的库搜索路径解析 ELF，拒绝指定库缺失或回落到其他目录。"""
+    runner = runtime['launcher']
+    command = [runner, '--list', str(program)] if runner else ['ldd', str(program)]
+    listing = subprocess.check_output(command, env=dict(env or os.environ, LC_ALL='C'),
+                                      text=True, timeout=10)
+    if 'not found' in listing:
+        raise RuntimeError(f'unresolved dependencies for {program}: {listing}')
+    files = {}
+    for line in listing.splitlines():
+        # 加载器可能只显示绝对路径，也可能显示解释器路径 => 实际加载器。
+        entry = line.strip().split(' (0x', 1)[0].split(' => ')
+        name = Path(entry[0]).name
+        if name not in RUNTIME_FILES:
+            continue
+        path = Path(entry[-1])
+        if not path.is_absolute():
+            raise RuntimeError(f'invalid runtime path for {name}: {line}')
+        if runner and not path.samefile(Path(runtime['root']) / 'lib' / name):
+            raise RuntimeError(f'{program} resolved {name} outside BOARD_GLIBC_ROOT: {path}')
+        files[name] = file_identity(path)
+    if LOADER not in files or 'libc.so.6' not in files:
+        raise RuntimeError(f'expected a dynamically linked riscv64 LP64D program: {program}')
+    return files, listing
+
+
+def runtime_info():
+    root = os.environ.get('BOARD_GLIBC_ROOT', '')
+    runner = None
+    if root:
+        if not Path(root).is_absolute() or any(c in root for c in ':\n\r'):
+            raise ValueError('BOARD_GLIBC_ROOT must be an absolute board directory')
+        runner = str(Path(root) / 'run')
+        if not Path(runner).is_file() or not os.access(runner, os.X_OK):
+            raise ValueError(f'BOARD_GLIBC_ROOT requires an executable launcher: {runner}')
+        for name in RUNTIME_FILES:
+            if not (Path(root) / 'lib' / name).is_file():
+                raise ValueError(f'BOARD_GLIBC_ROOT missing lib/{name} in {root}')
+    runtime = {'root': root, 'launcher': runner}
+    getconf = shutil.which('getconf')
+    if not getconf:
+        raise RuntimeError('getconf is required on the board')
+    command = [getconf, 'GNU_LIBC_VERSION']
+    if runner:
+        command.insert(0, runner)
+    version = subprocess.check_output(command, text=True, timeout=10).strip()
+    if not version.startswith('glibc '):
+        raise RuntimeError(f'unexpected GNU_LIBC_VERSION: {version}')
+    runtime['glibc_version'] = version.split()[1]
+    runtime['files'], _ = runtime_files(runtime, getconf, None)
+    return runtime
+
+
+def board_command(board, program, *args):
+    """探针、正确性检查和正式样本使用相同的亲和性与加载器。"""
+    runner = board['runtime']['launcher']
+    prefix = ['taskset', '-c', str(board['cpu'])]
+    if runner:
+        prefix.append(runner)
+    return [*prefix, str(program), *map(str, args)]
+
+
+def inspect_program(board, program, env):
+    files, listing = runtime_files(board['runtime'], program, env)
+    for name, identity in board['runtime']['files'].items():
+        if files.get(name) != identity:
+            raise RuntimeError(f'{program} uses a different {name} from the board probe')
+    board.setdefault('runtime_files', {})[Path(program).name] = files
+    return listing
 
 
 def board_info(requested):
@@ -83,6 +161,7 @@ def board_info(requested):
     if not shutil.which('taskset'):
         raise RuntimeError('taskset is required for board CPU affinity')
     return {
+        'runtime': runtime_info(),
         'model': model, 'arch': uname.machine, 'kernel': uname.release,
         'boot_id': read_field('/proc/sys/kernel/random/boot_id'),
         'cpu': cpu, 'allowed_cpus': allowed, 'isa': cores[cpu]['isa'],
@@ -122,7 +201,6 @@ def measure(command, env):
 
 def collect(board, lengths, modes=MODES, allow_trace=False):
     cpu = board['cpu']
-    affinity = ['taskset', '-c', str(cpu)]
     if (not isinstance(lengths, dict) or tuple(lengths)[:len(modes)] != modes or
             any(type(value) is not int or value <= 0 for value in lengths.values()) or
             any(not re.fullmatch(r'lib/lib[\w.+-]+', name, re.ASCII) and
@@ -156,9 +234,11 @@ def collect(board, lengths, modes=MODES, allow_trace=False):
                 path.chmod(0o700)
             hashes[name] = digest.hexdigest()
         signal.alarm(0)
+        for mode in modes:
+            inspect_program(board, root / mode, env)
         # 独立读取本次绑核的向量寄存器位宽，时间区间在各测量进程内。
         board['vlen_bits'] = int(subprocess.check_output(
-            [*affinity, str(root / modes[-1]), '--vlen'], timeout=5, text=True, env=env))
+            board_command(board, root / modes[-1], '--vlen'), timeout=5, text=True, env=env))
         board['environment'] = environment(cpu)
         print(json.dumps({'ready': board, 'deployment': root.name, 'sha256': hashes}), flush=True)
         while True:
@@ -172,8 +252,8 @@ def collect(board, lengths, modes=MODES, allow_trace=False):
             mode, method, points, iterations, number, warmup = request.decode('ascii').split()
             if mode not in modes:
                 raise ValueError('unknown executable')
-            measure([*affinity, str(root / mode), '--measure',
-                     method, points, iterations, number, warmup], env)
+            measure(board_command(board, root / mode, '--measure', method, points,
+                                  iterations, number, warmup), env)
         end = environment(cpu)
     # 只有私有目录已释放才确认本次会话正常结束。
     print(json.dumps({'environment_end': end}), flush=True)

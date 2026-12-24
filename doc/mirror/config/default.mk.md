@@ -5,6 +5,8 @@
 - 根 Makefile 先读取本文件，再读取可选的 `config/local.mk`。`?=` 在变量尚未定义时赋默认值，允许环境和命令行提供值。本机文件可覆盖环境值。命令行赋值优先[^make-defaults]<sup>,</sup>[^root-make]<sup>,</sup>[^config-fields]。
 - 默认值涵盖主题、源码与安装、工具、编译选项和输出位置。随后由 `mk/env.mk` 解析路径和工具，并固定本次运行的 `RUN_ID`[^make-defaults]<sup>,</sup>[^env-make]。
 
+- `export BOARD_GLIBC_ROOT ?=` 将板端库目录传给 Python 采集器，空值沿用系统库。单次覆盖与验证见[板端运行库](../../config/topic-build.md#板端运行库)。
+
 ## 调整日志位置
 
 - 当前的三个输出与执行默认值如下。路径随 `mk/env.mk` 从工作台根整理[^make-defaults]<sup>,</sup>[^env-make]。

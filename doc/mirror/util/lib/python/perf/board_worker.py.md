@@ -5,13 +5,16 @@
 - 主机通过 SSH 向板端 Python 3 发送工作进程源码。`probe` 检查可辨认的物理 riscv64 板卡、可用的 RVV（RISC-V 向量扩展）核心和 `taskset`。板卡型号、当前允许的核心、调频及传感器读数随查询结果返回[^source]<sup>,</sup>[^host]。
 - `collect` 再检查板卡，在当前用户主目录内建立独占临时目录，接收两份程序和可选的支撑库。提供支撑库时，子进程的 `LD_LIBRARY_PATH` 指向本次的库目录。随后在指定核心执行 RVV 程序的 `--vlen`，随 `ready` 回传向量位宽、初始环境和文件哈希[^source]<sup>,</sup>[^runner]。
 
+- `runtime_info()` 验证板端根目录、启动器、库及 glibc 版本。每次部署后，`inspect_program()` 在计时前按相同库搜索路径运行配套启动器的 `--list` 或系统 `ldd`，记录核心库实际路径与 SHA-256。指定独立库却解析到其他同名文件时拒绝采集。
+- `board_command()` 统一组织绑核、可选启动器、程序与参数。普通采集和点字段研究共用此入口，球计数及 DOTMOD 的分组脚本也导入该函数。
+
 **单条请求**
 
 - 主机请求依次给出构建侧、方法、输入规模、计时遍数、轮号、预热遍数。工作进程将其交给同一核心上的 C++ 计时程序。下列是 `collect()` 内转发的调用[^source]。
 
 ```python
-measure([*affinity, str(root / mode), '--measure',
-         method, points, iterations, number, warmup], env)
+measure(board_command(board, root / mode, '--measure', method, points,
+                      iterations, number, warmup), env)
 ```
 
 - 子进程退出码为零且标准输出恰有一行完整数据时，工作进程逐字节转发。计时、结果校验在 C++ 入口完成，返回值的任务和规模等字段由主机校验。异常诊断由主机写入 `board.log`[^source]<sup>,</sup>[^runner]<sup>,</sup>[^host]。

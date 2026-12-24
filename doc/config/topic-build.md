@@ -42,12 +42,37 @@
 - 主题的 `perf/config/sampling.mk` 提供默认采样参数。板卡连接和绑定核心从本机配置读取。单次采样可以在命令行覆盖这些设置。
 - `BOARD_TARGET` 使用已核验的 SSH（远程登录）别名或 `user@host`。
 - `BOARD_CPU` 指定绑定的 Linux 核号。留空时选可用集合中的首个 RVV 核。
+- `BOARD_GLIBC_ROOT` 选用[板端运行库](#板端运行库)。留空使用板卡系统库。填写板端绝对目录，不要填主机的 `SYSROOT`。
 - `BOARD_SIZES` 指定输入规模，使用空格分隔的互异整数。规模的单位和允许范围由主题定义。
 - `BOARD_SIZE_LOG2_MIN` 和 `BOARD_SIZE_LOG2_MAX` 指定二次幂指数的上下界，含两端。支持指数范围的主题在 `BOARD_SIZES` 留空时读取这两个字段。
 - `BOARD_ROUNDS` 为每档的配对轮数，取正整数。每轮采集各方法的样本。
 - `BOARD_ITERATIONS` 为单条样本在计时区间内执行被测操作的次数，取正整数。
 - `BOARD_WARMUP` 为单条样本在计时前执行被测操作的次数，可以设为 0[^board-plan]。
 - 给采样命令设置 `DRY_RUN=1` 可预览采样计划、构建与部署命令。各主题的运行命令页提供完整的采样和预览步骤。[主题命令](../../README.md#主题命令)
+
+## 板端运行库
+
+工作台默认使用板卡系统库。已在板上独立安装运行库时，可在 `config/local.mk` 加入下列一行。Make 把值导出给主机采集器，由它随 SSH 请求或分组计划传给板端。此设置不改变编译参数、QEMU 的 `-L`、板端系统服务或已保存的批次[^defaults]<sup>,</sup>[^board-runtime]。
+
+```makefile
+BOARD_GLIBC_ROOT = /opt/glibc-2.43.9000
+```
+
+板端根目录应提供可执行的 `run` 以及 `lib/` 下的 `ld-linux-riscv64-lp64d.so.1`、`libc.so.6`、`libm.so.6`、`libstdc++.so.6` 和 `libgcc_s.so.1`。使用可信且匹配的运行库。启动器要支持 `run PROGRAM ARGS...` 和 `run --list PROGRAM`，两种调用都应先查自带库，再保留本批 `LD_LIBRARY_PATH` 中的支撑库。只有解压的库文件时，还需要配套启动器。系统模式使用板端的 `getconf` 和 `ldd`。
+
+在工作台根目录核对所选版本和目录。检查失败时会停止，修正目录或明确选用系统库后再采集。
+
+```bash
+make check-board TOPIC=common/rvv-math/atan2
+```
+
+命令行传空值可单次恢复系统库。比较两种库时分别为采集命令指定相同的输入参数和不同的 `RUN_ID`。下例只做检查，实际采集时对 `board-benchmark` 也要传入空值。
+
+```bash
+make check-board TOPIC=common/rvv-math/atan2 BOARD_GLIBC_ROOT=
+```
+
+普通采集、点字段实验、球计数和 DOTMOD 分组实验均使用此设置。加载器检查在计时区间外进行，结果见[板端运行库记录](../output/perf.md#板端运行库记录)。离线报告和绘图读取指定运行编号的样本，不连接板卡。
 
 ## 参考资料
 
@@ -59,4 +84,5 @@
 [^pcl-install]: [PCL 支撑安装的依赖和编译约定](../env/pcl/rvv.md#依赖与编译约定)
 [^topic-rules]: [编译与链接配置的实际使用位置](../../mk/topic.mk)
 [^console-config]: [终端显示配置](console.md)
+[^board-runtime]: [板端启动器选择与动态库核对](../../util/lib/python/perf/board_worker.py)
 [^board-plan]: [板卡流程的轮数、计时和预热参数检查](../../util/lib/python/perf/workflow.py)

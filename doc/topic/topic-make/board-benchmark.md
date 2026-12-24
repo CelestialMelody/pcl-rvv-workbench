@@ -54,7 +54,7 @@ make board-benchmark
 
 主题的 `perf/util/workflow.py` 把 `build_evidence()` 和 `check_outputs()` 交给公共的 `BoardWorkflow`。前者检查程序从哪里编译而来，后者检查计数。`collect_run()` 核对采样计划，检查两份反汇编文件、两侧的编译参数和实际读入的模型头，再将状态保存为 `collecting`[^workflow]<sup>,</sup>[^shared-workflow]。
 
-随后 `board.py` 检查板型和核心，将两份程序及 PCL common 共享库发给板端的 `board_worker.py`。板端在临时目录中接收文件，主机核对板卡身份和文件哈希。板端用 `taskset` 绑定核心并读取向量寄存器位宽。采集结束后，板端释放临时目录，主机保留记录[^collector]<sup>,</sup>[^worker]。
+随后 `board.py` 检查板型和核心，将两份程序及 PCL common 共享库发给板端的 `board_worker.py`。板端在临时目录中接收文件，主机核对板卡身份和文件哈希。板端先按[运行库配置](../../config/topic-build.md#板端运行库)检查每份程序的加载清单，再用 `taskset` 绑定核心。位宽探测和计时程序使用同一启动方式。采集结束后，板端释放临时目录，主机保留记录[^collector]<sup>,</sup>[^worker]。
 
 每档测量时，普通程序和 RVV 程序交替排在轮首。板端根据请求选择可执行程序，传入下面的测量参数。尖括号表示主机按计划填入的值[^collector]<sup>,</sup>[^worker]。
 

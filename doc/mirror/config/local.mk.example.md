@@ -24,6 +24,8 @@ make check-config TOPIC=common/rvv-point-kernel
 
 - 板卡连接使用已核对主机密钥的 SSH（远程登录）别名或地址。实际地址和机器路径放在本机配置，认证细节由 SSH 配置管理。规模、轮数等采样设置见板卡采样参数[^local-template]<sup>,</sup>[^board-fields]<sup>,</sup>[^ignore-template]。
 
+- 配置独立运行库时，按[板端运行库](../../config/topic-build.md#板端运行库)填写 `BOARD_GLIBC_ROOT` 并运行 `make check-board`。模板默认留空。
+
 ## 参考资料
 
 [^local-template]: [本机配置的公共模板](../../../config/local.mk.example)

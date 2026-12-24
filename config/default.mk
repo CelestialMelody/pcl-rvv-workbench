@@ -11,6 +11,8 @@ PYTHON ?= $(if $(wildcard $(ROOT)/.venv/bin/python),$(ROOT)/.venv/bin/python,pyt
 QEMU ?= qemu-riscv64
 QEMU_CPU ?= rv64,v=true,vlen=256,elen=64
 SYSROOT ?=
+# 由板卡采集器显式传给远端，留空时沿用板端系统运行库。
+export BOARD_GLIBC_ROOT ?=
 BUILD_ROOT ?= build/topic
 LOG_ROOT ?= log/topic
 DRY_RUN ?= 0
