@@ -1,8 +1,8 @@
 # 板卡图配置与输出
 
-- 主机执行 `make plot` 时，各主题用 `presentation.plot()` 读取当前 `perf/config/plot.toml`，用选中运行的汇总生成论文版和详版。下文用点字段主题说明完整配置[^plot-reader]<sup>,</sup>[^plot-toml]。
+- 主机执行 `make plot` 时，下列主题用 `perf/util/presentation.py` 或 `perf/util/workflow.py` 中的 `plot()` 读取当前 `perf/config/plot.toml`，用选中运行的汇总生成论文版和详版。下文用点字段主题说明完整配置[^plot-reader]<sup>,</sup>[^plot-toml]。
 - FPFH 绘制每次加权耗时和配对加速比。其配置用 `[style]` 和 `[series.<方法>]` 调整两版样式，用 `[axes]` 的 `x_label`、`latency_label` 和 `speedup_label` 设置标签。[FPFH 绘图命令](../../topic/features/fpfh/doc/run-command.md#离线重绘与复算)[^fpfh-plot]
-- acos 使用 vecorge-plot 的 `save_two_panel_plot()` 绘制段长边界和规模变化。解释器需要安装提供该接口的绘图库源码。[acos 离线重绘](../../topic/common/rvv-math/acos/doc/run-command.md#回看与重绘)
+- acos 使用 vecorge-plot 的 `save_two_panel_plot()` 绘制段长边界和规模变化。[acos 离线重绘](../../topic/common/rvv-math/acos/doc/run-command.md#回看与重绘)
 - 改完配置后，指定同一个 `RUN_ID` 可重画该批记录。[离线重绘命令](../../topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)
 
 ## 安装绘图库
@@ -31,7 +31,32 @@
 
 - 结束联调后[恢复清单版本](../mirror/requirements.txt.md#核对安装来源)。升级公共依赖时同步[绘图库与技能](../mirror/requirements.txt.md#更新绘图库与技能)。
 
+## 分类比较
+
+- 比较不同宽高的图像时，可使用[图像尺寸分组](../mirror/util/lib/python/perf/plotting.py.md#图像尺寸分组)。横轴按实测宽高等距排列，各方法的点与误差棒在同一档内错开，须选用可见点形。刻度字号由 `[style]` 的 `tick_font_size` 设置。改大字号后若自动分行，检查各行的图例、纵轴和首末档。
+
+- [atan2 重绘](../../topic/common/rvv-math/atan2/doc/run-command.md#只重绘本次运行的图)根据测量问题选择图式。耗时优先展示批长边界和规模趋势。加速比及双图容纳不下的密集耗时档位使用分组点图。数表来自同一组中位数，组内顺序由主题方法表确定。
+- [点字段访问研究](../../topic/common/rvv-point-kernel/doc/run-command.md#点字段访问矩阵)由 `access-plot` 或 `access-summary` 进入[分类矩阵组装](../mirror/topic/common/rvv-point-kernel/perf/util/access_results.py.md)。这个入口独立于普通测量的 `plot.toml`。用 `PUBLISH_REPORT=0` 保留在本机输出目录。
+- 逐字段与分段耗时比用围绕 1 的对数发散色标。交叉访问的倍率用对数顺序色标并标出 1。绝对耗时的色条写明单位，按原始精度着色。不同图若色条范围不同，跨图比较时读格值。
+
+## 每调用耗时图
+
+- [选点绘图入口](../../topic/sample_consensus/normal-plane/select-within-distance/doc/run-command.md#修改展示配置)通过 [plot_calls](../mirror/util/lib/python/perf/plotting.py.md#每调用耗时与加速比) 生成每次调用耗时及同轮加速比。样式来自 `[style]` 和 `[series.<方法>]`。每个方法都需非空的 `label`、有效的 `color` 和 `marker`。方法顺序和基线取自汇总。论文版也会显示图例，图例模板只可代入已配置的公开实现名。
+- `[axes]` 的 `x_label` 可按任务名给出。趋势横轴按二倍间隔展示，边界子图按实测档位排列。`latency_scale` 和 `speedup_scale` 分别控制两张图的纵轴。`latency_label` 要包含 `{unit}`，`time_unit` 同时控制轴名、点值和两端。`speedup_label` 表示无量纲的配对比值。
+- `[detail]` 的 `context` 保存运行条件，`notes` 保存图下说明。逐行填写非空字符串。说明已放在图顶时可填 `notes = []`。用 `title` 共用标题，也可分别给出 `latency_title`、`speedup_title`。标题可以是字符串或按任务名选择的表。详版支持 `{board}`、`{cpu}`、`{vlen_bits}`、`{run_id}`、`{rounds}`、`{iterations}` 和 `{warmup}`。
+- 在[选点配置](../../topic/sample_consensus/normal-plane/select-within-distance/perf/config/plot.toml)中把 `time_unit = "us"` 改为 `time_unit = "ms"`，下一次重绘的耗时点值和区间都缩小到原来的千分之一。原始记录、报告表格和加速比保持不变。
+
+- 整云变换的详版和普通平面计数的图例通过 `{implementation}` 显示 `[implementations]` 中对应构建的名称。平面裁剪的横轴根据任务区分整云点数和索引访问次数。[裁剪配置](../../topic/filters/plane-clipper3d/clip-point-cloud3d/perf/config/plot.toml)
+- FPFH 和 DOTMOD 分别默认用微秒和毫秒。两者的横轴分别为邻居条目数和图像宽度。法线平面计数、选点、整云变换、点到平面最小二乘与普通平面计数保留各自的边界分图规则。
+
+## 反余弦与锐角
+
+- [数学主题配置](../../topic/common/rvv-math/acos/perf/config/plot.toml)沿用 `[plot.<图名>]`。每图用 `methods` 选系列，`title` 可代入 `{benchmark_title}`。`[axes]` 和 `[detail.title]` 分别按任务选择横轴和标题。首批旧标识的图例取自 `[archived_labels]`。
+- `baseline-latency` 用 `ns_per_point` 和 `time_unit` 显示每元素耗时，`y_label` 保留 `{unit}`。`baseline-speedup` 用 `speedup` 显示同轮普通方法耗时除以候选耗时。`powell-count` 和 `same-count` 的 `reference_ratios` 仅比较同轮参考拟合与候选。三张比值图固定 `reference = 1`。
+
 ## 配置段
+
+以下各段和三个固定指标适用于[点字段配置](../../topic/common/rvv-point-kernel/perf/config/plot.toml)。
 
 - `[style]` 设置字体、字号、线宽、标记大小、网格、参考线和说明颜色。省略的字段使用绘图库默认值。
 - `[series.<方法>]` 设置各方法在各图复用的图例文字 `label`、颜色 `color` 和点形 `marker`。
@@ -98,6 +123,9 @@ detail_notes = ["Each size was measured for {rounds} rounds."]
 - `vecorge-plot` 处理通用布局和格式导出。接口默认值及合成示例随[独立绘图库](#安装绘图库)维护。
 
 ### 复核导出
+
+- 绘图前由工作台检查批次、状态、输入输出、方法、轮次和配对条件，复算并比对已保存的汇总。按计划检查每组的覆盖范围，主测与复测分别汇总。计划缺项或重复时停止。设计中不适用的组合才可显式标记缺测。
+- 重绘分组图时核对每行共用的纵轴、分行处的样本顺序、数表和端点。热图核对行列、分子分母、参考值、格值及单位。按最终显示宽度检查两版，核对 PNG 的 600 dpi 与像素尺寸、SVG 文字和 PDF 页面与字体。
 
 - 从[离线重绘命令](../../topic/common/rvv-point-kernel/doc/run-command.md#离线重绘)选择已完成的运行。主题入口以 `RUN_ID` 确认对应记录，复算并比对汇总后，生成两个版式的三类图，每张导出 PNG、SVG 和 PDF[^workflow]<sup>,</sup>[^plot-reader]。
 - 改单位、坐标或详版文案时查阅[参数取值](#常用参数取值)。改完可用同一编号重绘，按上述方法用原始样本复核至少一个点[^plot-toml]<sup>,</sup>[^samples]。
