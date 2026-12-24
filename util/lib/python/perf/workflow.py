@@ -43,7 +43,19 @@ def read(path):
     return json.loads(path.read_text(encoding='utf-8'))
 
 
-def run_dir(root, run_id, latest_board='latest-board'):
+def run_dir(root, run_id, latest_board='latest-board', version_roots=()):
+    if version_roots:
+        if not run_id:
+            raise ValueError('version lookup requires RUN_ID')
+        # 多个版本可以共用目录。不同目录的同名批次不能按遍历顺序选择。
+        roots = {Path(directory) for _, directory in version_roots}
+        runs = [run_dir(directory, run_id, latest_board) for directory in roots]
+        matches = [run for run in runs if run.is_dir()]
+        if len(matches) > 1:
+            raise ValueError(f'RUN_ID={run_id} matches multiple directories; specify the version')
+        if not matches:
+            raise ValueError(f'board run not found: {run_id}')
+        return matches[0]
     if run_id is None:
         pointer = root / latest_board
         if not pointer.is_file():
@@ -55,6 +67,38 @@ def run_dir(root, run_id, latest_board='latest-board'):
     if run.parent.is_symlink() or run.is_symlink():
         raise ValueError('run directory must be a real directory')
     return run
+
+
+def add_replay_options(parser, action):
+    if action in ('report', 'report-detail', 'plot', 'print-run-id', 'print-run-dir'):
+        parser.add_argument('--version-root', action='append', nargs=2, default=[], metavar=('VERSION', 'ROOT'))
+    if action == 'plot':
+        parser.add_argument('--publish-versions', nargs='+')
+
+
+def check_run_version(args, console, run, requested, metadata, field='topic_version', aliases=None):
+    """核对指定版本。仅凭编号回看时，从记录取得版本并核对所在目录。"""
+    locating = args.action.startswith('print-run-')
+    if locating and (not isinstance(metadata, dict) or not metadata.get(field)):
+        return None
+    if (args.version_root and args.action in ('report', 'report-detail')
+            and isinstance(metadata, dict) and field not in metadata):
+        console.status('warn', 'run', run.parent.name, f'{field.upper()} unknown; historical report only')
+        return None
+    recorded = metadata.get(field) if isinstance(metadata, dict) else None
+    if not isinstance(recorded, str) or not recorded:
+        raise ValueError(f'RUN_ID={run.parent.name}: missing or invalid {field}; use print-run-dir to inspect')
+    version = aliases.get(recorded, recorded) if aliases else recorded
+    if args.version_root:
+        roots = dict(args.version_root)
+        if version not in roots or Path(roots[version]) != run.parent.parent:
+            raise ValueError(f'RUN_ID={run.parent.name}: unsupported or misplaced {field}={recorded}')
+        label = version if version == recorded else f'{version} (recorded {recorded})'
+        if not locating:
+            console.status('info', 'run', run.parent.name, f'{field.upper()}={label}')
+    elif version != requested:
+        raise ValueError(f'RUN_ID={run.parent.name}: requested {field.upper()}={requested}, recorded {recorded}')
+    return version
 
 
 def cpu_index(value):
@@ -137,6 +181,9 @@ class BoardWorkflow:
     latest_board: str = 'latest-board'
     archived_methods: tuple[str, ...] = ()
     figure_root: Path | None = None
+    version: str | None = None
+    version_field: str = 'topic_version'
+    version_aliases: dict[str, str] | None = None
 
     def plan(self, args):
         sizes = self.parse_sizes(args.sizes)
@@ -183,6 +230,15 @@ class BoardWorkflow:
         summary['source_file'] = 'sample.jsonl'
         return summary, checks
 
+    def report_text(self, context=None):
+        """已接入配置的主题始终读当前文件。旧主题沿用采集时的说明。"""
+        loader = getattr(self.presentation, 'load_report_text', None)
+        if loader is not None:
+            return loader(self.benchmark)
+        if context is not None and 'report_notes' in context:
+            return context['report_notes']
+        return list(self.presentation.report_notes())
+
     def collect_run(self, args, console, run, conditions):
         if args.dry_run:
             console.status('info', 'preview', self.benchmark, 'SSH check, deploy, paired sampling and local report')
@@ -192,8 +248,8 @@ class BoardWorkflow:
         if context['status'] != 'building' or any(context[k] != v for k, v in conditions.items()):
             raise ValueError('this run is not awaiting the declared sampling plan')
         try:
-            notes = list(self.presentation.report_notes())
-            context['report_notes'] = notes
+            text = self.report_text()
+            context['report_notes'] = text['notes'] if isinstance(text, dict) else text
             context['build'] = self.build_evidence(args, run)
             context['status'] = 'collecting'
             save(path, context)
@@ -203,8 +259,8 @@ class BoardWorkflow:
                                        libraries=args.library, size_label=self.size_label)
             summary, checks = self.checked_summary(run, context)
             context.update(checks)
-            compact = self.presentation.report(summary, context, notes)
-            detail = self.presentation.report(summary, context, notes, detail=True)
+            compact = self.presentation.report(summary, context, text)
+            detail = self.presentation.report(summary, context, text, detail=True)
             save(run / 'summary.json', summary)
             write(run / 'report.txt', detail.render())
             context['status'] = 'complete'
@@ -223,18 +279,24 @@ class BoardWorkflow:
         if (context['topic'], context['benchmark'], context['run_id'], context['source_kind']) != (
                 self.topic, self.benchmark, run.parent.name, 'board'):
             raise ValueError('run context does not match the selected board run')
-        if args.action.startswith('print-run-'):
+        locating = args.action.startswith('print-run-')
+        if not locating and context['status'] != 'complete':
+            raise ValueError(f'run {run.parent.name} is {context["status"]}; inspect {console.path(run)}')
+        publish = args.action == 'plot' and args.publish_report
+        if self.version is not None:
+            version = check_run_version(args, console, run, self.version, context.get('build'),
+                                        self.version_field, self.version_aliases)
+            if publish and args.publish_versions and version not in args.publish_versions:
+                publish = False
+        if locating:
             print(run.parent.name if args.action == 'print-run-id' else run)
             return
-        if context['status'] != 'complete':
-            raise ValueError(f'run {run.parent.name} is {context["status"]}; inspect {console.path(run)}')
         summary, checks = self.checked_summary(run, context)
         if summary != read(run / 'summary.json') or any(context[key] != value for key, value in checks.items()):
             raise ValueError('recorded summary or output checks differ from sample.jsonl')
         if not (run / 'report.txt').is_file():
             raise ValueError('missing board report.txt')
-        publication = (report_directory(self.config, self.benchmark)
-                       if args.action == 'plot' and args.publish_report else None)
+        publication = report_directory(self.config, self.benchmark) if publish else None
         figure_directory = self.figure_root / self.benchmark if publication and self.figure_root else None
         if args.dry_run:
             console.status('info', 'preview', args.action, console.path(run))
@@ -244,10 +306,11 @@ class BoardWorkflow:
                 console.status('info', 'preview', 'figures', console.path(figure_directory))
         elif args.action == 'plot':
             try:
+                if publication:
+                    report = self.presentation.report(summary, context, self.report_text())
                 with console.progress('plot ' + run.parent.name):
                     output, paper_figures = self.presentation.plot(summary, context, run)
                     if publication:
-                        report = self.presentation.report(summary, context, self.presentation.report_notes())
                         publish_report(publication, report, context['run_id'], paper_figures,
                                        figure_directory=figure_directory)
             except ImportError as error:
@@ -258,11 +321,11 @@ class BoardWorkflow:
             if figure_directory:
                 console.status('ok', 'figures', self.benchmark, console.path(figure_directory))
         else:
-            notes = context['report_notes'] if 'report_notes' in context else self.presentation.report_notes()
-            console.report(self.presentation.report(summary, context, notes, detail=args.action == 'report-detail'))
+            text = self.report_text(context)
+            console.report(self.presentation.report(summary, context, text, detail=args.action == 'report-detail'))
 
     def main(self):
-        args = parse_args(self.requires_libraries)
+        args = parse_args(self.requires_libraries, self.version is not None)
         try:
             console = load_console()
         except (OSError, ValueError, TypeError) as error:
@@ -278,7 +341,7 @@ class BoardWorkflow:
                     board = check_board(console, args.target, cpu_index(args.cpu))
                     console.status('ok', 'board', board['model'], f'CPU {board["cpu"]}, {board["kernel"]}')
                 return 0
-            run = run_dir(args.root, args.run_id, self.latest_board)
+            run = run_dir(args.root, args.run_id, self.latest_board, getattr(args, 'version_root', ()))
             if args.action == 'begin':
                 self.begin(args, console, run, self.plan(args))
             elif args.action == 'collect':
@@ -298,12 +361,14 @@ class BoardWorkflow:
         return 0
 
 
-def parse_args(requires_libraries):
+def parse_args(requires_libraries, versioned=False):
     parser = argparse.ArgumentParser(description=__doc__)
     actions = parser.add_subparsers(dest='action', required=True)
     for action in ('check', 'begin', 'build-failed', 'collect', 'report', 'report-detail',
                    'plot', 'print-run-id', 'print-run-dir'):
         sub = actions.add_parser(action)
+        if versioned:
+            add_replay_options(sub, action)
         sub.add_argument('--dry-run', action='store_true')
         if action == 'plot':
             sub.add_argument('--publish-report', action='store_true')

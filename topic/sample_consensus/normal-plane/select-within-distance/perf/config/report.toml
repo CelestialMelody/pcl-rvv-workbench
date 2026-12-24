@@ -1,0 +1,22 @@
+# 由 perf/util/workflow.py 在采集与离线重印时读取。
+# 说明见 doc/mirror/topic/sample_consensus/normal-plane/select-within-distance/perf/config/report.toml.md。
+notes = [
+    "Timing covers selection, writing inliers and residuals, and accumulation of the output size.",
+    "The output buffers already have capacity. Ordered indices and double residuals are checked outside timing.",
+    "The range spans the observed minimum and maximum paired speedups.",
+]
+
+[summary]
+title = "Summary"
+columns = ["indices", "inliers", "rounds", "auto µs/call", "RVV µs/call", "auto/RVV", "min..max"]
+
+[detail]
+title = "Paired rounds"
+columns = ["indices", "round", "auto µs/call", "RVV µs/call", "auto/RVV"]
+
+[checks]
+residual = "Maximum observed RVV residual error {error}; absolute acceptance limit {limit}."
+
+[title]
+select = "Normal plane selection with alternating outliers"
+select-dense = "Normal plane selection with all inliers"

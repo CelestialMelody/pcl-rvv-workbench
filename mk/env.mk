@@ -20,6 +20,13 @@ RUN_ID ?= $(shell date -u +%Y%m%dT%H%M%S%N)
 RUN_ID := $(RUN_ID)
 TOPIC_LOG_ROOT := $(call root_path,$(LOG_ROOT))/$(TOPIC)/$(RUN_ID)
 
+# 在主题填入默认值前保留调用方的版本选择。只给编号时列出该主题各版本的查询目录。
+REQUESTED_VERSION_KEYS := $(foreach key,TOPIC_VERSION COUNT_VERSION SELECT_VERSION,$(if $($(key)),$(key)))
+board_replay = $(if $(strip $(REQUESTED_RUN_ID)),--run-id $(call sh_quote,$(REQUESTED_RUN_ID)) \
+  $(if $(filter $(1),$(REQUESTED_VERSION_KEYS)),,\
+    $(foreach $(1),$(filter-out v0,$($(1)S)),--version-root $(call sh_quote,$($(1))) $(call sh_quote,$(board_log_root))))) \
+  $(if $(and $(PUBLISH_REPORT_OPTION),$(2)),--publish-versions $(2))
+
 # GNU Make 自带 CXX=g++；保留用户设置，否则采用交叉工具链前缀。
 ifeq ($(origin CXX),default)
 CXX := $(CROSS_PREFIX)g++

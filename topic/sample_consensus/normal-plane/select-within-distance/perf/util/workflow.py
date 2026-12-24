@@ -14,10 +14,8 @@ from vecorge_console import Cell, Report, Table
 from util.lib.python.perf.workflow import ROOT, BoardWorkflow, record_build, record_dependency
 
 CONFIG = Path(__file__).resolve().parent.parent / "config"
-TITLES = {"select": "Normal plane selection with alternating outliers",
-          "select-dense": "Normal plane selection with all inliers"}
-METHODS = {"compiler-auto-vec": dict(label="Ordinary C++", color="#46576d", marker="o"),
-           "rvv": dict(label="Explicit RVV", color="#0072b2", marker="s")}
+BENCHMARKS = ("select", "select-dense")
+METHODS = ("compiler-auto-vec", "rvv")
 MIXED_DISTANCE_VERSIONS = ("v1", "v2", "v3", "pcl")
 
 
@@ -72,17 +70,19 @@ def check_outputs(benchmark, version, rows):
     return checks
 
 
-def report_notes():
-    return ("Timing covers selection, writing inliers and residuals, and accumulation of the output size.",
-            "The output buffers already have capacity. Ordered indices and double residuals are checked outside timing.",
-            "The range spans the observed minimum and maximum paired speedups.")
+def load_report_text(benchmark):
+    from util.lib.python.perf.config import load_report
+
+    return load_report(CONFIG, benchmark, columns={"summary": 7, "detail": 5},
+                       checks={"residual": ("error", "limit")})
 
 
 def call_us(size):
     return size / 1000
 
 
-def report(summary, context, notes, *, detail=False):
+def report(summary, context, text, *, detail=False):
+    notes = text["notes"]
     board, build = context["board"], context["build"]
     rows, pairs = [], []
     for group in summary["groups"]:
@@ -99,16 +99,14 @@ def report(summary, context, notes, *, detail=False):
                 pairs.append((size, row["round"],
                               *(f"{row['ns_per_point'][method] * call_us(size):.6g}" for method in METHODS),
                               f"{row['speedup']['rvv']:.5g}x"))
-    tables = [Table("Summary", ("indices", "inliers", "rounds", "auto µs/call", "RVV µs/call",
-                                "auto/RVV", "min..max"), rows, right=tuple(range(7)))]
+    tables = [Table(*text["summary"], rows, right=tuple(range(7)))]
     if detail:
-        tables.append(Table("Paired rounds", ("indices", "round", "auto µs/call", "RVV µs/call",
-                                              "auto/RVV"), pairs, right=tuple(range(5))))
+        tables.append(Table(*text["detail"], pairs, right=tuple(range(5))))
     start, end = board["environment"], board["environment_end"]
     if "max_abs_residual_error" in context:
         error, limit = context["max_abs_residual_error"]["rvv"], context["residual_tolerance"]["rvv"]
-        notes = (*notes, f"Maximum observed RVV residual error {error:.6g}; absolute acceptance limit {limit:.6g}.")
-    return Report(TITLES[context["benchmark"]], [
+        notes = (*notes, text["checks"]["residual"].format(error=f"{error:.6g}", limit=f"{limit:.6g}"))
+    return Report(text["title"], [
         ("run", context["run_id"]),
         ("board", board["model"]),
         ("CPU / kernel / VLEN", f'{board["cpu"]} / {board["kernel"]} / {board["vlen_bits"]} bits'),
@@ -124,36 +122,23 @@ def report(summary, context, notes, *, detail=False):
 
 
 def plot(summary, context, run):
-    from vecorge_plot import Axis, Details, Style
-    from util.lib.python.perf.plotting import Panel, save_boundary_scaling_plot, save_plots, series_from_summary
+    from util.lib.python.perf.plotting import plot_calls, save_boundary_scaling_plot
 
-    groups = summary["groups"]
-    sizes = [group["points"] for group in groups]
+    sizes = [group["points"] for group in summary["groups"]]
     lanes = context["board"]["vlen_bits"] * 2 // 32
     ticks = [(size, f"{size:,}") for size in sizes if size in (lanes, 2 * lanes, 128, 512, 4096, 65536)]
-    x_axis = Axis("Indices visited per call", "log2", ticks=ticks if len(ticks) >= 2 else None)
-    details = Details(TITLES[context["benchmark"]], (
-        f'{context["board"]["model"]} | CPU {context["board"]["cpu"]} | {context["run_id"]}',
-        f'{context["rounds"]} paired rounds, {context["iterations"]} timed calls per sample',
-    ), ("Markers show medians. Whiskers show the observed minimum and maximum.",))
-    panels = [
-        Panel("latency", [series_from_summary(groups, method, "ns_per_point", appearance, scale=call_us)
-                          for method, appearance in METHODS.items()],
-              x_axis, Axis("Time (µs / call)", "log10"), details),
-        Panel("speedup", [series_from_summary(groups, "rvv", "speedup", METHODS["rvv"])],
-              x_axis, Axis("Paired speedup (ordinary / RVV)"), details, 1),
-    ]
-    return save_plots(run, sizes, panels, style=Style(marker_size=2.8, line_width=1.05),
-                      render=partial(save_boundary_scaling_plot, lanes=lanes), paper_format="svg")
+    return plot_calls(CONFIG, summary, context, run, ticks=ticks if len(ticks) >= 2 else None,
+                      render=partial(save_boundary_scaling_plot, lanes=lanes))
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4 or sys.argv[2] not in TITLES or sys.argv[3] not in ("v0", *MIXED_DISTANCE_VERSIONS):
-        raise SystemExit(f"expected TOPIC, BENCH from {', '.join(TITLES)} and SELECT_VERSION")
+    if len(sys.argv) < 4 or sys.argv[2] not in BENCHMARKS or sys.argv[3] not in ("v0", *MIXED_DISTANCE_VERSIONS):
+        raise SystemExit(f"expected TOPIC, BENCH from {', '.join(BENCHMARKS)} and SELECT_VERSION")
     topic, benchmark, version = sys.argv[1:4]
     del sys.argv[1:4]
     workflow = BoardWorkflow(topic, benchmark, CONFIG, "indices", parse_sizes,
                              partial(build_evidence, benchmark, version), partial(check_outputs, benchmark, version),
                              sys.modules[__name__], requires_libraries=True, latest_board=f"latest-board-{benchmark}",
-                             figure_root=ROOT / "doc" / "topic" / topic / "img")
+                             figure_root=ROOT / "doc" / "topic" / topic / "img",
+                             version=version, version_field='select_version')
     raise SystemExit(workflow.main())

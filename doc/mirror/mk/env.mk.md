@@ -19,6 +19,12 @@ tool_path = $(if $(findstring /,$(1)),$(call root_path,$(1)),$(1))
 - `DRY_RUN` 取 `0` 时执行真实规则，取 `1` 时将 `--dry-run` 传给命令执行器，其他值在解析时出错。可从[配置与预览](../../../README.md#配置与预览)查看执行入口[^make-env]<sup>,</sup>[^command-runner]。
 - `PUBLISH_REPORT=1` 在 `plot` 目标执行时传入 `--publish-report`。[发布板卡证据](../../output/perf.md#发布板卡证据)
 
+## 离线命令的版本参数
+
+`REQUESTED_VERSION_KEYS` 在读取主题默认值之前记下调用方设置的版本变量名。主题的 `board_use` 调用 `board_replay`，第一个参数是本题的版本变量名，第二个可选参数列出允许发布的版本。
+
+例如只给出运行号时，`$(call board_replay,COUNT_VERSION,$(COUNT_CURRENT_VERSION) pcl)` 依次把 `COUNT_VERSIONS` 中可配对的版本代入 `board_log_root`，传入各自的 `--version-root`。这些版本可以共用同一目录。显式选择版本时只查该版本的目录。绘图启用发布时，`--publish-versions` 让[离线入口](../util/lib/python/perf/workflow.py.md#核对批次版本)按实际版本判断附件范围。
+
 ## 参考资料
 
 [^make-env]: [环境路径、工具及预览变量的解析](../../../mk/env.mk)

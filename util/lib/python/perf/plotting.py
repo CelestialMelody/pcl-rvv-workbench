@@ -226,3 +226,53 @@ def publish_report(directory, report: Report, run_id, paper_figures, *, figure_d
                 if previous.exists():
                     previous.rename(target)
             raise
+
+
+def plot_calls(config, summary, context, run, *, ticks, render=None, paper_format='svg',
+               speedup_limits=None, version=None):
+    """按同轮汇总画每调用耗时及各候选相对基线的加速比。主题决定档位与分图。"""
+    from vecorge_plot import Axis, Details, Style
+    from .config import (by_bench, configuration, detail_fields, expand, paragraphs,
+                         series_styles, table, text, time_unit)
+
+    groups = summary['groups']
+    sizes = [group['points'] for group in groups]
+    candidates = tuple(groups[0]['median_speedup'])
+    methods = (summary['baseline'], *candidates)
+    benchmark = context['benchmark']
+    with configuration(config / 'plot.toml') as data:
+        keys = {'style', 'series', 'axes', 'detail'}
+        variables = detail_fields(context)
+        if version is not None:
+            keys.add('implementations')
+            variables['implementation'] = by_bench(data['implementations'], version, 'implementations')
+        table(data, keys, 'plot')
+        style = Style(**data['style'])
+        series = series_styles(data, methods)
+        # 论文版也显示图例，只允许代入公开的实现名。
+        labels = {'implementation': variables['implementation']} if version is not None else {}
+        for method, info in series.items():
+            info['label'] = expand(info['label'], labels, f'series.{method}.label')
+        axes = table(data['axes'], ('x_label', 'latency_label', 'speedup_label', 'time_unit',
+                                    'latency_scale', 'speedup_scale'), 'axes')
+        x_axis = Axis(by_bench(axes['x_label'], benchmark, 'axes.x_label'), 'log2', ticks=ticks)
+        unit, divisor = time_unit(axes['time_unit'])
+        latency = expand(axes['latency_label'], {'unit': unit}, 'axes.latency_label', required=True)
+        speedup = text(axes['speedup_label'], 'axes.speedup_label')
+        titles = ('title',) if 'title' in data['detail'] else ('latency_title', 'speedup_title')
+        detail = table(data['detail'], (*titles, 'context', 'notes'), 'detail')
+        conditions = paragraphs(detail['context'], variables, 'detail.context')
+        notes = () if detail['notes'] == [] else paragraphs(detail['notes'], variables, 'detail.notes')
+
+        panels = []
+        for name, label, selected, metric, scale, limits, reference in (
+            ('latency', latency, methods, 'ns_per_point', lambda size: size / divisor, None, None),
+            ('speedup', speedup, candidates, 'speedup', None, speedup_limits, 1),
+        ):
+            key = 'title' if 'title' in detail else name + '_title'
+            title = by_bench(detail[key], benchmark, f'detail.{key}')
+            details = Details(expand(title, variables, key), conditions, notes)
+            lines = [series_from_summary(groups, method, metric, series[method], scale=scale)
+                     for method in selected]
+            panels.append(Panel(name, lines, x_axis, Axis(label, axes[name + '_scale'], limits), details, reference))
+        return save_plots(run, sizes, panels, style=style, render=render, paper_format=paper_format)
