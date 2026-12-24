@@ -1,0 +1,60 @@
+# make plot TOPIC=common/rvv-math/log 读取系列、纵轴和版式。
+# 文件说明见 doc/mirror/topic/common/rvv-math/log/perf/config/plot.toml.md。
+[axes]
+log = "Float inputs per pass"
+
+[detail]
+context = [
+    "{board} | CPU {cpu} | VLEN {vlen_bits} bits",
+    "{rounds} rounds | {iterations} timed passes | {warmup} warmup passes | {run_id}",
+]
+notes = ["Markers show medians. Whiskers span the observed range across rounds."]
+
+[detail.title]
+log = "Float32 logarithm"
+
+[style]
+legend_font_size = 7.5
+marker_size = 3.4
+line_width = 1.05
+
+[series.compiler-auto-vec]
+label = "std::log"
+color = "#46576d"
+marker = "o"
+
+[series.rvv-legacy]
+label = "Legacy-7"
+color = "#009e73"
+marker = "D"
+
+[series.rvv-mask]
+label = "Masked-10"
+color = "#0072b2"
+marker = "s"
+
+[series.rvv-horner]
+label = "Horner-10"
+color = "#a8418e"
+marker = "v"
+
+[series.rvv-split]
+label = "Split-10"
+color = "#d55e00"
+marker = "^"
+
+[plot.baseline-latency]
+title = "{benchmark_title} — time per value"
+methods = ["compiler-auto-vec", "rvv-split"]
+metric = "ns_per_point"
+time_unit = "ns"
+y_label = "Time ({unit} / value)"
+y_scale = "log10"
+
+[plot.baseline-speedup]
+title = "{benchmark_title} — paired speedup"
+methods = ["rvv-legacy", "rvv-mask", "rvv-horner", "rvv-split"]
+metric = "speedup"
+y_label = "Speedup (std / RVV, ×)"
+y_scale = "linear"
+reference = 1

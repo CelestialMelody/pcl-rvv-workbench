@@ -1,0 +1,74 @@
+diff --git a/common/include/pcl/common/impl/rvv_math.hpp b/common/include/pcl/common/impl/rvv_math.hpp
+--- a/common/include/pcl/common/impl/rvv_math.hpp
++++ b/common/include/pcl/common/impl/rvv_math.hpp
+@@ -10,6 +10,7 @@
+
+ #if defined(__RVV10__)
+
++#include <cmath>
+ #include <cstddef>
+ #include <limits>
+ #include <riscv_vector.h>
+@@ -94,6 +95,62 @@
+   return __riscv_vfmerge(r, std::numeric_limits<float>::quiet_NaN(), nan, vl);
+ }
+
++/** \brief Approximate exp(x) for the active e32m2 lanes, rounding to nearest.
++ *  Finite inputs in [-88, 88] use a degree-six polynomial. Other lanes
++ *  use std::exp(float), including infinities and NaNs. The caller sets vl
++ *  and handles memory access. No guarantee of correct rounding, errno,
++ *  floating-point flags or NaN payload preservation.
++ */
++inline vfloat32m2_t
++exp_RVV_f32m2(const vfloat32m2_t x, std::size_t vl)
++{
++  // Keep non-finite and out-of-range inputs away from integer conversion.
++  const auto valid = __riscv_vmfle(__riscv_vfabs(x, vl), 88.f, vl);
++  auto pending = __riscv_vmnot(valid, vl);
++  const auto bounded = __riscv_vfmerge(x, 0.f, pending, vl);
++
++  // x = n * ln(2) + r. Subtract the high and low parts with fused operations.
++  constexpr float inv_ln2 = 0x1.715476p+0f;
++  constexpr float ln2_hi = 0x1.62e430p-1f;
++  constexpr float ln2_lo = -0x1.05c610p-29f;
++  const auto n = __riscv_vfcvt_x_f_v_i32m2(__riscv_vfmul(bounded, inv_ln2, vl), vl);
++  const auto nf = __riscv_vfcvt_f_x_v_f32m2(n, vl);
++  auto r = __riscv_vfnmsub(nf, ln2_hi, bounded, vl);
++  r = __riscv_vfnmsub(nf, ln2_lo, r, vl);
++
++  // Fit 1 + r + r^2 Q(r) on [-0.34659, 0.34659] for relative error.
++  // Adding one last avoids local reversals seen with ordinary Horner evaluation.
++  constexpr float q[] = {0x1p-1f,
++                         0x1.5554a4p-3f,
++                         0x1.555688p-5f,
++                         0x1.122f80p-7f,
++                         0x1.6b6e46p-10f};
++  const auto fill = [vl](float c) { return __riscv_vfmv_v_f_f32m2(c, vl); };
++  auto p = fill(q[4]);
++  for (int j = 3; j >= 0; --j)
++    p = __riscv_vfmadd(p, r, fill(q[j]), vl);
++  p = __riscv_vfmacc(r, __riscv_vfmul(r, r, vl), p, vl);
++  p = __riscv_vfadd(p, 1.f, vl);
++
++  // n ranges from -127 to 127. The biased exponent alone gives zero at -127.
++  const auto bits = __riscv_vsll(__riscv_vadd(n, 127, vl), 23, vl);
++  auto scale = __riscv_vreinterpret_v_i32m2_f32m2(bits);
++  scale = __riscv_vfmerge(scale, 0x1p-127f, __riscv_vmseq(n, -127, vl), vl);
++  auto result = __riscv_vfmul(p, scale, vl);
++
++  // Restore one exceptional lane at a time without a fixed-size spill buffer.
++  // Keep the scalar call and its register saves off the common path.
++  auto i = __riscv_vfirst(pending, vl);
++  while (__builtin_expect(i >= 0, false)) {
++    const auto lane = __riscv_vmsof(pending, vl);
++    const float value = __riscv_vfmv_f(__riscv_vslidedown(x, i, vl));
++    result = __riscv_vfmerge(result, std::exp(value), lane, vl);
++    pending = __riscv_vmandn(pending, lane, vl);
++    i = __riscv_vfirst(pending, vl);
++  }
++  return result;
++}
++
+ /** \brief Approximate acos in radians for finite float inputs in [0, 1].
+  * \param[in] x vector of inputs
+  * \param[in] vl active vector length

@@ -1,0 +1,71 @@
+# make plot TOPIC=common/rvv-math/atan2 读取系列、纵轴和版式。
+# 文件说明见 doc/mirror/topic/common/rvv-math/atan2/perf/config/plot.toml.md。
+[axes]
+atan2-register = "Atan2 pairs per pass"
+atan2-mixed = "Atan2 pairs per pass"
+atan2 = "Atan2 pairs per pass"
+
+[detail]
+context = [
+    "{board} | CPU {cpu} | VLEN {vlen_bits} bits",
+    "{rounds} rounds | {iterations} timed passes | {warmup} warmup passes | {run_id}",
+]
+notes = ["Markers show medians. Whiskers span the observed range across rounds."]
+
+[detail.title]
+atan2-register = "Atan2 pairs / regular"
+atan2-mixed = "Atan2 pairs / y = +inf every 16 pairs"
+atan2 = "Atan2 array"
+
+[style]
+legend_font_size = 7.5
+marker_size = 3.4
+line_width = 1.05
+
+[series.compiler-auto-vec]
+label = "std::atan2"
+color = "#46576d"
+marker = "o"
+
+[series.rvv-clamp]
+label = "Clamp-11"
+color = "#009e73"
+marker = "D"
+
+[series.rvv-safe]
+label = "Safe-11"
+color = "#0072b2"
+marker = "s"
+
+[series.rvv-horner]
+label = "Horner-17"
+color = "#a8418e"
+marker = "v"
+
+[series.rvv-split]
+label = "Split-17"
+color = "#d55e00"
+marker = "^"
+
+[series.rvv-register]
+label = "PCL register"
+color = "#0072b2"
+marker = "s"
+
+[plot.baseline-latency]
+comparison = ["compiler-auto-vec", "rvv-split", "rvv-register"]
+title = "{benchmark_title} — time per pair"
+methods = ["compiler-auto-vec", "rvv-split"]
+metric = "ns_per_point"
+time_unit = "ns"
+y_label = "Time ({unit} / pair)"
+y_scale = "log10"
+
+[plot.baseline-speedup]
+comparison = ["rvv-split", "rvv-register"]
+title = "{benchmark_title} — paired speedup"
+methods = ["rvv-clamp", "rvv-safe", "rvv-horner", "rvv-split"]
+metric = "speedup"
+y_label = "Speedup (std / RVV, ×)"
+y_scale = "linear"
+reference = 1

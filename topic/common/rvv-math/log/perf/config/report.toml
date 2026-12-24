@@ -1,0 +1,26 @@
+# 由 perf/util/presentation.py 在采集与离线重印时读取。
+# 说明见 doc/mirror/topic/common/rvv-math/log/perf/config/report.toml.md。
+notes = [
+    "One timed pass reads float32 values and writes one float32 logarithm per element.",
+    "Legacy is diagnostic. Reference ratios use Horner-10.",
+    "Input generation, checks, method selection and warmup are outside the timed interval.",
+    "Ratios are paired by size and round. Intervals span the observed rounds.",
+]
+
+[title]
+log = "Float32 logarithm"
+
+[summary]
+title = "Medians and observed ranges"
+columns = ["elements", "method", "ns/element", "time min..max", "auto/method", "ref/method [range]", "max abs"]
+
+[detail]
+title = "Paired rounds"
+columns = ["elements", "round", "method", "ns/element", "auto/method"]
+
+[methods]
+compiler-auto-vec = "std::log"
+rvv-legacy = "Legacy-7"
+rvv-mask = "Masked-10"
+rvv-horner = "Horner-10"
+rvv-split = "Split-10"

@@ -1,0 +1,71 @@
+diff --git a/common/include/pcl/common/impl/rvv_math.hpp b/common/include/pcl/common/impl/rvv_math.hpp
+--- a/common/include/pcl/common/impl/rvv_math.hpp
++++ b/common/include/pcl/common/impl/rvv_math.hpp
+@@ -14,8 +14,67 @@
+ #include <limits>
+ #include <riscv_vector.h>
+
+ namespace pcl {
++
++/** \brief Approximate natural logarithms of the active e32m2 lanes.
++ *
++ *  Use round-to-nearest, ties-to-even. Positive finite inputs include subnormals.
++ *  Both zeros give -infinity, negative values give a quiet NaN, and +infinity
++ *  is preserved. NaNs are quieted. No errno or NaN payload guarantee.
++ *  The caller sets vl and handles loads and stores.
++ */
++inline vfloat32m2_t
++log_RVV_f32m2(const vfloat32m2_t x, const std::size_t vl)
++{
++  const auto bits = __riscv_vreinterpret_v_f32m2_u32m2(x);
++  // In unsigned order, [1, 0x7f800000) contains exactly the positive finite values.
++  const auto special = __riscv_vmsgeu(__riscv_vsub(bits, 1u, vl), 0x7f7fffffu, vl);
++  const bool repair = __riscv_vfirst(special, vl) >= 0;
++  auto a = x;
++  if (repair)
++    a = __riscv_vfmerge(x, 1.f, special, vl);
++
++  // Never multiply a large normal by 2^24, even if its product would be discarded.
++  const auto sub = __riscv_vmsltu(__riscv_vreinterpret_v_f32m2_u32m2(a), 0x800000u, vl);
++  a = __riscv_vfmul_vf_f32m2_mu(sub, a, a, 0x1p24f, vl);
++
++  // Subtract the encoding of ceil_float(2/3). Each doubling spans 2^23 encodings.
++  constexpr unsigned offset = 0x3f2aaaabu;
++  const auto d = __riscv_vsub(__riscv_vreinterpret_v_f32m2_u32m2(a), offset, vl);
++  auto e = __riscv_vsra(__riscv_vreinterpret_v_u32m2_i32m2(d), 23, vl);
++  e = __riscv_vsub_vx_i32m2_mu(sub, e, e, 24, vl);
++  const auto k = __riscv_vfcvt_f_x_v_f32m2(e, vl);
++  const auto m = __riscv_vadd(__riscv_vand(d, 0x7fffffu, vl), offset, vl);
++  const auto u = __riscv_vfsub(__riscv_vreinterpret_v_u32m2_f32m2(m), 1.f, vl);
++  const auto t = __riscv_vfmul(u, u, vl);
++
++  // log(1+u) = u + t * (even(t) + u * odd(t)), t = u^2.
++  // Weighted minimax on a grid in [-1/3, 1/3], with fixed value and slope at zero.
++  const auto broadcast = [vl](float v) { return __riscv_vfmv_v_f_f32m2(v, vl); };
++  auto odd = broadcast(0x1.1f4268p-3f);
++  auto even = broadcast(-0x1.3b281cp-3f);
++  odd = __riscv_vfmacc(broadcast(0x1.1ea25cp-3f), odd, t, vl);
++  even = __riscv_vfmacc(broadcast(-0x1.5032f2p-3f), even, t, vl);
++  odd = __riscv_vfmacc(broadcast(0x1.99d428p-3f), odd, t, vl);
++  even = __riscv_vfmacc(broadcast(-0x1.00147ep-2f), even, t, vl);
++  odd = __riscv_vfmacc(broadcast(0x1.5554fap-2f), odd, t, vl);
++  even = __riscv_vfmacc(broadcast(-0x1.ffffd6p-2f), even, t, vl);
++  const auto p = __riscv_vfmacc(even, odd, u, vl);
++  auto y = __riscv_vfmacc(u, p, t, vl);
++  y = __riscv_vfmacc(y, -1.904654290582768e-09f, k, vl);
++  y = __riscv_vfmacc(y, 0.6931471824645996f, k, vl);
++
++  if (repair) {
++    // sqrt maps negative inputs to NaN with invalid, quiets NaNs and preserves
++    // +infinity. Divide by +0 only on zero lanes to raise divide-by-zero.
++    const auto magnitude = __riscv_vfabs(x, vl);
++    const auto zero = __riscv_vmseq(__riscv_vreinterpret_v_f32m2_u32m2(magnitude), 0u, vl);
++    y = __riscv_vfsqrt_v_f32m2_mu(special, y, x, vl);
++    y = __riscv_vfrdiv_vf_f32m2_mu(zero, y, magnitude, -1.f, vl);
++  }
++  return y;
++}
+
+ namespace detail {
+
+ inline vfloat32m2_t

@@ -1,0 +1,56 @@
+==============================================================================
+ Atan2 pairs / y = +inf every 16 pairs
+==============================================================================
+
+Context
+  board / CPU / VLEN          Milk-V(M1) Jupiter / 4 / 256 bits
+  kernel                      6.6.63
+  glibc                       2.43.9000
+  governor and kHz start/end  performance 1600000 / performance 1600000
+  compiler                    riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  flags                       -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  RVV reference method        Split-17
+  sampling                    9 rounds, 128 timed and 8 warmup passes per sample
+
+Medians and observed ranges
+  elements | method       | ns/element | time min..max | auto/method |    ref/method [range] |   max rad
+  ---------+--------------+------------+---------------+-------------+-----------------------+----------
+        15 | std::atan2   |      103.9 |  103.8..104.3 |           — |                     — | 1.132e-07
+        15 | Split-17     |       85.4 |  84.68..88.02 |       1.22x |                     — | 2.003e-07
+        15 | PCL register |      11.09 |  10.76..11.15 |      9.369x | 7.687x [7.636..7.968] | 2.003e-07
+        16 | std::atan2   |      104.2 |  104.1..104.3 |           — |                     — | 1.137e-07
+        16 | Split-17     |      85.45 |  84.19..106.5 |      1.221x |                     — | 1.528e-07
+        16 | PCL register |      10.05 |  9.949..10.46 |      10.36x | 8.489x [8.089..10.66] | 1.528e-07
+        17 | std::atan2   |      100.1 |  100.1..100.6 |           — |                     — | 1.159e-07
+        17 | Split-17     |      85.69 |  84.69..216.9 |      1.175x |                     — | 1.525e-07
+        17 | PCL register |      15.97 |  15.89..16.22 |      6.266x | 5.333x [5.249..13.65] | 1.525e-07
+        32 | std::atan2   |      103.6 |  103.5..200.5 |           — |                     — | 1.079e-07
+        32 | Split-17     |      85.78 |  84.67..100.8 |      1.217x |                     — | 1.855e-07
+        32 | PCL register |      9.379 |  9.277..9.593 |      11.12x | 9.126x [8.891..10.82] | 1.855e-07
+        33 | std::atan2   |      101.5 |  101.5..122.8 |           — |                     — | 1.094e-07
+        33 | Split-17     |      85.23 |  84.24..117.9 |      1.191x |                     — | 1.513e-07
+        33 | PCL register |      12.37 |  12.31..12.52 |      8.207x | 6.872x [6.767..9.511] | 1.513e-07
+        64 | std::atan2   |      103.4 |  103.3..131.5 |           — |                     — | 1.154e-07
+        64 | Split-17     |       85.8 |  84.05..120.2 |      1.216x |                     — | 2.318e-07
+        64 | PCL register |      8.988 |  8.906..16.74 |      11.53x |  9.591x [5.04..13.47] | 2.318e-07
+       256 | std::atan2   |      104.8 |  103.9..110.7 |           — |                     — | 1.172e-07
+       256 | Split-17     |      85.67 |  84.53..87.48 |      1.226x |                     — | 2.647e-07
+       256 | PCL register |      8.619 |  8.614..13.82 |      12.17x | 9.932x [6.331..10.04] | 2.647e-07
+      1024 | std::atan2   |      105.8 |  103.5..106.5 |           — |                     — | 1.191e-07
+      1024 | Split-17     |      88.29 |  86.86..90.18 |      1.199x |                     — | 2.886e-07
+      1024 | PCL register |      8.556 |  8.553..9.803 |       12.3x |  10.21x [8.86..10.51] | 2.886e-07
+      4096 | std::atan2   |      103.8 |  103.7..104.2 |           — |                     — | 1.191e-07
+      4096 | Split-17     |       87.5 |  87.42..87.66 |      1.187x |                     — | 2.912e-07
+      4096 | PCL register |      8.806 |   8.714..8.98 |      11.78x | 9.935x [9.761..10.03] | 2.912e-07
+     16384 | std::atan2   |      103.2 |  103.1..103.3 |           — |                     — | 1.192e-07
+     16384 | Split-17     |      86.86 |  86.85..86.98 |      1.187x |                     — | 3.084e-07
+     16384 | PCL register |      8.723 |  8.618..8.751 |      11.82x | 9.965x [9.924..10.08] | 3.084e-07
+
+Note
+  • One timed pass reads float32 columns and writes one float32 angle per
+    element.
+  • Reference ratios use the listed RVV reference. Clamp and safe are
+    diagnostic.
+  • Input generation, checks, method selection and warmup are outside the
+    timed interval.
+  • Ratios are paired by size and round. Intervals span the observed rounds.

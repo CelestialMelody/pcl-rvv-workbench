@@ -1,0 +1,55 @@
+==============================================================================
+ Float32 exponential / regular
+==============================================================================
+
+Context
+  board / CPU / VLEN          Milk-V(M1) Jupiter / 4 / 256 bits
+  kernel                      6.6.63
+  glibc                       2.43.9000
+  governor and kHz start/end  performance 1600000 / performance 1600000
+  compiler                    riscv64-unknown-linux-gnu-g++ (gb33527c11) 16.1.1 20260706
+  flags                       -O3 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl
+  RVV reference method        Add 1 last
+  sampling                    9 rounds, 512 timed and 8 warmup passes per sample
+
+Medians and observed ranges
+  elements | method         |    ns/pass |          time min..max | auto/method |       ref/method [range] |   max rel
+  ---------+----------------+------------+------------------------+-------------+--------------------------+----------
+         9 | std::exp       |      433.6 |         432.95..435.23 |           — |                        — | 4.669e-08
+         9 | Add 1 last     |     113.77 |         113.61..114.42 |      3.811x |                        — | 4.837e-08
+         9 | Patch register |     113.37 |          113.2..114.42 |      3.822x |   1.004x [0.9943..1.011] | 4.837e-08
+        15 | std::exp       |     714.69 |         714.28..834.56 |           — |                        — | 4.669e-08
+        15 | Add 1 last     |     114.67 |         114.34..114.91 |      6.233x |                        — | 7.079e-08
+        15 | Patch register |     114.02 |         113.61..114.99 |      6.267x |   1.005x [0.9943..1.011] | 7.079e-08
+        16 | std::exp       |     761.81 |         761.16..843.52 |           — |                        — | 4.669e-08
+        16 | Add 1 last     |     114.75 |         114.18..521.17 |      6.658x |                        — | 7.079e-08
+        16 | Patch register |     113.93 |         113.69..746.02 |      6.693x |   1.006x [0.1538..4.574] | 7.079e-08
+        17 | std::exp       |      808.6 |         808.28..809.74 |           — |                        — | 4.669e-08
+        17 | Add 1 last     |     179.36 |         178.88..180.18 |      4.512x |                        — | 7.079e-08
+        17 | Patch register |     182.62 |         181.56..275.64 |      4.426x |  0.9839x [0.651..0.9924] | 7.079e-08
+        32 | std::exp       |     1512.6 |         1511.1..1991.3 |           — |                        — |   5.7e-08
+        32 | Add 1 last     |      180.1 |         179.61..967.22 |      8.406x |                        — | 7.079e-08
+        32 | Patch register |     182.54 |         181.72..402.51 |      8.284x |  0.9875x [0.4474..5.308] | 7.079e-08
+        33 | std::exp       |     1559.5 |         1558.6..1666.8 |           — |                        — |   5.7e-08
+        33 | Add 1 last     |     244.31 |         243.57..244.71 |      6.391x |                        — | 7.079e-08
+        33 | Patch register |        250 |         249.43..251.31 |       6.24x | 0.9766x [0.9718..0.9788] | 7.079e-08
+        64 | std::exp       |     3012.7 |           3011.4..3132 |           — |                        — |   5.7e-08
+        64 | Add 1 last     |     310.39 |         309.74..312.02 |      9.722x |                        — | 7.079e-08
+        64 | Patch register |      320.4 |         318.45..1049.2 |      9.402x |  0.9692x [0.296..0.9756] | 7.079e-08
+       256 | std::exp       |      12175 |           12101..12580 |           — |                        — | 5.803e-08
+       256 | Add 1 last     |     1090.8 |           1089.7..1213 |      11.14x |                        — | 7.079e-08
+       256 | Patch register |     1136.9 |         1135.8..1235.1 |      10.72x |   0.959x [0.8832..1.068] | 7.079e-08
+      1024 | std::exp       |      48793 |           48519..49269 |           — |                        — | 6.187e-08
+      1024 | Add 1 last     |     4296.8 |         4217.3..4649.1 |       11.4x |                        — | 7.179e-08
+      1024 | Patch register |     4415.3 |           4414.4..4685 |      11.04x |  0.9556x [0.9005..1.053] | 7.179e-08
+      4096 | std::exp       | 1.9408e+05 | 1.9369e+05..1.9441e+05 |           — |                        — |  8.21e-08
+      4096 | Add 1 last     |      17055 |           16815..17383 |      11.38x |                        — | 8.559e-08
+      4096 | Patch register |      17719 |           17618..18118 |      10.93x | 0.9549x [0.9435..0.9747] | 8.559e-08
+
+Note
+  • One timed pass reads one float32 column and writes one float32 result per
+    element.
+  • Clamp 7 is diagnostic. Reference ratios use the listed RVV reference.
+  • Input generation, checks, method selection and warmup are outside the
+    timed interval.
+  • Ratios are paired by size and round. Intervals span the observed rounds.

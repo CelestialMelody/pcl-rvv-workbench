@@ -1,0 +1,103 @@
+diff --git a/test/common/test_rvv_math.cpp b/test/common/test_rvv_math.cpp
+--- a/test/common/test_rvv_math.cpp
++++ b/test/common/test_rvv_math.cpp
+@@ -231,14 +231,99 @@
+       EXPECT_TRUE(std::isnan(paired[i]));
+       EXPECT_TRUE(std::isnan(shared[i]));
+     }
+   }
+ }
+
+ std::vector<float>
++computeAtan2(const std::vector<float>& y, const std::vector<float>& x)
++{
++  std::vector<float> output(y.size() + 1, 42.0f);
++  for (std::size_t i = 0; i < y.size();) {
++    const auto vl = __riscv_vsetvl_e32m2(y.size() - i);
++    const auto vy = __riscv_vle32_v_f32m2(y.data() + i, vl);
++    const auto vx = __riscv_vle32_v_f32m2(x.data() + i, vl);
++    __riscv_vse32_v_f32m2(output.data() + i, pcl::atan2_RVV_f32m2(vy, vx, vl), vl);
++    i += vl;
++  }
++  EXPECT_EQ(output.back(), 42.0f);
++  output.pop_back();
++  return output;
++}
++
++TEST(RVVMath, Atan2PreservesScaleAndQuadrants)
++{
++  // A lower bound on the denominator would rotate the smallest directions.
++  const float tiny = std::numeric_limits<float>::denorm_min();
++  for (const float sx : {-1.0f, 1.0f}) {
++    for (const float sy : {-1.0f, 1.0f}) {
++      const auto angles = computeAtan2({sy, sy * 1e-30f, sy * tiny, 2 * sy, sy},
++                                      {sx, sx * 1e-30f, sx * tiny, sx, 2 * sx});
++      EXPECT_EQ(angles[0], angles[1]);
++      EXPECT_EQ(angles[0], angles[2]);
++      EXPECT_NEAR(angles[0], std::atan2(double(sy), double(sx)), 5e-7);
++      EXPECT_NEAR(angles[3], std::atan2(2.0 * sy, double(sx)), 5e-7);
++      EXPECT_NEAR(angles[4], std::atan2(double(sy), 2.0 * sx), 5e-7);
++    }
++  }
++}
++
++TEST(RVVMath, Atan2HandlesSignedZerosAxesAndNonFiniteLanes)
++{
++  const float inf = std::numeric_limits<float>::infinity();
++  const float nan = std::numeric_limits<float>::quiet_NaN();
++  const std::array values{0.0f, -0.0f, 1.0f, -1.0f, inf, -inf, nan};
++  std::vector<float> y, x;
++  for (float a : values) {
++    for (float b : values) {
++      y.push_back(a);
++      x.push_back(b);
++    }
++  }
++  const auto angles = computeAtan2(y, x);
++  for (std::size_t i = 0; i < angles.size(); ++i) {
++    SCOPED_TRACE(i);
++    const float ref = std::atan2(y[i], x[i]);
++    if (std::isnan(ref)) {
++      EXPECT_TRUE(std::isnan(angles[i]));
++      continue;
++    }
++    // Equality alone cannot distinguish +0 from -0 on the positive x axis.
++    EXPECT_EQ(std::signbit(angles[i]), std::signbit(ref));
++    if (ref == 0.0f)
++      EXPECT_EQ(angles[i], 0.0f);
++    else
++      EXPECT_NEAR(angles[i], ref, 5e-7f);
++  }
++}
++
++TEST(RVVMath, Atan2MatchesReferenceAcrossVectorLengths)
++{
++  // Exercise both sides of the swap boundary and a partial final vector.
++  std::vector<float> y, x;
++  for (int i = -1024; i <= 1024; ++i) {
++    const float t = i / 1024.0f;
++    for (float s : {-1.0f, 1.0f}) {
++      y.push_back(t);
++      x.push_back(s);
++      y.push_back(s);
++      x.push_back(t);
++    }
++  }
++  y.push_back(std::nextafter(1.0f, 2.0f));
++  x.push_back(-1.0f);
++  const auto angles = computeAtan2(y, x);
++  for (std::size_t i = 0; i < angles.size(); ++i) {
++    // Absolute regression tolerance in radians for these binary32 inputs.
++    EXPECT_NEAR(angles[i], std::atan2(double(y[i]), double(x[i])), 5e-7)
++        << "y = " << y[i] << ", x = " << x[i];
++  }
++}
++
++std::vector<float>
+ computeExp(const std::vector<float>& input)
+ {
+   std::vector<float> output(input.size() + 1, -1.f);
+   for (std::size_t i = 0; i < input.size();) {
+     const auto vl = __riscv_vsetvl_e32m2(input.size() - i);
+     const auto x = __riscv_vle32_v_f32m2(input.data() + i, vl);
+     __riscv_vse32_v_f32m2(output.data() + i, pcl::exp_RVV_f32m2(x, vl), vl);

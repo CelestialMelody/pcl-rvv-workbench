@@ -1,0 +1,30 @@
+# 由 perf/util/presentation.py 在采集与离线重印时读取。
+# 说明见 doc/mirror/topic/common/rvv-math/exp/perf/config/report.toml.md。
+notes = [
+    "One timed pass reads one float32 column and writes one float32 result per element.",
+    "Clamp 7 is diagnostic. Reference ratios use the listed RVV reference.",
+    "Input generation, checks, method selection and warmup are outside the timed interval.",
+    "Ratios are paired by size and round. Intervals span the observed rounds.",
+]
+
+[title]
+exp-register = "Float32 exponential / regular"
+exp-mixed = "Float32 exponential / x = 88.5 every 16 inputs"
+exp = "Float32 exponential"
+
+[summary]
+title = "Medians and observed ranges"
+columns = ["elements", "method", "ns/pass", "time min..max", "auto/method", "ref/method [range]", "max rel"]
+
+[detail]
+title = "Paired rounds"
+columns = ["elements", "round", "method", "ns/pass", "auto/method"]
+
+[methods]
+compiler-auto-vec = "std::exp"
+rvv-clamp = "Clamp 7"
+rvv-guarded = "Guard 7"
+rvv-horner = "Horner 6"
+rvv-split = "Split 6"
+rvv-tail = "Add 1 last"
+rvv-register = "RVV register"

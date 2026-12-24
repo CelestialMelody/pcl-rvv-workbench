@@ -1,0 +1,67 @@
+diff --git a/common/include/pcl/common/impl/rvv_math.hpp b/common/include/pcl/common/impl/rvv_math.hpp
+--- a/common/include/pcl/common/impl/rvv_math.hpp
++++ b/common/include/pcl/common/impl/rvv_math.hpp
+@@ -97,6 +97,63 @@
+
+ } // namespace detail
+
++/** \brief Approximate atan2(y, x) in radians for the active e32m2 lanes.
++ *  The caller selects vl and handles loads and stores. Signed zero selects
++ *  the branch on the negative x axis. No errno or exception flag guarantee.
++ */
++inline vfloat32m2_t
++atan2_RVV_f32m2(const vfloat32m2_t y, const vfloat32m2_t x, std::size_t vl)
++{
++  constexpr float pi = 0x1.921fb6p+1f;
++  constexpr float inf = std::numeric_limits<float>::infinity();
++  const auto ay = __riscv_vfabs(y, vl);
++  const auto ax = __riscv_vfabs(x, vl);
++  const auto swap = __riscv_vmfgt(ay, ax, vl);
++  const auto lo = __riscv_vfmin(ay, ax, vl);
++  const auto hi = __riscv_vfmax(ay, ax, vl);
++
++  // Preserve small nonzero ratios. Avoid 0/0 at the origin and inf/inf
++  // on the diagonals. A single infinity gives a zero ratio.
++  const auto diagonal = __riscv_vmfeq(lo, inf, vl);
++  auto den = __riscv_vfmerge(hi, 1.f, __riscv_vmfeq(hi, 0.f, vl), vl);
++  den = __riscv_vfmerge(den, 1.f, diagonal, vl);
++  const auto t = __riscv_vfdiv(__riscv_vfmerge(lo, 0.f, diagonal, vl), den, vl);
++
++  // Interpolate (atan(t)/t - 1)/z at eight shifted Chebyshev roots.
++  // Split the polynomial in z = t^2 into even and odd powers.
++  constexpr float c[] = {0x1.000000p+0f,
++                         -0x1.55554ep-2f,
++                         0x1.9992b0p-3f,
++                         -0x1.23fbfap-3f,
++                         0x1.bd0fbep-4f,
++                         -0x1.48139ap-4f,
++                         0x1.90b4c4p-5f,
++                         -0x1.481e44p-6f,
++                         0x1.fad23ap-9f};
++  const auto z = __riscv_vfmul(t, t, vl);
++  const auto w = __riscv_vfmul(z, z, vl);
++  const auto fill = [vl](float value) { return __riscv_vfmv_v_f_f32m2(value, vl); };
++  auto even = fill(c[8]);
++  auto odd = fill(c[7]);
++  for (int j = 6; j >= 0; j -= 2)
++    even = __riscv_vfmacc(fill(c[j]), w, even, vl);
++  for (int j = 5; j >= 1; j -= 2)
++    odd = __riscv_vfmacc(fill(c[j]), w, odd, vl);
++  const auto p = __riscv_vfmacc(even, z, odd, vl);
++  auto r = __riscv_vfmul(t, p, vl);
++
++  r = __riscv_vfmerge(r, pi / 4, diagonal, vl);
++  r = __riscv_vmerge(r, __riscv_vfrsub(r, pi / 2, vl), swap, vl);
++  const auto left = __riscv_vmslt(__riscv_vreinterpret_v_f32m2_i32m2(x), 0, vl);
++  r = __riscv_vmerge(r, __riscv_vfrsub(r, pi, vl), left, vl);
++  r = __riscv_vfsgnj(r, y, vl);
++
++  // Vector min/max may discard a single NaN. Restore it per lane.
++  const auto classes = __riscv_vor(__riscv_vfclass(x, vl), __riscv_vfclass(y, vl), vl);
++  const auto nan = __riscv_vmsgtu(classes, 255u, vl);
++  return __riscv_vfmerge(r, std::numeric_limits<float>::quiet_NaN(), nan, vl);
++}
++
+ /** \brief Approximate exp(x) for the active e32m2 lanes, rounding to nearest.
+  *  Finite inputs in [-88, 88] use a degree-six polynomial. Other lanes
+  *  use std::exp(float), including infinities and NaNs. The caller sets vl

@@ -1,0 +1,76 @@
+# make plot TOPIC=common/rvv-math/exp 读取系列、纵轴和版式。
+# 文件说明见 doc/mirror/topic/common/rvv-math/exp/perf/config/plot.toml.md。
+[axes]
+exp-register = "Inputs per pass"
+exp-mixed = "Inputs per pass"
+exp = "Inputs per pass"
+
+[detail]
+context = [
+    "{board} | CPU {cpu} | VLEN {vlen_bits} bits",
+    "{rounds} rounds | {iterations} timed passes | {warmup} warmup passes | {run_id}",
+]
+notes = ["Markers show medians. Whiskers span the observed range across rounds."]
+
+[detail.title]
+exp-register = "Float32 exponential / regular"
+exp-mixed = "Float32 exponential / x = 88.5 every 16 inputs"
+exp = "Float32 exponential"
+
+[style]
+legend_font_size = 7.5
+marker_size = 3.4
+line_width = 1.05
+
+[series.compiler-auto-vec]
+label = "std::exp"
+color = "#46576d"
+marker = "o"
+
+[series.rvv-clamp]
+label = "Clamp 7"
+color = "#009e73"
+marker = "D"
+
+[series.rvv-guarded]
+label = "Guard 7"
+color = "#0072b2"
+marker = "s"
+
+[series.rvv-horner]
+label = "Horner 6"
+color = "#a8418e"
+marker = "v"
+
+[series.rvv-split]
+label = "Split 6"
+color = "#d55e00"
+marker = "^"
+
+[series.rvv-register]
+label = "RVV register"
+color = "#0072b2"
+marker = "s"
+
+[plot.baseline-latency]
+comparison = ["compiler-auto-vec", "rvv-tail", "rvv-register"]
+title = "{benchmark_title} — time per pass"
+methods = ["compiler-auto-vec", "rvv-clamp", "rvv-guarded", "rvv-horner", "rvv-split", "rvv-tail"]
+metric = "ns_per_point"
+time_unit = "ns"
+y_label = "Time ({unit} / pass)"
+y_scale = "log10"
+
+[plot.baseline-speedup]
+comparison = ["rvv-tail", "rvv-register"]
+title = "{benchmark_title} — paired speedup"
+methods = ["rvv-clamp", "rvv-guarded", "rvv-horner", "rvv-split", "rvv-tail"]
+metric = "speedup"
+y_label = "Speedup (std / RVV, ×)"
+y_scale = "linear"
+reference = 1
+
+[series.rvv-tail]
+label = "Add 1 last"
+color = "#6b56ae"
+marker = "P"

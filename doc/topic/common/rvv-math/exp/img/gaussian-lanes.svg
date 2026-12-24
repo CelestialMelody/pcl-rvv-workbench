@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="300" viewBox="0 0 840 300" role="img" aria-labelledby="title"><title id="title">3×3 高斯核的指数输入、向量结果和归一化权重</title>
+<rect width="840" height="300" fill="white"/>
+<text x="137" y="32" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="19" fill="#1e3447">指数实参 x</text>
+<text x="420" y="32" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="19" fill="#1e3447">逐项计算 exp(x)</text>
+<text x="703" y="32" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="19" fill="#1e3447">每项除以 4.897640228</text>
+<rect x="14" y="53" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="53.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">−1</text>
+<rect x="297" y="53" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="336.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">0.36788</text>
+<rect x="580" y="53" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="619.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">0.07511</text>
+<rect x="97" y="53" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="136.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">−0.5</text>
+<rect x="380" y="53" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="419.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">0.60653</text>
+<rect x="663" y="53" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="702.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">0.12384</text>
+<rect x="180" y="53" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="219.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">−1</text>
+<rect x="463" y="53" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="502.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">0.36788</text>
+<rect x="746" y="53" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="785.5" y="87" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">0.07511</text>
+<rect x="14" y="111" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="53.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">−0.5</text>
+<rect x="297" y="111" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="336.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">0.60653</text>
+<rect x="580" y="111" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="619.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">0.12384</text>
+<rect x="97" y="111" rx="5" width="79" height="54" fill="#ffdfad"/>
+<text x="136.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#7a3500">−0</text>
+<rect x="380" y="111" rx="5" width="79" height="54" fill="#ffdfad"/>
+<text x="419.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#7a3500">1</text>
+<rect x="663" y="111" rx="5" width="79" height="54" fill="#ffdfad"/>
+<text x="702.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#7a3500">0.20418</text>
+<rect x="180" y="111" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="219.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">−0.5</text>
+<rect x="463" y="111" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="502.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">0.60653</text>
+<rect x="746" y="111" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="785.5" y="145" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">0.12384</text>
+<rect x="14" y="169" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="53.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">−1</text>
+<rect x="297" y="169" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="336.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">0.36788</text>
+<rect x="580" y="169" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="619.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">0.07511</text>
+<rect x="97" y="169" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="136.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">−0.5</text>
+<rect x="380" y="169" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="419.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">0.60653</text>
+<rect x="663" y="169" rx="5" width="79" height="54" fill="#d2f3eb"/>
+<text x="702.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#005745">0.12384</text>
+<rect x="180" y="169" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="219.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">−1</text>
+<rect x="463" y="169" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="502.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">0.36788</text>
+<rect x="746" y="169" rx="5" width="79" height="54" fill="#dbeafe"/>
+<text x="785.5" y="203" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="700" font-size="17" fill="#154988">0.07511</text>
+<path d="M267 138 h21 m-7 -6 l7 6 -7 6" stroke="#54697c" stroke-width="2" fill="none"/>
+<path d="M550 138 h21 m-7 -6 l7 6 -7 6" stroke="#54697c" stroke-width="2" fill="none"/>
+<text x="420" y="258" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">按行展开后的位置</text>
+<rect x="147" y="266" rx="5" width="56" height="28" fill="#dbeafe"/>
+<text x="175" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">0</text>
+<rect x="208" y="266" rx="5" width="56" height="28" fill="#d2f3eb"/>
+<text x="236" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">1</text>
+<rect x="269" y="266" rx="5" width="56" height="28" fill="#dbeafe"/>
+<text x="297" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">2</text>
+<rect x="330" y="266" rx="5" width="56" height="28" fill="#d2f3eb"/>
+<text x="358" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">3</text>
+<rect x="391" y="266" rx="5" width="56" height="28" fill="#ffdfad"/>
+<text x="419" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">4</text>
+<rect x="452" y="266" rx="5" width="56" height="28" fill="#d2f3eb"/>
+<text x="480" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">5</text>
+<rect x="513" y="266" rx="5" width="56" height="28" fill="#dbeafe"/>
+<text x="541" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">6</text>
+<rect x="574" y="266" rx="5" width="56" height="28" fill="#d2f3eb"/>
+<text x="602" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">7</text>
+<rect x="635" y="266" rx="5" width="56" height="28" fill="#dbeafe"/>
+<text x="663" y="287" text-anchor="middle" font-family="Noto Sans CJK SC, Microsoft YaHei, sans-serif" font-weight="400" font-size="16" fill="#1e3447">8</text>
+</svg>

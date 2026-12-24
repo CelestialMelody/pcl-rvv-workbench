@@ -1,0 +1,79 @@
+diff --git a/test/common/test_rvv_math.cpp b/test/common/test_rvv_math.cpp
+--- a/test/common/test_rvv_math.cpp
++++ b/test/common/test_rvv_math.cpp
+@@ -207,6 +207,75 @@
+   }
+ }
+
++std::vector<float>
++computeExp(const std::vector<float>& input)
++{
++  std::vector<float> output(input.size() + 1, -1.f);
++  for (std::size_t i = 0; i < input.size();) {
++    const auto vl = __riscv_vsetvl_e32m2(input.size() - i);
++    const auto x = __riscv_vle32_v_f32m2(input.data() + i, vl);
++    __riscv_vse32_v_f32m2(output.data() + i, pcl::exp_RVV_f32m2(x, vl), vl);
++    i += vl;
++  }
++  EXPECT_EQ(output.back(), -1.f);
++  output.pop_back();
++  return output;
++}
++
++TEST(RVVMath, ExpMatchesReferenceAcrossReductionBoundaries)
++{
++  // Include the subnormal scale at -88 and both sides of every segment change.
++  std::vector<float> input{-88.f, 88.f, -0.f, 0.f, -1.f, -0.5f};
++  for (int k = -253; k <= 253; ++k) {
++    const float x = static_cast<float>(k * std::log(2.0) / 2);
++    input.push_back(std::nextafter(x, -89.f));
++    input.push_back(x);
++    input.push_back(std::nextafter(x, 89.f));
++  }
++  const auto output = computeExp(input);
++  EXPECT_EQ(output[2], 1.f);
++  EXPECT_EQ(output[3], 1.f);
++  for (std::size_t i = 0; i < input.size(); ++i) {
++    const double reference = std::exp(static_cast<double>(input[i]));
++    EXPECT_GT(output[i], 0.f);
++    EXPECT_NEAR(output[i], reference, 2.5e-7 * reference) << "x = " << input[i];
++  }
++}
++
++TEST(RVVMath, ExpPreservesExceptionalLanesAndPartialVectors)
++{
++  const float inf = std::numeric_limits<float>::infinity();
++  const float nan = std::numeric_limits<float>::quiet_NaN();
++  std::vector<float> mixed = {
++      -104.f, -1.f, nan, -inf, 0.f, 89.f, -90.f, inf, -0.5f,
++      std::nextafter(-88.f, -inf), std::nextafter(88.f, inf),
++      std::numeric_limits<float>::lowest(), std::numeric_limits<float>::max()};
++  mixed.resize(2 * __riscv_vsetvlmax_e32m2() + 1, -0.5f);
++  mixed.back() = -104.f;
++  const auto output = computeExp(mixed);
++  for (std::size_t i = 0; i < mixed.size(); ++i) {
++    SCOPED_TRACE(i);
++    const float x = mixed[i];
++    if (std::isnan(x)) {
++      EXPECT_TRUE(std::isnan(output[i]));
++    }
++    else if (std::abs(x) > 88.f) {
++      EXPECT_EQ(output[i], std::exp(x));
++      EXPECT_FALSE(std::signbit(output[i]));
++    }
++    else
++      EXPECT_NEAR(output[i], std::exp(static_cast<double>(x)), 2.5e-7);
++  }
++}
++
++TEST(RVVMath, ExpKeepsAdjacentNegativeInputsOrdered)
++{
++  const float x = -0x1.ffff74p-3f;
++  const auto output = computeExp({std::nextafter(x, -1.f), x, std::nextafter(x, 0.f)});
++  EXPECT_LE(output[0], output[1]);
++  EXPECT_LE(output[1], output[2]);
++}
++
+ } // namespace
+
+ #endif // __RVV10__

@@ -1,0 +1,29 @@
+# 由 perf/util/presentation.py 在采集与离线重印时读取。
+# 说明见 doc/mirror/topic/common/rvv-math/atan2/perf/config/report.toml.md。
+notes = [
+    "One timed pass reads float32 columns and writes one float32 angle per element.",
+    "Reference ratios use the listed RVV reference. Clamp and safe are diagnostic.",
+    "Input generation, checks, method selection and warmup are outside the timed interval.",
+    "Ratios are paired by size and round. Intervals span the observed rounds.",
+]
+
+[title]
+atan2-register = "Atan2 pairs / regular"
+atan2-mixed = "Atan2 pairs / y = +inf every 16 pairs"
+atan2 = "Atan2 array"
+
+[summary]
+title = "Medians and observed ranges"
+columns = ["elements", "method", "ns/element", "time min..max", "auto/method", "ref/method [range]", "max rad"]
+
+[detail]
+title = "Paired rounds"
+columns = ["elements", "round", "method", "ns/element", "auto/method"]
+
+[methods]
+compiler-auto-vec = "std::atan2"
+rvv-clamp = "Clamp-11"
+rvv-safe = "Safe-11"
+rvv-horner = "Horner-17"
+rvv-split = "Split-17"
+rvv-register = "PCL register"

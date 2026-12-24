@@ -1,0 +1,128 @@
+diff --git a/test/common/test_rvv_math.cpp b/test/common/test_rvv_math.cpp
+--- a/test/common/test_rvv_math.cpp
++++ b/test/common/test_rvv_math.cpp
+@@ -15,12 +15,124 @@
+
+ #include <algorithm>
+ #include <array>
++#include <cfenv>
+ #include <cmath>
+ #include <cstddef>
+ #include <limits>
+ #include <vector>
+
+ namespace {
++
++std::vector<float>
++computeLog(const std::vector<float>& x)
++{
++  std::vector<float> y(x.size() + 1, 73.f);
++  for (std::size_t i = 0; i < x.size();) {
++    const auto vl = __riscv_vsetvl_e32m2(x.size() - i);
++    const auto a = __riscv_vle32_v_f32m2(x.data() + i, vl);
++    __riscv_vse32_v_f32m2(y.data() + i, pcl::log_RVV_f32m2(a, vl), vl);
++    i += vl;
++  }
++  EXPECT_EQ(y.back(), 73.f);
++  y.pop_back();
++  return y;
++}
++
++TEST(RVVMath, LogPreservesZeroAndOrder)
++{
++  std::vector<float> x;
++  // Include both sides of 1, the power-of-two boundaries and the mantissa split.
++  for (int e = -149; e <= 127; ++e) {
++    for (float m : {1.f, 0x1.555556p-1f}) {
++      const float a = std::ldexp(m, e);
++      const float prev = std::nextafter(a, 0.f);
++      if (prev > 0.f)
++        x.push_back(prev);
++      x.push_back(a);
++      x.push_back(std::nextafter(a, std::numeric_limits<float>::infinity()));
++    }
++  }
++  x.push_back(std::numeric_limits<float>::max());
++  std::sort(x.begin(), x.end());
++  const auto y = computeLog(x);
++  for (std::size_t i = 0; i < x.size(); ++i) {
++    SCOPED_TRACE(i);
++    const float ref = static_cast<float>(std::log(static_cast<double>(x[i])));
++    // At most two binary32 steps from the rounded double reference on this set.
++    auto down = ref;
++    auto up = ref;
++    for (int j = 0; j < 2; ++j) {
++      down = std::nextafter(down, -std::numeric_limits<float>::infinity());
++      up = std::nextafter(up, std::numeric_limits<float>::infinity());
++    }
++    EXPECT_GE(y[i], down);
++    EXPECT_LE(y[i], up);
++    if (i)
++      EXPECT_GE(y[i], y[i - 1]);
++    if (x[i] == 1.f) {
++      EXPECT_EQ(y[i], 0.f);
++      EXPECT_FALSE(std::signbit(y[i]));
++    }
++  }
++}
++
++TEST(RVVMath, LogRepairsOnlySpecialLanes)
++{
++  constexpr float inf = std::numeric_limits<float>::infinity();
++  constexpr float nan = std::numeric_limits<float>::quiet_NaN();
++  const std::vector<float> pattern{0.f, -0.f, -1.f, -inf, inf, nan, 0.75f, 3.f};
++  const auto lanes = __riscv_vsetvlmax_e32m2();
++  std::vector<float> x(2 * lanes + 1);
++  for (std::size_t i = 0; i < x.size(); ++i)
++    x[i] = pattern[i % pattern.size()];
++  x.back() = -0.f;
++  const auto y = computeLog(x);
++  for (std::size_t i = 0; i < x.size(); ++i) {
++    SCOPED_TRACE(i);
++    if (x[i] == 0.f)
++      EXPECT_EQ(y[i], -inf);
++    else if (x[i] == inf)
++      EXPECT_EQ(y[i], inf);
++    else if (x[i] > 0.f)
++      EXPECT_NEAR(y[i], std::log(double(x[i])), 2.e-7);
++    else
++      EXPECT_TRUE(std::isnan(y[i]));
++  }
++}
++
++TEST(RVVMath, LogMasksScalingAndRaisesDomainFlags)
++{
++  const float tiny = std::numeric_limits<float>::denorm_min();
++  const float large = std::numeric_limits<float>::max();
++  const float nan = std::numeric_limits<float>::quiet_NaN();
++  const float snan = std::numeric_limits<float>::signaling_NaN();
++  // Read the flags before any comparison or reference calculation.
++  const auto check = [&](float last, int expected) {
++    const std::array<float, 4> x{tiny, large, 1.f, last};
++    std::array<float, 4> y{};
++    const auto vl = __riscv_vsetvl_e32m2(x.size());
++    ASSERT_EQ(vl, x.size());
++    std::fenv_t saved;
++    ASSERT_EQ(std::feholdexcept(&saved), 0);
++    const auto a = __riscv_vle32_v_f32m2(x.data(), vl);
++    __riscv_vse32_v_f32m2(y.data(), pcl::log_RVV_f32m2(a, vl), vl);
++    const auto flags = std::fetestexcept(FE_INVALID | FE_DIVBYZERO | FE_OVERFLOW |
++                                         FE_UNDERFLOW);
++    ASSERT_EQ(std::fesetenv(&saved), 0);
++    EXPECT_EQ(flags, expected);
++    EXPECT_NEAR(y[0], std::log(double(tiny)), 8.e-6);
++    EXPECT_NEAR(y[1], std::log(double(large)), 8.e-6);
++    EXPECT_EQ(y[2], 0.f);
++    if (std::isnan(last))
++      EXPECT_TRUE(std::isnan(y[3]));
++  };
++  check(1.f, 0);
++  check(nan, 0);
++  check(snan, FE_INVALID);
++  check(-2.f, FE_INVALID);
++  check(-0.f, FE_DIVBYZERO);
++  check(0.f, FE_DIVBYZERO);
++}
+
+ // Regression tolerance against acos on a fixed float input, in radians.
+ constexpr double kAcosTolerance = 1.3e-6;

@@ -1,0 +1,417 @@
+diff --git a/common/include/pcl/common/impl/rvv_math.hpp b/common/include/pcl/common/impl/rvv_math.hpp
+new file mode 100644
+--- /dev/null
++++ b/common/include/pcl/common/impl/rvv_math.hpp
+@@ -0,0 +1,170 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ *  Point Cloud Library (PCL) - www.pointclouds.org
++ *  Copyright (c) 2026-, Open Perception Inc.
++ *  All rights reserved
++ */
++
++#pragma once
++
++#if defined(__RVV10__)
++
++#include <cstddef>
++#include <limits>
++#include <riscv_vector.h>
++
++namespace pcl {
++
++namespace detail {
++
++inline vfloat32m2_t
++acosRVVFromOneMinusDot(vfloat32m2_t u, std::size_t vl)
++{
++  const auto broadcast = [vl](float value) {
++    return __riscv_vfmv_v_f_f32m2(value, vl);
++  };
++  // sqrt(u) * Q(u), where u = 1 - x. Linear programming minimizes the
++  // largest sampled absolute angle error on [0, 1] before rounding to float.
++  auto q = broadcast(0x1.41db96p-8f);
++  q = __riscv_vfmacc_vv_f32m2(broadcast(-0x1.01ef24p-8f), u, q, vl);
++  q = __riscv_vfmacc_vv_f32m2(broadcast(0x1.9b85bcp-7f), u, q, vl);
++  q = __riscv_vfmacc_vv_f32m2(broadcast(0x1.999154p-6f), u, q, vl);
++  q = __riscv_vfmacc_vv_f32m2(broadcast(0x1.e390ccp-4f), u, q, vl);
++  q = __riscv_vfmacc_vv_f32m2(broadcast(0x1.6a096p+0f), u, q, vl);
++  return __riscv_vfmul_vv_f32m2(__riscv_vfsqrt_v_f32m2(u, vl), q, vl);
++}
++
++} // namespace detail
++
++/** \brief Approximate atan2(y, x) in radians for the active e32m2 lanes.
++ *  The caller selects vl and handles loads and stores. Signed zero selects
++ *  the branch on the negative x axis. No errno or exception flag guarantee.
++ */
++inline vfloat32m2_t
++atan2_RVV_f32m2(const vfloat32m2_t y, const vfloat32m2_t x, std::size_t vl)
++{
++  constexpr float pi = 0x1.921fb6p+1f;
++  constexpr float inf = std::numeric_limits<float>::infinity();
++  const auto ay = __riscv_vfabs(y, vl);
++  const auto ax = __riscv_vfabs(x, vl);
++  const auto swap = __riscv_vmfgt(ay, ax, vl);
++  const auto lo = __riscv_vfmin(ay, ax, vl);
++  const auto hi = __riscv_vfmax(ay, ax, vl);
++
++  // Preserve small nonzero ratios. Avoid 0/0 at the origin and inf/inf
++  // on the diagonals. A single infinity gives a zero ratio.
++  const auto diagonal = __riscv_vmfeq(lo, inf, vl);
++  auto den = __riscv_vfmerge(hi, 1.f, __riscv_vmfeq(hi, 0.f, vl), vl);
++  den = __riscv_vfmerge(den, 1.f, diagonal, vl);
++  const auto t = __riscv_vfdiv(__riscv_vfmerge(lo, 0.f, diagonal, vl), den, vl);
++
++  // Interpolate (atan(t)/t - 1)/z at eight shifted Chebyshev roots.
++  // Split the polynomial in z = t^2 into even and odd powers.
++  constexpr float c[] = {0x1.000000p+0f,
++                         -0x1.55554ep-2f,
++                         0x1.9992b0p-3f,
++                         -0x1.23fbfap-3f,
++                         0x1.bd0fbep-4f,
++                         -0x1.48139ap-4f,
++                         0x1.90b4c4p-5f,
++                         -0x1.481e44p-6f,
++                         0x1.fad23ap-9f};
++  const auto z = __riscv_vfmul(t, t, vl);
++  const auto w = __riscv_vfmul(z, z, vl);
++  const auto fill = [vl](float value) { return __riscv_vfmv_v_f_f32m2(value, vl); };
++  auto even = fill(c[8]);
++  auto odd = fill(c[7]);
++  for (int j = 6; j >= 0; j -= 2)
++    even = __riscv_vfmacc(fill(c[j]), w, even, vl);
++  for (int j = 5; j >= 1; j -= 2)
++    odd = __riscv_vfmacc(fill(c[j]), w, odd, vl);
++  const auto p = __riscv_vfmacc(even, z, odd, vl);
++  auto r = __riscv_vfmul(t, p, vl);
++
++  r = __riscv_vfmerge(r, pi / 4, diagonal, vl);
++  r = __riscv_vmerge(r, __riscv_vfrsub(r, pi / 2, vl), swap, vl);
++  const auto left = __riscv_vmslt(__riscv_vreinterpret_v_f32m2_i32m2(x), 0, vl);
++  r = __riscv_vmerge(r, __riscv_vfrsub(r, pi, vl), left, vl);
++  r = __riscv_vfsgnj(r, y, vl);
++
++  // Vector min/max may discard a single NaN. Restore it per lane.
++  const auto classes = __riscv_vor(__riscv_vfclass(x, vl), __riscv_vfclass(y, vl), vl);
++  const auto nan = __riscv_vmsgtu(classes, 255u, vl);
++  return __riscv_vfmerge(r, std::numeric_limits<float>::quiet_NaN(), nan, vl);
++}
++
++/** \brief Approximate acos in radians for finite float inputs in [0, 1].
++ * \param[in] x vector of inputs
++ * \param[in] vl active vector length
++ */
++inline vfloat32m2_t
++acos_RVV_f32m2(vfloat32m2_t x, std::size_t vl)
++{
++  const auto broadcast = [vl](float value) {
++    return __riscv_vfmv_v_f_f32m2(value, vl);
++  };
++  const auto one = broadcast(1.0f);
++  const auto u = __riscv_vfmax_vf_f32m2(__riscv_vfsub_vv_f32m2(one, x, vl), 0.0f, vl);
++
++  return detail::acosRVVFromOneMinusDot(u, vl);
++}
++
++/** \brief Approximate the acute angle in radians between finite unit 3D vectors.
++ * Each active lane contains one vector pair, arranged in six coordinate vectors.
++ * The caller supplies normalized directions. A non-finite dot product returns
++ * NaN for that lane. Float dot-product rounding and
++ * acos approximation can change an inlier decision near the distance threshold
++ * compared with a path using getAngle3D().
++ */
++inline vfloat32m2_t
++getAcuteAngle3DRVV_f32m2(vfloat32m2_t x1,
++                        vfloat32m2_t y1,
++                        vfloat32m2_t z1,
++                        vfloat32m2_t x2,
++                        vfloat32m2_t y2,
++                        vfloat32m2_t z2,
++                        std::size_t vl)
++{
++  auto dot = __riscv_vfmul_vv_f32m2(x1, x2, vl);
++  dot = __riscv_vfmacc_vv_f32m2(dot, y1, y2, vl);
++  dot = __riscv_vfmacc_vv_f32m2(dot, z1, z2, vl);
++  const auto abs_dot = __riscv_vfsgnjx_vv_f32m2(dot, dot, vl);
++  // Clamp only finite dots. Inactive lanes keep u, so NaN or sqrt(-inf)
++  // produces a NaN angle that fails the distance threshold comparison.
++  const auto u = __riscv_vfrsub_vf_f32m2(abs_dot, 1.0f, vl);
++  const auto finite = __riscv_vmflt_vf_f32m2_b16(abs_dot, std::numeric_limits<float>::infinity(), vl);
++  const auto saturate = __riscv_vmand_mm_b16(
++      finite, __riscv_vmfle_vf_f32m2_b16(u, 0.0f, vl), vl);
++  const auto bounded_u = __riscv_vfmerge_vfm_f32m2(u, 0.0f, saturate, vl);
++  return detail::acosRVVFromOneMinusDot(bounded_u, vl);
++}
++
++/** \brief Approximate the acute angle in radians to one unit direction.
++ * The first direction varies by lane. The three scalar coefficients give the
++ * second direction shared by all lanes. The dot uses the same float operation
++ * order and non-finite handling as the two-vector form.
++ */
++inline vfloat32m2_t
++getAcuteAngle3DRVV_f32m2(vfloat32m2_t x,
++                        vfloat32m2_t y,
++                        vfloat32m2_t z,
++                        float a,
++                        float b,
++                        float c,
++                        std::size_t vl)
++{
++  auto dot = __riscv_vfmul_vf_f32m2(x, a, vl);
++  dot = __riscv_vfmacc_vf_f32m2(dot, b, y, vl);
++  dot = __riscv_vfmacc_vf_f32m2(dot, c, z, vl);
++  const auto abs_dot = __riscv_vfsgnjx_vv_f32m2(dot, dot, vl);
++  // Keep u in masked-off lanes so that non-finite dots still yield NaN angles.
++  const auto u = __riscv_vfrsub_vf_f32m2(abs_dot, 1.0f, vl);
++  const auto finite = __riscv_vmflt_vf_f32m2_b16(abs_dot, std::numeric_limits<float>::infinity(), vl);
++  const auto bounded_u = __riscv_vfmax_vf_f32m2_mu(finite, u, u, 0.0f, vl);
++  return detail::acosRVVFromOneMinusDot(bounded_u, vl);
++}
++
++} // namespace pcl
++
++#endif // __RVV10__
+diff --git a/test/common/test_rvv_math.cpp b/test/common/test_rvv_math.cpp
+new file mode 100644
+--- /dev/null
++++ b/test/common/test_rvv_math.cpp
+@@ -0,0 +1,212 @@
++/*
++ * SPDX-License-Identifier: BSD-3-Clause
++ *
++ *  Point Cloud Library (PCL) - www.pointclouds.org
++ *  Copyright (c) 2026-, Open Perception Inc.
++ *  All rights reserved
++ */
++
++#include <pcl/common/impl/rvv_math.hpp>
++
++#if defined(__RVV10__)
++
++#include <pcl/common/common.h>
++#include <pcl/test/gtest.h>
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <cstddef>
++#include <limits>
++#include <vector>
++
++namespace {
++
++// Regression tolerance against acos on a fixed float input, in radians.
++constexpr double kAcosTolerance = 1.3e-6;
++
++TEST(RVVMath, AcosMatchesReferenceAtEndpointsAndAcrossVectorLengths)
++{
++  std::vector<float> input = {
++      -0.0f, 0.0f, std::nextafter(0.0f, 1.0f),
++      std::nextafter(0.999f, 0.0f), 0.999f, std::nextafter(0.999f, 1.0f),
++      std::nextafter(1.0f, 0.0f), 1.0f,
++  };
++  for (int i = 1; i < 256; ++i)
++    input.push_back(i / 256.0f);
++
++  std::vector<float> output(input.size() + 1, -1.0f);
++  for (std::size_t i = 0; i < input.size();) {
++    const auto vl = __riscv_vsetvl_e32m2(input.size() - i);
++    const auto x = __riscv_vle32_v_f32m2(input.data() + i, vl);
++    __riscv_vse32_v_f32m2(output.data() + i, pcl::acos_RVV_f32m2(x, vl), vl);
++    i += vl;
++  }
++
++  for (std::size_t i = 0; i < input.size(); ++i) {
++    EXPECT_NEAR(output[i], std::acos(static_cast<double>(input[i])), kAcosTolerance)
++        << "x = " << input[i];
++    if (input[i] == 1.0f) {
++      EXPECT_EQ(output[i], 0.0f);
++      EXPECT_FALSE(std::signbit(output[i]));
++    }
++  }
++  EXPECT_EQ(output.back(), -1.0f);
++}
++
++TEST(RVVMath, AcuteAngleMatchesClampedDotForUnitVectors)
++{
++  // Parallel, antiparallel, orthogonal, oblique, and identical diagonal directions.
++  constexpr float diagonal = 0x1.279a74p-1f; // Nearest float to 1/sqrt(3).
++  const std::array ax{1.0f, 1.0f, 1.0f, 0.0f, diagonal};
++  const std::array ay{0.0f, 0.0f, 0.0f, 0.6f, diagonal};
++  const std::array az{0.0f, 0.0f, 0.0f, 0.8f, diagonal};
++  const std::array bx{1.0f, -1.0f, 0.0f, 0.8f, diagonal};
++  const std::array by{0.0f, 0.0f, 1.0f, 0.0f, diagonal};
++  const std::array bz{0.0f, 0.0f, 0.0f, 0.6f, diagonal};
++  std::array<float, ax.size()> output{};
++  for (std::size_t i = 0; i < ax.size();) {
++    const auto vl = __riscv_vsetvl_e32m2(ax.size() - i);
++    const auto load = [i, vl](const auto& column) {
++      return __riscv_vle32_v_f32m2(column.data() + i, vl);
++    };
++    const auto angle = pcl::getAcuteAngle3DRVV_f32m2(
++        load(ax), load(ay), load(az), load(bx), load(by), load(bz), vl);
++    __riscv_vse32_v_f32m2(output.data() + i, angle, vl);
++    i += vl;
++  }
++
++  const double pi = std::acos(-1.0);
++  for (std::size_t i = 0; i < ax.size(); ++i) {
++    SCOPED_TRACE(i);
++    const float dot = std::fma(az[i], bz[i], std::fma(ay[i], by[i], ax[i] * bx[i]));
++    const double clamped_dot = std::min(1.0f, std::abs(dot));
++    EXPECT_NEAR(output[i], std::acos(clamped_dot), kAcosTolerance);
++
++    const Eigen::Vector4f a(ax[i], ay[i], az[i], 0.0f);
++    const Eigen::Vector4f b(bx[i], by[i], bz[i], 0.0f);
++    const double angle = pcl::getAngle3D(a, b);
++    // Rounding the diagonal dot product just below one adds about 3.45e-4 rad.
++    const double tolerance = i == ax.size() - 1 ? 4e-4 : kAcosTolerance;
++    EXPECT_NEAR(output[i], std::min(angle, pi - angle), tolerance);
++  }
++}
++
++TEST(RVVMath, AcuteAnglePreservesNonFiniteDots)
++{
++  const float inf = std::numeric_limits<float>::infinity();
++  const std::array x{1.0f, inf, -inf, std::numeric_limits<float>::quiet_NaN(), -1.0f};
++  std::array<float, x.size()> paired{}, shared{};
++  for (std::size_t i = 0; i < x.size();) {
++    const auto vl = __riscv_vsetvl_e32m2(x.size() - i);
++    const auto vx = __riscv_vle32_v_f32m2(x.data() + i, vl);
++    const auto zero = __riscv_vfmv_v_f_f32m2(0.0f, vl);
++    const auto one = __riscv_vfmv_v_f_f32m2(1.0f, vl);
++    const auto a = pcl::getAcuteAngle3DRVV_f32m2(vx, zero, zero, one, zero, zero, vl);
++    const auto b = pcl::getAcuteAngle3DRVV_f32m2(vx, zero, zero, 1.0f, 0.0f, 0.0f, vl);
++    __riscv_vse32_v_f32m2(paired.data() + i, a, vl);
++    __riscv_vse32_v_f32m2(shared.data() + i, b, vl);
++    i += vl;
++  }
++
++  for (std::size_t i = 0; i < x.size(); ++i) {
++    SCOPED_TRACE(i);
++    if (std::isfinite(x[i])) {
++      EXPECT_EQ(0.0f, paired[i]);
++      EXPECT_EQ(0.0f, shared[i]);
++    }
++    else {
++      EXPECT_TRUE(std::isnan(paired[i]));
++      EXPECT_TRUE(std::isnan(shared[i]));
++    }
++  }
++}
++
++std::vector<float>
++computeAtan2(const std::vector<float>& y, const std::vector<float>& x)
++{
++  std::vector<float> output(y.size() + 1, 42.0f);
++  for (std::size_t i = 0; i < y.size();) {
++    const auto vl = __riscv_vsetvl_e32m2(y.size() - i);
++    const auto vy = __riscv_vle32_v_f32m2(y.data() + i, vl);
++    const auto vx = __riscv_vle32_v_f32m2(x.data() + i, vl);
++    __riscv_vse32_v_f32m2(output.data() + i, pcl::atan2_RVV_f32m2(vy, vx, vl), vl);
++    i += vl;
++  }
++  EXPECT_EQ(output.back(), 42.0f);
++  output.pop_back();
++  return output;
++}
++
++TEST(RVVMath, Atan2PreservesScaleAndQuadrants)
++{
++  // A lower bound on the denominator would rotate the smallest directions.
++  const float tiny = std::numeric_limits<float>::denorm_min();
++  for (const float sx : {-1.0f, 1.0f}) {
++    for (const float sy : {-1.0f, 1.0f}) {
++      const auto angles = computeAtan2({sy, sy * 1e-30f, sy * tiny, 2 * sy, sy},
++                                      {sx, sx * 1e-30f, sx * tiny, sx, 2 * sx});
++      EXPECT_EQ(angles[0], angles[1]);
++      EXPECT_EQ(angles[0], angles[2]);
++      EXPECT_NEAR(angles[0], std::atan2(double(sy), double(sx)), 5e-7);
++      EXPECT_NEAR(angles[3], std::atan2(2.0 * sy, double(sx)), 5e-7);
++      EXPECT_NEAR(angles[4], std::atan2(double(sy), 2.0 * sx), 5e-7);
++    }
++  }
++}
++
++TEST(RVVMath, Atan2HandlesSignedZerosAxesAndNonFiniteLanes)
++{
++  const float inf = std::numeric_limits<float>::infinity();
++  const float nan = std::numeric_limits<float>::quiet_NaN();
++  const std::array values{0.0f, -0.0f, 1.0f, -1.0f, inf, -inf, nan};
++  std::vector<float> y, x;
++  for (float a : values) {
++    for (float b : values) {
++      y.push_back(a);
++      x.push_back(b);
++    }
++  }
++  const auto angles = computeAtan2(y, x);
++  for (std::size_t i = 0; i < angles.size(); ++i) {
++    SCOPED_TRACE(i);
++    const float ref = std::atan2(y[i], x[i]);
++    if (std::isnan(ref)) {
++      EXPECT_TRUE(std::isnan(angles[i]));
++      continue;
++    }
++    // Equality alone cannot distinguish +0 from -0 on the positive x axis.
++    EXPECT_EQ(std::signbit(angles[i]), std::signbit(ref));
++    if (ref == 0.0f)
++      EXPECT_EQ(angles[i], 0.0f);
++    else
++      EXPECT_NEAR(angles[i], ref, 5e-7f);
++  }
++}
++
++TEST(RVVMath, Atan2MatchesReferenceAcrossVectorLengths)
++{
++  // Exercise both sides of the swap boundary and a partial final vector.
++  std::vector<float> y, x;
++  for (int i = -1024; i <= 1024; ++i) {
++    const float t = i / 1024.0f;
++    for (float s : {-1.0f, 1.0f}) {
++      y.push_back(t);
++      x.push_back(s);
++      y.push_back(s);
++      x.push_back(t);
++    }
++  }
++  y.push_back(std::nextafter(1.0f, 2.0f));
++  x.push_back(-1.0f);
++  const auto angles = computeAtan2(y, x);
++  for (std::size_t i = 0; i < angles.size(); ++i) {
++    // Absolute regression tolerance in radians for these binary32 inputs.
++    EXPECT_NEAR(angles[i], std::atan2(double(y[i]), double(x[i])), 5e-7)
++        << "y = " << y[i] << ", x = " << x[i];
++  }
++}
++
++} // namespace
++
++#endif // __RVV10__
+diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
+--- a/common/CMakeLists.txt
++++ b/common/CMakeLists.txt
+@@ -145,6 +145,7 @@
+   include/pcl/common/impl/generate.hpp
+   include/pcl/common/impl/projection_matrix.hpp
+   include/pcl/common/impl/accumulators.hpp
++  include/pcl/common/impl/rvv_math.hpp
+ )
+
+ set(impl_incs
+diff --git a/test/common/CMakeLists.txt b/test/common/CMakeLists.txt
+--- a/test/common/CMakeLists.txt
++++ b/test/common/CMakeLists.txt
+@@ -15,7 +15,9 @@
+ PCL_ADD_TEST(common_test_wrappers test_wrappers FILES test_wrappers.cpp LINK_WITH pcl_gtest pcl_common)
+ PCL_ADD_TEST(common_test_macros test_macros FILES test_macros.cpp LINK_WITH pcl_gtest pcl_common)
+ PCL_ADD_TEST(common_vector_average test_vector_average FILES test_vector_average.cpp LINK_WITH pcl_gtest pcl_common)
+-PCL_ADD_TEST(common_common test_common FILES test_common.cpp LINK_WITH pcl_gtest pcl_common)
++PCL_ADD_TEST(common_common test_common
++             FILES test_common.cpp test_rvv_math.cpp
++             LINK_WITH pcl_gtest pcl_common)
+ PCL_ADD_TEST(common_pointcloud test_pointcloud FILES test_pointcloud.cpp LINK_WITH pcl_gtest pcl_common)
+ PCL_ADD_TEST(common_parse test_parse FILES test_parse.cpp LINK_WITH pcl_gtest pcl_common)
+ PCL_ADD_TEST(common_geometry test_geometry FILES test_geometry.cpp LINK_WITH pcl_gtest pcl_common)
