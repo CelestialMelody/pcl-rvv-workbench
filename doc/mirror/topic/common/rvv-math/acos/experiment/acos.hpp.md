@@ -4,4 +4,4 @@
 - `Input.column` 在 acos 中使用第一列。在 acute 中依次提供 ax、ay、az、bx、by、bz。 `operation` 返回相应的数组核，数组核写回恰好 count 个角度。
 - `clamped_dot` 先做一次 float 乘法，再做两次 float FMA，随后取绝对值和 1 中较小值。它也是普通锐角基线与数值对照的公共步骤。
 
-[原文件](../../../../../../../topic/common/rvv-math/acos/include/acos.hpp) · [源码教程](../../../../../../topic/common/rvv-math/acos/tutorial.md) · [运行命令](../../../../../../../topic/common/rvv-math/acos/doc/run-command.md) · [文件索引](../README.md)
+[原文件](../../../../../../../topic/common/rvv-math/acos/experiment/acos.hpp) · [源码教程](../../../../../../topic/common/rvv-math/acos/tutorial.md) · [运行命令](../../../../../../../topic/common/rvv-math/acos/doc/run-command.md) · [文件索引](../README.md)

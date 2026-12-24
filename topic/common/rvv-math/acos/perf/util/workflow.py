@@ -32,7 +32,7 @@ def build_evidence(benchmark, args, run):
         obj = args.build_dir / mode / 'obj'
         for unit in units:
             write(evidence / f'{mode}-{unit}.d', (obj / f'{unit}.o.d').read_text())
-    paths = ('src/acos.cpp', 'include/acos.hpp', 'include/acos_coefficients.hpp',
+    paths = ('experiment/acos.cpp', 'experiment/acos.hpp', 'experiment/acos_coefficients.hpp',
              'perf/src/bench_math.cpp')
     sources = [f'topic/{TOPIC}/{path}' for path in paths] + ['util/lib/cpp/perf/timer.hpp']
     info['workbench_source_sha256'] = {
@@ -59,9 +59,24 @@ def reference_summary(rows, benchmark, methods):
 def check_outputs(benchmark, rows):
     if len({(row['iterations'], row['warmup']) for row in rows}) != 1:
         raise ValueError('expected one run with common iterations and warmup')
+    layouts = {row.get('layout') for row in rows}
+    if len(layouts) != 1:
+        raise ValueError('mixed benchmark layouts')
+    layout = layouts.pop()
+    if layout is not None and (benchmark != 'acute' or layout not in ('staggered', 'independent')):
+        raise ValueError('unexpected benchmark layout')
     inputs, outputs = {}, {}
     for row in rows:
         size, method = str(row['points']), row['method']
+        if layout is not None:
+            stride, offset = row.get('stride_floats'), row.get('output_offset')
+            if type(stride) is not int or type(offset) is not int or not 0 <= offset < 4096:
+                raise ValueError('invalid layout fields')
+            if layout == 'staggered':
+                if offset or not 0 <= stride - row['points'] < 1024 or stride % 1024 != 224:
+                    raise ValueError('invalid staggered column layout')
+            elif stride != 0:
+                raise ValueError('independent columns cannot have a fixed stride')
         inp, out, error = (row[k] for k in ('input_checksum', 'checksum', 'max_abs_rad'))
         if any(type(code) is not int or not 0 <= code < 2**64 for code in (inp, out)):
             raise ValueError(f'invalid checksum at {size}/{method}')
@@ -80,7 +95,10 @@ def check_outputs(benchmark, rows):
             values = [round_['speedup'][method] for round_ in group['rounds']]
             by_method[method] = [median, min(values), max(values)]
         measures[str(group['points'])] = by_method
-    return dict(output_checks=outputs, input_checksums=inputs, reference_ratios=measures)
+    checks = dict(output_checks=outputs, input_checksums=inputs, reference_ratios=measures)
+    if layout is not None:
+        checks['acute_layout'] = layout
+    return checks
 
 
 def summarize_file(benchmark, source):

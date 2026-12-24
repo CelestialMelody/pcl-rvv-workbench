@@ -10,9 +10,9 @@ PCL_HEADERS := $(PCL_SOURCE_ROOT)/common/include
 PCL_CONFIG := $(PCL_INSTALL_ROOT)/include/pcl-1.15
 GTEST_ROOT := $(DEPENDENCY_INSTALL_ROOT)/gtest
 
-MATH_SOURCE := $(TOPIC_DIR)/src/acos.cpp
-MATH_INCLUDES := $(TOPIC_DIR)/include
-MATH_FILES := $(TOPIC_DIR)/include/acos_coefficients.hpp
+MATH_SOURCE := $(TOPIC_DIR)/experiment/acos.cpp
+MATH_INCLUDES := $(TOPIC_DIR)/experiment
+MATH_FILES := $(MATH_INCLUDES)/acos.hpp $(MATH_INCLUDES)/acos_coefficients.hpp
 override BUILD_MODES := compiler-auto-vec rvv
 MATH_FLAGS := -fno-fast-math
 override MODE_FLAGS_compiler-auto-vec := -U__RVV10__ $(MATH_FLAGS)
@@ -28,14 +28,22 @@ $(error unknown BENCH '$(BENCH)'; available: $(BENCHMARKS))
 endif
 PROGRAM_NAME := test_rvv_math
 ifeq ($(PROGRAM_NAME),test_pcl_rvv_math)
+TOPIC_VERSION ?= pcl
 TOPIC_VERSION_OPTIONS := pcl
-TOPIC_VERSION_FILES := common/CMakeLists.txt common/include/pcl/common/impl/rvv_math.hpp \
-  test/common/CMakeLists.txt test/common/test_rvv_math.cpp
+TOPIC_VERSION_FILES := common/include/pcl/common/impl/rvv_math.hpp test/common/test_rvv_math.cpp
 include $(ROOT)/mk/topic-version.mk
 override BUILD_MODES := rvv
 
 ifneq ($(TOPIC_PATCH_VERSION),)
 PCL_MATH_SOURCE = $(PCL_OVERLAY_ROOT)
+# 上游没有这两个文件。只在两者都缺失时从本主题的固定前置补丁开始。
+ifeq ($(TOPIC_VERSION),v1)
+ifeq ($(wildcard $(addprefix $(PCL_SOURCE_ROOT)/,$(TOPIC_VERSION_FILES))),)
+PCL_PATCH_FILES := $(TOPIC_VERSION_FILES) common/CMakeLists.txt test/common/CMakeLists.txt
+PCL_BASE_PATCHES := $(TOPIC_DIR)/baseline/upstream.patch
+PCL_PATCHES := $(PCL_BASE_PATCHES) $(PCL_PATCHES)
+endif
+endif
 else
 PCL_MATH_SOURCE = $(PCL_SOURCE_ROOT)
 endif
@@ -51,7 +59,7 @@ TOPIC_RUNTIME_LIBRARY_PATH := $(GTEST_ROOT)/lib
 
 include $(ROOT)/mk/topic.mk
 
-TEST_FILTER ?= RVVMath.*
+TEST_FILTER ?= RVVMath.Acos*:RVVMath.AcuteAngle*
 .PHONY: verify
 verify: build check-qemu
 	$(call run_program,rvv,pcl-math,--gtest_color=no --gtest_fail_if_no_test_linked --gtest_fail_if_no_test_selected $(call sh_quote,--gtest_filter=$(TEST_FILTER)))
@@ -125,7 +133,7 @@ verify-pcl:
 	  PROGRAM_NAME=test_pcl_rvv_math RUN_ID=$(call sh_quote,$(RUN_ID)) verify
 
 TOPIC_HELP := '  make fit                 Show fitted acos coefficients (FIT_METHOD=all)' \
-  '  make verify-pcl          Run the PCL math tests (TOPIC_VERSION=v1 or pcl)' \
+  '  make verify-pcl          Check acos and acute angles (pcl by default, v1 to replay)' \
   '  make list-benches       List the math benchmark IDs' \
   '  make perf-build         Build both modes (BENCH=$(BENCH))' \
   '  make perf-check         Check arrays in QEMU (BENCH=acos or acute)' \

@@ -10,6 +10,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <random>
 #include <stdexcept>
 #include <string>
@@ -27,38 +28,74 @@ std::uint64_t hash_float(std::uint64_t hash, float value)
   return (hash ^ bits(value)) * 1099511628211ull;
 }
 
+#ifdef MATH_STAGGERED_COLUMNS
+constexpr bool staggered = true;
+static_assert(acute);
+#else
+constexpr bool staggered = false;
+#endif
+
+// 七列连续数组，列内没有填充。按 4 KiB 页内偏移错开 14 条 64 字节缓存行。
+// 这是 Jupiter 的可复测布局，不是调用方的对齐要求。
+constexpr std::size_t page_bytes = 4096;
+constexpr std::size_t page_floats = page_bytes / sizeof(float);
+constexpr std::size_t step_floats = 14 * 64 / sizeof(float);
+constexpr std::size_t column_stride(std::size_t n)
+{
+  return ((n + page_floats - 1 - step_floats) / page_floats) * page_floats + step_floats;
+}
+static_assert(column_stride(224) == 224 && column_stride(225) == 1248);
+
 class Fixture {
 public:
-  explicit Fixture(std::size_t count) : out_(count)
+  explicit Fixture(std::size_t count) : size_(count)
   {
+    std::array<float*, 6> columns{};
+    if constexpr (staggered) {
+      const auto stride = column_stride(count);
+      const auto elements = 6 * stride + count;
+      storage_.resize(elements + page_floats - 1);
+      void* start = storage_.data();
+      auto space = storage_.size() * sizeof(float);
+      if (!std::align(page_bytes, elements * sizeof(float), start, space))
+        throw std::logic_error("cannot align acute benchmark storage");
+      out_ = static_cast<float*>(start);
+      for (std::size_t j = 0; j < columns.size(); ++j)
+        columns[j] = out_ + (j + 1) * stride;
+    } else {
+      storage_.resize(count);
+      out_ = storage_.data();
+      for (std::size_t j = 0; j < (acute ? 6u : 1u); ++j) {
+        separate_[j].resize(count);
+        columns[j] = separate_[j].data();
+      }
+    }
+    for (std::size_t j = 0; j < columns.size(); ++j)
+      input_.column[j] = columns[j];
+
     std::mt19937 random(0x261126u);
     const auto uniform = [&] { return static_cast<float>(random() >> 8u) * 0x1p-24f; };
-    columns_[0].resize(count);
     if constexpr (!acute) {
-      std::generate(columns_[0].begin(), columns_[0].end(), uniform);
+      std::generate_n(columns[0], count, uniform);
       const auto anchors = std::array{0.0f, 1.0f, 0.999f, std::nextafter(1.0f, 0.0f), 0.5f, 0.25f};
-      std::copy_n(anchors.begin(), std::min(count, anchors.size()), columns_[0].begin());
+      std::copy_n(anchors.begin(), std::min(count, anchors.size()), columns[0]);
     } else {
-      for (auto& column : columns_)
-        column.resize(count);
       for (std::size_t i = 0; i < count; ++i) {
         for (std::size_t j : {0u, 3u}) {
           const double x = 2.0 * uniform() - 1, y = 2.0 * uniform() - 1, z = 2.0 * uniform() - 1;
           const double norm = std::sqrt(x*x + y*y + z*z);
           if (norm == 0)
             throw std::runtime_error("zero length benchmark direction");
-          columns_[j][i] = static_cast<float>(x/norm);
-          columns_[j+1][i] = static_cast<float>(y/norm);
-          columns_[j+2][i] = static_cast<float>(z/norm);
+          columns[j][i] = static_cast<float>(x/norm);
+          columns[j+1][i] = static_cast<float>(y/norm);
+          columns[j+2][i] = static_cast<float>(z/norm);
         }
       }
     }
-    for (std::size_t i = 0; i < columns_.size(); ++i)
-      input_.column[i] = columns_[i].data();
     x_.resize(count);
     ref_.resize(count);
     for (std::size_t i = 0; i < count; ++i) {
-      const auto& c = columns_;
+      const auto& c = input_.column;
       x_[i] = acute ? clamped_dot(c[0][i], c[1][i], c[2][i], c[3][i], c[4][i], c[5][i]) : c[0][i];
       ref_[i] = std::acos(static_cast<double>(x_[i]));
     }
@@ -66,7 +103,7 @@ public:
 
   void invoke(Operation run)
   {
-    run(input_, out_.data(), out_.size());
+    run(input_, out_, size_);
   }
 
   struct Check { double error; std::uint64_t output_hash; };
@@ -74,7 +111,7 @@ public:
   Check check(const Approximation& candidate) const
   {
     Check result{0.0, initial_hash};
-    for (std::size_t i = 0; i < out_.size(); ++i) {
+    for (std::size_t i = 0; i < size_; ++i) {
       const auto actual = out_[i];
       const auto error = std::abs(static_cast<double>(actual) - ref_[i]);
       const float fma = candidate.method == Method::compiler_auto_vec ?
@@ -94,16 +131,31 @@ public:
   std::uint64_t input_hash() const
   {
     std::uint64_t hash = initial_hash;
-    for (const auto& column : columns_)
-      for (float value : column)
-        hash = hash_float(hash, value);
+    for (std::size_t j = 0; j < (acute ? 6u : 1u); ++j)
+      for (std::size_t i = 0; i < size_; ++i)
+        hash = hash_float(hash, input_.column[j][i]);
     return hash;
   }
 
+  std::size_t stride() const
+  {
+    if constexpr (staggered)
+      return static_cast<std::size_t>(input_.column[0] - out_);
+    return 0;
+  }
+
+  std::size_t offset() const
+  {
+    return reinterpret_cast<std::uintptr_t>(out_) % page_bytes;
+  }
+
 private:
-  std::array<std::vector<float>, 6> columns_;
+  std::size_t size_;
+  std::array<std::vector<float>, 6> separate_;
+  std::vector<float> storage_;
+  float* out_;
   Input input_;
-  std::vector<float> out_, x_;
+  std::vector<float> x_;
   std::vector<double> ref_;
 };
 
@@ -150,7 +202,12 @@ void measure(const Approximation& candidate, std::size_t n, std::size_t iteratio
             << "\",\"points\":" << n << ",\"round\":" << round << ",\"iterations\":" << iterations
             << ",\"warmup\":" << warmup << ",\"total_ns\":" << elapsed
             << ",\"max_abs_rad\":" << error << ",\"input_checksum\":" << fixture.input_hash()
-            << ",\"checksum\":" << checksum << "}\n";
+            << ",\"checksum\":" << checksum;
+  if constexpr (acute)
+    std::cout << ",\"layout\":\"" << (staggered ? "staggered" : "independent")
+              << "\",\"stride_floats\":" << fixture.stride()
+              << ",\"output_offset\":" << fixture.offset();
+  std::cout << "}\n";
 }
 
 } // namespace
@@ -166,8 +223,16 @@ try {
   }
   if (argc == 2 && option == "--check") {
     const auto lanes = vector_lanes();
-    for (const auto n : {lanes-1, lanes, lanes+1, std::size_t{4099}}) {
+    std::vector<std::size_t> sizes{lanes-1, lanes, lanes+1, 4099};
+    if constexpr (acute)
+      sizes.insert(sizes.end(), {224, 225, 4096, 16384});
+    for (const auto n : sizes) {
       Fixture fixture(n);
+      if constexpr (staggered) {
+        if (fixture.offset() || fixture.stride() < n || fixture.stride() - n >= page_floats ||
+            fixture.stride() % page_floats != step_floats)
+          throw std::logic_error("invalid acute benchmark layout");
+      }
       for (const auto& candidate : approximations) {
         if (!compiled_for(candidate))
           continue;

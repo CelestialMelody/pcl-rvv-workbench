@@ -44,4 +44,4 @@ std::size_t vector_lanes();
 std::uint32_t bits(float x);
 
 } // namespace workbench::rvv_math
-// 文件说明见 doc/mirror/topic/common/rvv-math/acos/include/acos.hpp.md。
+// 文件说明见 doc/mirror/topic/common/rvv-math/acos/experiment/acos.hpp.md。

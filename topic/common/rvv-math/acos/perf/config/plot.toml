@@ -1,36 +1,59 @@
 # make plot TOPIC=common/rvv-math/acos 读取系列、纵轴和版式。
 # 文件说明见 doc/mirror/topic/common/rvv-math/acos/perf/config/plot.toml.md。
+[axes]
+acos = "Acos inputs per pass"
+acute = "3D vector pairs per pass"
+
+[detail]
+context = [
+    "{board} | CPU {cpu} | VLEN {vlen_bits} bits",
+    "{rounds} rounds | {iterations} timed passes | {warmup} warmup passes | {run_id}",
+]
+notes = ["Markers show medians. Whiskers span the observed range across rounds."]
+
+[detail.title]
+acos = "Acos array"
+acute = "3D acute-angle array"
+
 [style]
 marker_size = 2.8
 line_width = 1.05
 
 [series.compiler-auto-vec]
+label = "compiler-auto-vec"
 color = "#46576d"
 marker = "o"
 
 [series.rvv-powell-5]
+label = "rvv-powell-5"
 color = "#009e73"
 marker = "D"
 
 [series.rvv-powell-6]
+label = "rvv-powell-6"
 color = "#0072b2"
 marker = "s"
 
 [series.rvv-powell-8]
+label = "rvv-powell-8"
 color = "#a8418e"
 marker = "v"
 
 [series.rvv-angle-lp-6]
+label = "rvv-angle-lp-6"
 color = "#d55e00"
 marker = "^"
 
 [plot.baseline-latency]
+title = "{benchmark_title} — baseline latency"
 methods = ["compiler-auto-vec", "rvv-powell-6"]
 metric = "ns_per_point"
-y_label = "Time (ns / element)"
+time_unit = "ns"
+y_label = "Time ({unit} / element)"
 y_scale = "log10"
 
 [plot.baseline-speedup]
+title = "{benchmark_title} — baseline speedup"
 methods = ["rvv-powell-6"]
 metric = "speedup"
 y_label = "Paired speedup (std / RVV)"
@@ -38,6 +61,7 @@ y_scale = "linear"
 reference = 1
 
 [plot.powell-count]
+title = "{benchmark_title} — powell count"
 methods = ["rvv-powell-5", "rvv-powell-8"]
 metric = "reference_ratios"
 y_label = "Paired speedup (Powell-6 / method)"
@@ -45,8 +69,16 @@ y_scale = "linear"
 reference = 1
 
 [plot.same-count]
+title = "{benchmark_title} — same count"
 methods = ["rvv-angle-lp-6"]
 metric = "reference_ratios"
 y_label = "Paired speedup (Powell-6 / angle LP)"
 y_scale = "linear"
 reference = 1
+
+[archived_labels]
+compiler-auto-vec = "compiler-auto-vec"
+rvv-powell-5 = "rvv-deg4"
+rvv-powell-6 = "rvv-deg5"
+rvv-powell-8 = "rvv-deg7"
+rvv-angle-lp-6 = "rvv-angle-lp5"

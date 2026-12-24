@@ -121,7 +121,7 @@
 
 ## 同一个数怎样进入三维锐角
 
-- 取近似单位向量 `a=(0.5, sqrt(0.75), 0)` 与 `b=(1, 0, 0)`。`src/acos.cpp` 的锐角计时核 `run_rvv()` 先算 `ax*bx`，再用两次 FMA 依次并入 y、z 分量。在有限输入上，`vfmin` 对绝对点积和 1 取最小值。本例传给 `acos_rvv()` 的值为 `0.5f`。PCL 的普通 `getAngle3D()` 在点积前归一化两向量[^kernel]<sup>,</sup>[^acute-test]。
+- 取近似单位向量 `a=(0.5, sqrt(0.75), 0)` 与 `b=(1, 0, 0)`。`experiment/acos.cpp` 的锐角计时核 `run_rvv()` 先算 `ax*bx`，再用两次 FMA 依次并入 y、z 分量。在有限输入上，`vfmin` 对绝对点积和 1 取最小值。本例传给 `acos_rvv()` 的值为 `0.5f`。PCL 的普通 `getAngle3D()` 在点积前归一化两向量[^kernel]<sup>,</sup>[^acute-test]。
 - 贴近共线时，点积从 1 舍入成相邻 float32，acos 输出会出现约 `3.45e-4 rad` 的变化。独立几何对照用 $\operatorname{atan2}(\|a\times b\|,|a\cdot b|)$ 直接从两向量求角。这样把点积量化与多项式误差分开检查。
 - 下游夹具固定权重 `0.5`、欧氏点距 `0.125`，加权距离化为 $0.5\theta+0.0625$。只有 `distance < threshold` 才计为内点，等于阈值时也在外。固定这两项后，距离变化可追溯到角度。同一个点靠近阈值时，角度差就可能改变计数[^plane]。[实测数值与八系数反例](report.md#34-点积误差如何影响下游)
 - 计时任务 `BENCH=acute` 覆盖六列坐标加载、点积、截断和角度写回。
@@ -183,8 +183,8 @@ return detail::acosRVVFromOneMinusDot(bounded_u, vl);
 [^legacy]: [PCL 八常数模型和锐角计算](../../../../reference/rvv/math/getAcuteAngle3DRVV.zh.md)
 [^reference]: [多项式拟合与误差度量](../../../../reference/rvv/math/remez-coeffs.zh.md)
 [^fit]: [工作台拟合求解器](../../../../../topic/common/rvv-math/acos/fit/fit_acos.py)
-[^coefficients]: [编入工作台的 float32 字面量](../../../../../topic/common/rvv-math/acos/include/acos_coefficients.hpp)
-[^kernel]: [标量与 RVV 数组核](../../../../../topic/common/rvv-math/acos/src/acos.cpp)
+[^coefficients]: [编入工作台的 float32 字面量](../../../../../topic/common/rvv-math/acos/experiment/acos_coefficients.hpp)
+[^kernel]: [标量与 RVV 数组核](../../../../../topic/common/rvv-math/acos/experiment/acos.cpp)
 [^accuracy]: [误差门槛和端点测试](../../../../../topic/common/rvv-math/acos/test/src/case/test_acos_accuracy.cpp)
 [^acute-test]: [单位向量、独立几何和目标 PCL 对照](../../../../../topic/common/rvv-math/acos/test/src/case/test_acute_angle.cpp)
 [^rvv-minmax]: [RISC-V 向量浮点最小值与最大值](https://docs.riscv.org/reference/isa/v20240411/unpriv/v-st-ext.html) · [单个 NaN 操作数的取值规则](https://docs.riscv.org/reference/isa/v20240411/unpriv/f-st-ext.html)

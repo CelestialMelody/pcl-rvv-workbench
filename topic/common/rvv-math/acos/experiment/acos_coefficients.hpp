@@ -38,4 +38,4 @@ inline constexpr std::array nelder_mead_8{
 };
 
 } // namespace workbench::rvv_math::coefficients
-// 文件说明见 doc/mirror/topic/common/rvv-math/acos/include/acos_coefficients.hpp.md。
+// 文件说明见 doc/mirror/topic/common/rvv-math/acos/experiment/acos_coefficients.hpp.md。

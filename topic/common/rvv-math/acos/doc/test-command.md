@@ -5,12 +5,15 @@
 
 ## 原生锐角回归
 
-- 两条命令各在 RVV 模式运行一项测试。第一条使用补丁生成的 `test/common/test_rvv_math.cpp`，第二条使用当前 PCL 的原生测试源。
+- 两条命令各在 RVV 模式运行一项测试。第一条在[适用基线](../patch/README.md#重放起点)上重放实现和测试增量，第二条直接读取当前 PCL。
 - `AcuteAnglePreservesNonFiniteDots` 同时检查双向量和共享标量方向两种锐角重载。
 - 点积为 NaN 或正负无穷时应得到 NaN，相邻的平行和反向单位向量都应得到零。
 
 ```bash
 make verify-pcl TOPIC=common/rvv-math/acos TOPIC_VERSION=v1 TEST_FILTER=RVVMath.AcuteAnglePreservesNonFiniteDots
+```
+
+```bash
 make verify-pcl TOPIC=common/rvv-math/acos TOPIC_VERSION=pcl TEST_FILTER=RVVMath.AcuteAnglePreservesNonFiniteDots
 ```
 

@@ -6,6 +6,16 @@ TOPIC_REQUIRED_FILES := $(MATH_FILES)
 TOPIC_LDLIBS := -lm
 override MODE_FLAGS_compiler-auto-vec += -DMATH_BENCH_ACUTE=$(if $(filter acute,$(BENCH)),1,0)
 override MODE_FLAGS_rvv += -DMATH_BENCH_ACUTE=$(if $(filter acute,$(BENCH)),1,0)
+# 只改变锐角基准的分列存储。普通与 RVV 使用相同布局，不改变数学核。
+ifeq ($(BENCH),acute)
+ACUTE_LAYOUT ?= staggered
+ifeq ($(ACUTE_LAYOUT),staggered)
+override MODE_FLAGS_compiler-auto-vec += -DMATH_STAGGERED_COLUMNS
+override MODE_FLAGS_rvv += -DMATH_STAGGERED_COLUMNS
+else ifneq ($(ACUTE_LAYOUT),independent)
+$(error ACUTE_LAYOUT must be staggered or independent)
+endif
+endif
 TOPIC_BUILD_ROOT := $(TOPIC_BUILD_ROOT)/perf/$(BENCH)
 TOPIC_LOG_ROOT := $(or $(MATH_BOARD_BUILD_LOG),$(TOPIC_LOG_ROOT)/perf/$(BENCH))
 include $(ROOT)/mk/topic.mk

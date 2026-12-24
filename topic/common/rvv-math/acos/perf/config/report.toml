@@ -1,0 +1,37 @@
+# 由 perf/util/presentation.py 在采集与离线重印时读取。
+# 说明见 doc/mirror/topic/common/rvv-math/acos/perf/config/report.toml.md。
+notes = [
+    "One timed pass reads float32 columns and writes one float32 angle per element.",
+    "Acos reads one column. Acute reads six and includes FMA dot, absolute value and clamp.",
+    "Input generation, checks, method selection and warmup are outside the timed interval.",
+    "Ratios are paired by size and round. Intervals span the observed rounds.",
+]
+
+[title]
+acos = "Acos array"
+acute = "3D acute-angle array"
+
+[summary]
+title = "Medians and observed ranges"
+columns = ["elements", "method", "ns/element", "time min..max", "auto/method", "ref/method [range]", "max rad"]
+
+[detail]
+title = "Paired rounds"
+columns = ["elements", "round", "method", "ns/element", "auto/method"]
+
+[methods]
+compiler-auto-vec = "compiler-auto-vec"
+rvv-powell-5 = "rvv-powell-5"
+rvv-powell-6 = "rvv-powell-6"
+rvv-powell-8 = "rvv-powell-8"
+rvv-angle-lp-6 = "rvv-angle-lp-6"
+rvv-nelder-mead-8 = "rvv-nelder-mead-8"
+rvv-deg5 = "rvv-deg5"
+rvv-lp5-historical = "rvv-lp5-historical"
+rvv-refit5 = "rvv-refit5"
+rvv-lp5 = "rvv-lp5"
+rvv-remez1-5 = "rvv-remez1-5"
+rvv-angle-lp5 = "rvv-angle-lp5"
+rvv-deg4 = "rvv-deg4"
+rvv-deg7 = "rvv-deg7"
+rvv-pcl8 = "rvv-pcl8"

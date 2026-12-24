@@ -1,28 +1,10 @@
 diff --git a/common/include/pcl/common/impl/rvv_math.hpp b/common/include/pcl/common/impl/rvv_math.hpp
-new file mode 100644
-index 000000000..4813c7f43
---- /dev/null
+--- a/common/include/pcl/common/impl/rvv_math.hpp
 +++ b/common/include/pcl/common/impl/rvv_math.hpp
-@@ -0,0 +1,113 @@
-+/*
-+ * SPDX-License-Identifier: BSD-3-Clause
-+ *
-+ *  Point Cloud Library (PCL) - www.pointclouds.org
-+ *  Copyright (c) 2026-, Open Perception Inc.
-+ *  All rights reserved
-+ */
-+
-+#pragma once
-+
-+#if defined(__RVV10__)
-+
-+#include <cstddef>
-+#include <limits>
-+#include <riscv_vector.h>
-+
-+namespace pcl {
-+
-+namespace detail {
+@@ -77,6 +77,23 @@
+ }
+
+ namespace detail {
 +
 +inline vfloat32m2_t
 +acosRVVFromOneMinusDot(vfloat32m2_t u, std::size_t vl)
@@ -40,9 +22,13 @@ index 000000000..4813c7f43
 +  q = __riscv_vfmacc_vv_f32m2(broadcast(0x1.6a096p+0f), u, q, vl);
 +  return __riscv_vfmul_vv_f32m2(__riscv_vfsqrt_v_f32m2(u, vl), q, vl);
 +}
-+
-+} // namespace detail
-+
+
+ } // namespace detail
+
+@@ -193,6 +210,77 @@
+   return result;
+ }
+
 +/** \brief Approximate acos in radians for finite float inputs in [0, 1].
 + * \param[in] x vector of inputs
 + * \param[in] vl active vector length
@@ -114,6 +100,6 @@ index 000000000..4813c7f43
 +  return detail::acosRVVFromOneMinusDot(bounded_u, vl);
 +}
 +
-+} // namespace pcl
-+
-+#endif // __RVV10__
+ } // namespace pcl
+
+ #endif // __RVV10__

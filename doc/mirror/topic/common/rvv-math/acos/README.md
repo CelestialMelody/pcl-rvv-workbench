@@ -5,9 +5,9 @@
 ## 构建与模型
 
 - [`Makefile`](Makefile.md) · 数学主题 Make 入口
-- [`include/acos.hpp`](include/acos.hpp.md) · 角度核的数组接口与方法名
-- [`include/acos_coefficients.hpp`](include/acos_coefficients.hpp.md) · 编译使用的 float32 系数
-- [`src/acos.cpp`](src/acos.cpp.md) · 标量与 RVV 角度数组核
+- [`experiment/acos.hpp`](experiment/acos.hpp.md) · 角度核的数组接口与方法名
+- [`experiment/acos_coefficients.hpp`](experiment/acos_coefficients.hpp.md) · 编译使用的 float32 系数
+- [`experiment/acos.cpp`](experiment/acos.cpp.md) · 标量与 RVV 角度数组核
 
 ## 本地拟合
 
