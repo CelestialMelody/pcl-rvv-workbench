@@ -1,0 +1,67 @@
+diff --git a/sample_consensus/include/pcl/sample_consensus/sac_model_circle.h b/sample_consensus/include/pcl/sample_consensus/sac_model_circle.h
+index 23a707d37..1b75c8e3a 100644
+--- a/sample_consensus/include/pcl/sample_consensus/sac_model_circle.h
++++ b/sample_consensus/include/pcl/sample_consensus/sac_model_circle.h
+@@ -46,8 +46,12 @@
+ #ifdef __AVX__
+ #include <immintrin.h> // for __m256
+ #endif // ifdef __AVX__
+
++#ifdef __RVV10__
++#include <riscv_vector.h>
++#endif // ifdef __RVV10__
++
+ #include <pcl/sample_consensus/sac_model.h>
+ #include <pcl/sample_consensus/model_types.h>
+
+ namespace pcl
+@@ -219,8 +223,17 @@ namespace pcl
+         */
+       bool
+       isSampleGood(const Indices &samples) const override;
+
++      inline void
++      getDistancesToModelStandard (const Eigen::VectorXf &model_coefficients,
++                                   std::vector<double> &distances) const;
++
++      inline void
++      selectWithinDistanceStandard (const Eigen::VectorXf &model_coefficients,
++                                    const float sqr_inner_radius, const float sqr_outer_radius,
++                                    Indices &inliers);
++
+       /** This implementation uses no SIMD instructions. It is not intended for normal use.
+         * See countWithinDistance which automatically uses the fastest implementation.
+         */
+       std::size_t
+@@ -289,8 +302,31 @@ namespace pcl
+
+ #ifdef __SSE__
+       inline __m128 sqr_dist4 (const std::size_t i, const __m128 a_vec, const __m128 b_vec) const;
+ #endif
++#ifdef __RVV10__
++      inline void
++      getDistancesToModelRVV (const Eigen::VectorXf &model_coefficients,
++                              std::vector<double> &distances) const;
++
++      inline void
++      selectWithinDistanceRVV (const Eigen::VectorXf &model_coefficients,
++                               const float sqr_inner_radius, const float sqr_outer_radius,
++                               Indices &inliers);
++
++      template <bool Count>
++      inline vfloat32m2_t
++      sqr_distRVV_f32m2 (const vuint32m2_t &ids,
++                         const Eigen::VectorXf &model_coefficients,
++                         std::size_t vl) const;
++
++      inline vfloat64m4_t
++      circleResidualRVV (const vfloat32m2_t &squared, float radius, std::size_t vl) const;
++
++      std::size_t
++      countWithinDistanceRVV (const Eigen::VectorXf &model_coefficients,
++                              const double threshold, std::size_t i = 0) const;
++#endif // ifdef __RVV10__
+   };
+ }
+
+ #ifdef PCL_NO_PRECOMPILE

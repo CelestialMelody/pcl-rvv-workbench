@@ -1,0 +1,232 @@
+diff --git a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_circle.hpp b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_circle.hpp
+index 2842fb7c4..48352e251 100644
+--- a/sample_consensus/include/pcl/sample_consensus/impl/sac_model_circle.hpp
++++ b/sample_consensus/include/pcl/sample_consensus/impl/sac_model_circle.hpp
+@@ -44,6 +44,9 @@
+ #include <unsupported/Eigen/NonLinearOptimization> // for LevenbergMarquardt
+ #include <pcl/sample_consensus/sac_model_circle.h>
+ #include <pcl/common/concatenate.h>
++#ifdef __RVV10__
++#include <pcl/rvv_point_traits.h>
++#endif
+
+ //////////////////////////////////////////////////////////////////////////
+ template <typename PointT> bool
+@@ -135,6 +138,49 @@ template <typename PointT> inline __m128 pcl::SampleConsensusModelCircle2D<Point
+ }
+ #endif // ifdef __SSE__
+
++#ifdef __RVV10__
++template <typename PointT>
++template <bool Count>
++inline vfloat32m2_t
++pcl::SampleConsensusModelCircle2D<PointT>::sqr_distRVV_f32m2 (
++    const vuint32m2_t &ids, const Eigen::VectorXf &model_coefficients,
++    const std::size_t vl) const
++{
++  using M = pcl::rvv::XYZMembers<PointT>;
++  const auto offsets = pcl::rvv::byte_offsets_u32m2<PointT> (ids, vl);
++  const auto* base = reinterpret_cast<const std::uint8_t*> (input_->data ());
++  vfloat32m2_t x, y;
++  if constexpr (Count && M::offsets[1] == M::offsets[0] + sizeof (float))
++  {
++    const auto xy = __riscv_vluxseg2ei32_v_f32m2x2 (
++        reinterpret_cast<const float*> (base + M::offsets[0]), offsets, vl);
++    x = __riscv_vget_v_f32m2x2_f32m2 (xy, 0);
++    y = __riscv_vget_v_f32m2x2_f32m2 (xy, 1);
++  }
++  else
++  {
++    x = __riscv_vluxei32_v_f32m2 (
++        reinterpret_cast<const float*> (base + M::offsets[0]), offsets, vl);
++    y = __riscv_vluxei32_v_f32m2 (
++        reinterpret_cast<const float*> (base + M::offsets[1]), offsets, vl);
++  }
++  const auto dx = __riscv_vfsub_vf_f32m2 (x, model_coefficients[0], vl);
++  const auto dy = __riscv_vfsub_vf_f32m2 (y, model_coefficients[1], vl);
++  // Use one rounding order for all three queries.
++  return __riscv_vfmacc_vv_f32m2 (__riscv_vfmul_vv_f32m2 (dy, dy, vl), dx, dx, vl);
++}
++
++template <typename PointT>
++inline vfloat64m4_t
++pcl::SampleConsensusModelCircle2D<PointT>::circleResidualRVV (
++    const vfloat32m2_t &squared, const float radius, const std::size_t vl) const
++{
++  const auto delta = __riscv_vfsub_vf_f32m2 (
++      __riscv_vfsqrt_v_f32m2 (squared, vl), radius, vl);
++  return __riscv_vfwcvt_f_f_v_f64m4 (__riscv_vfabs_v_f32m2 (delta, vl), vl);
++}
++#endif // ifdef __RVV10__
++
+ #undef AT
+
+ //////////////////////////////////////////////////////////////////////////
+@@ -149,6 +195,23 @@ pcl::SampleConsensusModelCircle2D<PointT>::getDistancesToModel (const Eigen::Vec
+   }
+   distances.resize (indices_->size ());
+
++#ifdef __RVV10__
++  if constexpr (pcl::rvv::XYZMembers<PointT>::alignedF32 &&
++                std::is_same_v<pcl::index_t, std::int32_t>)
++  {
++    if (pcl::rvv::offsetsFitU32<PointT> (input_->size ()))
++      return getDistancesToModelRVV (model_coefficients, distances);
++  }
++#endif
++  getDistancesToModelStandard (model_coefficients, distances);
++}
++
++//////////////////////////////////////////////////////////////////////////
++template <typename PointT> inline void
++pcl::SampleConsensusModelCircle2D<PointT>::getDistancesToModelStandard (
++    const Eigen::VectorXf &model_coefficients,
++    std::vector<double> &distances) const
++{
+   // Iterate through the 3d points and calculate the distances from them to the circle
+   for (std::size_t i = 0; i < indices_->size (); ++i)
+     // Calculate the distance from the point to the circle as the difference between
+@@ -162,6 +225,26 @@ pcl::SampleConsensusModelCircle2D<PointT>::getDistancesToModel (const Eigen::Vec
+                                     ) - model_coefficients[2]);
+ }
+
++//////////////////////////////////////////////////////////////////////////
++#ifdef __RVV10__
++template <typename PointT> inline void
++pcl::SampleConsensusModelCircle2D<PointT>::getDistancesToModelRVV (
++    const Eigen::VectorXf &model_coefficients,
++    std::vector<double> &distances) const
++{
++  for (std::size_t i = 0; i < indices_->size ();)
++  {
++    const auto vl = __riscv_vsetvl_e32m2 (indices_->size () - i);
++    const auto ids = __riscv_vle32_v_u32m2 (
++        reinterpret_cast<const std::uint32_t*> (indices_->data () + i), vl);
++    const auto squared = sqr_distRVV_f32m2<false> (ids, model_coefficients, vl);
++    __riscv_vse64_v_f64m4 (distances.data () + i,
++        circleResidualRVV (squared, model_coefficients[2], vl), vl);
++    i += vl;
++  }
++}
++#endif // ifdef __RVV10__
++
+ //////////////////////////////////////////////////////////////////////////
+ template <typename PointT> void
+ pcl::SampleConsensusModelCircle2D<PointT>::selectWithinDistance (
+@@ -181,6 +264,24 @@ pcl::SampleConsensusModelCircle2D<PointT>::selectWithinDistance (
+
+   const float sqr_inner_radius = (model_coefficients[2] <= threshold ? 0.0f : (model_coefficients[2] - threshold) * (model_coefficients[2] - threshold));
+   const float sqr_outer_radius = (model_coefficients[2] + threshold) * (model_coefficients[2] + threshold);
++#ifdef __RVV10__
++  if constexpr (pcl::rvv::XYZMembers<PointT>::alignedF32 &&
++                std::is_same_v<pcl::index_t, std::int32_t>)
++  {
++    if (pcl::rvv::offsetsFitU32<PointT> (input_->size ()))
++      return selectWithinDistanceRVV (model_coefficients, sqr_inner_radius, sqr_outer_radius, inliers);
++  }
++#endif
++  selectWithinDistanceStandard (model_coefficients, sqr_inner_radius, sqr_outer_radius, inliers);
++}
++
++//////////////////////////////////////////////////////////////////////////
++template <typename PointT> inline void
++pcl::SampleConsensusModelCircle2D<PointT>::selectWithinDistanceStandard (
++    const Eigen::VectorXf &model_coefficients,
++    const float sqr_inner_radius, const float sqr_outer_radius,
++    Indices &inliers)
++{
+   // Iterate through the 3d points and calculate the distances from them to the circle
+   for (std::size_t i = 0; i < indices_->size (); ++i)
+   {
+@@ -200,6 +301,44 @@ pcl::SampleConsensusModelCircle2D<PointT>::selectWithinDistance (
+   }
+ }
+
++//////////////////////////////////////////////////////////////////////////
++#ifdef __RVV10__
++template <typename PointT> inline void
++pcl::SampleConsensusModelCircle2D<PointT>::selectWithinDistanceRVV (
++    const Eigen::VectorXf &model_coefficients,
++    const float sqr_inner_radius, const float sqr_outer_radius,
++    Indices &inliers)
++{
++  inliers.resize (indices_->size ());
++  error_sqr_dists_.resize (indices_->size ());
++  std::size_t written = 0;
++  for (std::size_t i = 0; i < indices_->size ();)
++  {
++    const auto vl = __riscv_vsetvl_e32m2 (indices_->size () - i);
++    const auto ids = __riscv_vle32_v_u32m2 (
++        reinterpret_cast<const std::uint32_t*> (indices_->data () + i), vl);
++    const auto squared = sqr_distRVV_f32m2<false> (ids, model_coefficients, vl);
++    const auto hit = __riscv_vmand_mm_b16 (
++        __riscv_vmfge_vf_f32m2_b16 (squared, sqr_inner_radius, vl),
++        __riscv_vmfle_vf_f32m2_b16 (squared, sqr_outer_radius, vl), vl);
++    const auto n = __riscv_vcpop_m_b16 (hit, vl);
++    if (n)
++    {
++      const auto kept = __riscv_vcompress_vm_u32m2 (ids, hit, vl);
++      __riscv_vse32_v_u32m2 (
++          reinterpret_cast<std::uint32_t*> (inliers.data () + written), kept, n);
++      const auto values = __riscv_vcompress_vm_f32m2 (squared, hit, vl);
++      __riscv_vse64_v_f64m4 (error_sqr_dists_.data () + written,
++          circleResidualRVV (values, model_coefficients[2], n), n);
++      written += n;
++    }
++    i += vl;
++  }
++  inliers.resize (written);
++  error_sqr_dists_.resize (written);
++}
++#endif // ifdef __RVV10__
++
+ //////////////////////////////////////////////////////////////////////////
+ template <typename PointT> std::size_t
+ pcl::SampleConsensusModelCircle2D<PointT>::countWithinDistance (
+@@ -213,6 +352,14 @@ pcl::SampleConsensusModelCircle2D<PointT>::countWithinDistance (
+   return countWithinDistanceAVX (model_coefficients, threshold);
+ #elif defined (__SSE__) && defined (__SSE2__) && defined (__SSE4_1__)
+   return countWithinDistanceSSE (model_coefficients, threshold);
++#elif defined (__RVV10__)
++  if constexpr (pcl::rvv::XYZMembers<PointT>::alignedF32 &&
++                std::is_same_v<pcl::index_t, std::int32_t>)
++  {
++    if (pcl::rvv::offsetsFitU32<PointT> (input_->size ()))
++      return countWithinDistanceRVV (model_coefficients, threshold);
++  }
++  return countWithinDistanceStandard (model_coefficients, threshold);
+ #else
+   return countWithinDistanceStandard (model_coefficients, threshold);
+ #endif
+@@ -319,6 +466,31 @@ pcl::SampleConsensusModelCircle2D<PointT>::countWithinDistanceAVX (
+ }
+ #endif
+
++#ifdef __RVV10__
++template <typename PointT> std::size_t
++pcl::SampleConsensusModelCircle2D<PointT>::countWithinDistanceRVV (
++    const Eigen::VectorXf &model_coefficients, const double threshold, std::size_t i) const
++{
++  std::size_t nr_p = 0;
++  const float sqr_inner_radius = (model_coefficients[2] <= threshold ? 0.0f : (model_coefficients[2] - threshold) * (model_coefficients[2] - threshold));
++  const float sqr_outer_radius = (model_coefficients[2] + threshold) * (model_coefficients[2] + threshold);
++  for (; i < indices_->size ();)
++  {
++    const auto vl = __riscv_vsetvl_e32m2 (indices_->size () - i);
++    const auto ids = __riscv_vle32_v_u32m2 (
++        reinterpret_cast<const std::uint32_t*> (indices_->data () + i), vl);
++    const auto squared = sqr_distRVV_f32m2<true> (ids, model_coefficients, vl);
++    const auto hit = __riscv_vmand_mm_b16 (
++        __riscv_vmfge_vf_f32m2_b16 (squared, sqr_inner_radius, vl),
++        __riscv_vmfle_vf_f32m2_b16 (squared, sqr_outer_radius, vl), vl);
++    const auto n = __riscv_vcpop_m_b16 (hit, vl);
++    nr_p += n;
++    i += vl;
++  }
++  return (nr_p);
++}
++#endif // ifdef __RVV10__
++
+ //////////////////////////////////////////////////////////////////////////
+ template <typename PointT> void
+ pcl::SampleConsensusModelCircle2D<PointT>::optimizeModelCoefficients (

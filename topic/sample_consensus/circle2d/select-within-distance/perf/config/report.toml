@@ -1,0 +1,38 @@
+# 由 perf/util/presentation.py 在采集和重印时读取。见 doc/mirror/topic/sample_consensus/circle2d/select-within-distance/perf/config/report.toml.md
+title = "Circle2D inlier selection"
+notes = [
+    "The call writes ordered point indices and absolute radial residuals.",
+    "PointXYZ, center (2, -1), radius 1, threshold 0.25. The suffix gives the target hit percentage.",
+    "Calls reuse the model and capacity. Input preparation, checks and warmup are outside timing.",
+    "Time is the median per call. Speedup is the median of same-round C++ / candidate. Bounds are extrema.",
+]
+
+[context]
+board = "Board"
+cpu = "CPU / VLEN"
+input = "Sampling plan"
+compiler = "Compiler"
+flags = "Flags"
+warmup = "Warmup calls"
+
+[methods]
+compiler-auto-vec = "Generic C++"
+fields = "XY fields"
+segment = "XY segment"
+source = "PCL source"
+
+[summary]
+title = "Per-call results"
+columns = ["Indices", "Hits", "Calls", "Rounds", "Method", "µs/call", "Speedup", "Min..max"]
+
+[detail]
+title = "Same-round comparison"
+columns = ["Indices", "Round", "Method", "µs/call", "Speedup"]
+
+[scale]
+title = "Three-method comparison"
+columns = ["Input", "Indices", "Calls", "Method", "ns/index", "µs/call", "Speedup", "Min", "Max"]
+
+[direct]
+title = "Paired load diagnostic"
+columns = ["Input", "Indices", "Fields/segment", "Min", "Max"]

@@ -1,0 +1,48 @@
+# 由 perf/util/presentation.py 在重绘时读取。见 doc/mirror/topic/sample_consensus/circle2d/count-within-distance/perf/config/plot.toml.md
+[style]
+marker_size = 4.5
+line_width = 1.15
+tick_font_size = 7.5
+
+[series.compiler-auto-vec]
+label = "Generic C++"
+color = "#495467"
+marker = "o"
+
+[series.fields]
+label = "XY fields"
+color = "#0066AA"
+marker = "s"
+
+[series.segment]
+label = "XY segment"
+color = "#BB4B12"
+marker = "^"
+
+[series.source]
+label = "PCL source"
+color = "#08766C"
+marker = "D"
+
+[axes]
+x_label = "Indices per call"
+x_scale = "log2"
+latency_label = "Time per call ({unit})"
+time_unit = "us"
+latency_scale = "log10"
+speedup_label = "Speedup (C++ / candidate)"
+speedup_scale = "linear"
+
+[detail]
+title = "Circle2D inlier count | {benchmark}"
+context = ["{board} | {vlen_bits} bits | {run_id}", "{rounds} paired rounds | {warmup} warmup calls"]
+notes = ["Medians and observed ranges. Values above 1 on the speedup axis favor the candidate."]
+
+[comparison]
+left = "a   Ascending indices"
+right = "b   Shuffled indices"
+cost = "Time per index (ns)"
+cost_scale = "log2"
+title = "Circle2D count | {rate}% cloud"
+context = ["{board} | glibc {glibc} | {rounds} paired rounds", "{run_id}"]
+notes = ["Medians and observed ranges. Each order uses its own generic C++ baseline."]

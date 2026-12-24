@@ -1,0 +1,36 @@
+==============================================================================
+ Circle2D inlier selection
+==============================================================================
+
+Context
+  Board          Jupiter CPU 4
+  CPU / VLEN     4 / 256 bits
+  Sampling plan  main-shuffle-10
+  Compiler       GCC 16.1.1
+  Flags          -O3 -fPIC -fno-strict-aliasing -std=c++17 -march=rv64gcv_zvl256b -mabi=lp64d -mrvv-vector-bits=zvl -DEIGEN_RISCV64_USE_RVV10 -DEIGEN_RISCV64_DEFAULT_LMUL=2 -DPCL_NO_PRECOMPILE
+  Warmup calls   3
+
+Per-call results
+  Indices | Hits | Calls | Rounds | Method      |      µs/call | Speedup |       Min..max
+  --------+------+-------+--------+-------------+--------------+---------+---------------
+       64 |    6 |  1024 |      6 | Generic C++ |     1.956582 |  1.0000 | 1.0000..1.0000
+       64 |    6 |  1024 |      6 | XY fields   |     0.756822 |  2.5858 | 2.5799..2.6609
+       64 |    6 |  1024 |      6 | XY segment  |     0.778510 |  2.5157 | 1.9170..2.5855
+     1024 |  102 |    64 |      6 | Generic C++ |    29.714141 |  1.0000 | 1.0000..1.0000
+     1024 |  102 |    64 |      6 | XY fields   |     8.862719 |  3.3529 | 2.1772..3.5794
+     1024 |  102 |    64 |      6 | XY segment  |     9.100016 |  3.2633 | 3.1306..3.4221
+    16384 | 1638 |     4 |      6 | Generic C++ |   961.269375 |  1.0000 | 1.0000..1.0000
+    16384 | 1638 |     4 |      6 | XY fields   |   539.124750 |  1.8177 | 1.7148..2.0425
+    16384 | 1638 |     4 |      6 | XY segment  |   536.030875 |  1.7766 | 1.6255..1.9916
+    65536 | 6553 |     4 |      6 | Generic C++ | 11764.822000 |  1.0000 | 1.0000..1.0000
+    65536 | 6553 |     4 |      6 | XY fields   |  9942.227125 |  1.1866 | 1.1719..1.2098
+    65536 | 6553 |     4 |      6 | XY segment  |  9923.820500 |  1.1858 | 1.1690..1.2214
+
+Note
+  • The call writes ordered point indices and absolute radial residuals.
+  • PointXYZ, center (2, -1), radius 1, threshold 0.25. The suffix gives the
+    target hit percentage.
+  • Calls reuse the model and capacity. Input preparation, checks and warmup
+    are outside timing.
+  • Time is the median per call. Speedup is the median of same-round C++ /
+    candidate. Bounds are extrema.
