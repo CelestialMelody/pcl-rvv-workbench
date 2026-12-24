@@ -1,0 +1,21 @@
+--- a/recognition/src/dotmod.cpp
++++ b/recognition/src/dotmod.cpp
+@@ -68,11 +68,11 @@
+     std::size_t col_index = 0;
+     while (col_index < window_width) {
+-      const std::size_t vl = __riscv_vsetvl_e8m8(window_width - col_index);
+-      const vuint8m8_t image_values = __riscv_vle8_v_u8m8(image_row + col_index, vl);
+-      const vuint8m8_t template_values =
+-          __riscv_vle8_v_u8m8(template_row + col_index, vl);
+-      const vuint8m8_t hits = __riscv_vand_vv_u8m8(image_values, template_values, vl);
+-      const vbool1_t hit_mask = __riscv_vmsne_vx_u8m8_b1(hits, 0, vl);
+-      score += __riscv_vcpop_m_b1(hit_mask, vl);
++      const std::size_t vl = __riscv_vsetvl_e8m4(window_width - col_index);
++      const vuint8m4_t image_values = __riscv_vle8_v_u8m4(image_row + col_index, vl);
++      const vuint8m4_t template_values =
++          __riscv_vle8_v_u8m4(template_row + col_index, vl);
++      const vuint8m4_t hits = __riscv_vand_vv_u8m4(image_values, template_values, vl);
++      const vbool2_t hit_mask = __riscv_vmsne_vx_u8m4_b2(hits, 0, vl);
++      score += __riscv_vcpop_m_b2(hit_mask, vl);
+       col_index += vl;
+     }

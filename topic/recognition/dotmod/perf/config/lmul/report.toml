@@ -1,0 +1,11 @@
+title = "DOTMOD direct scoring by register group"
+notes = ["Median of ordinary C++ time divided by each method in the same round.",
+         "Last three columns show direct m8 / m1 and its observed range."]
+
+[summary]
+title = "Clear output and detect templates"
+columns = ["image", "window", "detections", "auto/m1", "auto/m2", "auto/m4", "auto/m8", "m8/m1", "min", "max"]
+
+[detail]
+title = "Total nanoseconds per timing"
+columns = ["W×H×w×h","round","auto","m1","m2","m4","m8"]

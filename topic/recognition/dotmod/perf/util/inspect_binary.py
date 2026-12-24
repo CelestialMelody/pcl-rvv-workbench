@@ -70,6 +70,10 @@ def inspect(args):
         for opcode in (r'vle8\.v', r'vand\.vv', r'vmsne\.v[ix]', r'vcpop\.m'):
             if not re.search(rf'\b{opcode}\s', hot):
                 raise ValueError(f'RVV scoring is missing instruction pattern {opcode}')
+        before = hot.split('vcpop.m', 1)[0]
+        config = re.findall(r'vseti?vli\s+[^\n]+', before)
+        if not config or f'e8,{args.group},' not in config[-1]:
+            raise ValueError(f'expected e8,{args.group} before vcpop.m')
     elif helpers:
         raise ValueError('explicit scoring helper is present in the compiler-auto-vec binary')
     print(entry_asm)
@@ -81,6 +85,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--nm', required=True)
     parser.add_argument('--objdump')
+    parser.add_argument('--group', default='m8')
     parser.add_argument('--mode', choices=('compiler-auto-vec', 'rvv'), required=True)
     parser.add_argument('binary')
     try:

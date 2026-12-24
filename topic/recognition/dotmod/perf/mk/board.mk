@@ -5,11 +5,12 @@
 include $(TOPIC_DIR)/perf/config/sampling.mk
 
 board_cmd = $(call sh_quote,$(PYTHON_EXECUTABLE)) -B $(call sh_quote,$(TOPIC_DIR)/perf/util/workflow.py) $(call sh_quote,$(TOPIC_VERSION))
-board_store = --root $(call sh_quote,$(call root_path,$(LOG_ROOT))/$(TOPIC))
+board_log_root = $(call root_path,$(LOG_ROOT))/$(TOPIC)
+board_store = --root $(call sh_quote,$(board_log_root))
 board_plan = --sizes $(call sh_quote,$(BOARD_SIZES)) --rounds $(call sh_quote,$(BOARD_ROUNDS)) \
   --iterations $(call sh_quote,$(BOARD_ITERATIONS)) --warmup $(call sh_quote,$(BOARD_WARMUP))
 board_connection = --target $(call sh_quote,$(BOARD_TARGET)) --cpu $(call sh_quote,$(BOARD_CPU))
-board_use = $(if $(strip $(REQUESTED_RUN_ID)),--run-id $(call sh_quote,$(REQUESTED_RUN_ID)))
+board_use = $(call board_replay,TOPIC_VERSION)
 board_build_root = $(call root_path,$(BUILD_ROOT))/board/$(RUN_ID)
 board_build_log = $(call root_path,$(LOG_ROOT))/$(TOPIC)/$(RUN_ID)/board/build
 

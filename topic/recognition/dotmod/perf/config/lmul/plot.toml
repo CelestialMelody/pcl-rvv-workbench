@@ -1,0 +1,18 @@
+[series]
+plain = {label="Ordinary C++",color="#414952",marker="+"}
+m1 = {label="Direct m1",color="#0072b2",marker="o"}
+m2 = {label="Direct m2",color="#bd500c",marker="s"}
+m4 = {label="Direct m4",color="#138260",marker="^"}
+m8 = {label="Direct m8",color="#814c93",marker="D"}
+
+[axes]
+image = "Image width (cells)"
+width = "Window width (cells)"
+height = "Window height (cells)"
+speedup = "Speedup vs. ordinary C++ (×)"
+latency = "Time per call (ms)"
+
+[detail]
+speedup = "DOTMOD paired speedup"
+latency = "DOTMOD detection time"
+notes = ["Clear and detect. Median and observed range within one batch."]

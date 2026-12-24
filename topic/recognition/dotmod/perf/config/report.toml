@@ -1,0 +1,16 @@
+# 由 perf/util/presentation.py 在采集与离线重印时读取。
+# 说明见 doc/mirror/topic/recognition/dotmod/perf/config/report.toml.md。
+title = "DOTMOD template detection"
+notes = [
+    "Timed interval: output clear and one complete detectTemplates call per iteration.",
+    "Both modes reuse response storage within each call. Ratios use paired rounds.",
+    "Inputs: 4:3 synthetic maps, 24x16 templates, 8 templates, 2 modalities, bin size 1, threshold 0.9.",
+]
+
+[summary]
+title = "Summary (medians and paired range)"
+columns = ["image", "rounds", "detections", "auto ms/call", "RVV ms/call", "auto/RVV", "min..max"]
+
+[detail]
+title = "Paired rounds"
+columns = ["image", "round", "auto ms/call", "RVV ms/call", "auto/RVV"]

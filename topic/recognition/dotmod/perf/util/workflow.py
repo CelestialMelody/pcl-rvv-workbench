@@ -76,5 +76,6 @@ if __name__ == '__main__':
     version = sys.argv.pop(1)
     workflow = BoardWorkflow(TOPIC, BENCHMARK, presentation.CONFIG, 'image_width',
                              parse_sizes, partial(build_evidence, version), check_outputs, presentation,
-                             latest_board=version_pointer('latest-board', version))
+                             latest_board=version_pointer('latest-board', version),
+                             version=version)
     raise SystemExit(workflow.main())

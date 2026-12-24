@@ -339,7 +339,7 @@ TEST(DOTMOD, RequiresResponseAboveThreshold)
 - 同文件的 `measure()` 先构造含合成图和模板的 `Fixture`，执行一次检测并核对结果，然后做预热。前后的 `fixture.check()` 比较完整有序输出。计时器重复运行 `invoke`[^bench]。
 
 ```cpp
-  Fixture fixture(width);
+  Fixture fixture(width, height, tw, th);
   const auto invoke = [&] { fixture.detect(); };
   // 两侧都先检查，并复用首轮形成的输出容量。后续清空和完整检测纳入计时。
   invoke();
@@ -361,6 +361,68 @@ TEST(DOTMOD, RequiresResponseAboveThreshold)
 ```
 
 - 两种测量都使用响应存储复用。配对差异对应由普通子图构造及逐格累加切换到 RVV 按行直读及掩码计数后，整次检测调用的耗时变化。[成果报告](report.md)
+
+## 一行需要几批
+
+### 先算有效窗宽
+
+前例中模板宽 4 像素，`bin_size=2` 表示每格边长为 2 像素，评分循环只读两格。一般地，模板的有效宽度是 `template_width_ / bin_size` 的整数商，模板特征图也必须按这个宽度排布。改变图宽会改变扫描起点数和原图的行跨度，但不会直接改变一次评分请求的格数。
+
+每格占一个字节。向量寄存器位宽（VLEN）为 256 位时，一个寄存器最多容纳 32 个字节。向量分组倍数（LMUL）决定了一个操作数可以使用多少个寄存器。例如 m4 使用四个寄存器，一批最多容纳 128 个字节。这个容量上限称为 VLMAX。实际批长 `vl` 由设置向量长度的指令返回，循环只前进 `vl` 格。
+
+| 字节分组 | 每批最多处理的格数 | 比较得到的掩码类型 | 24 格的批数 | 257 格的实测分批 |
+| --- | ---: | --- | ---: | --- |
+| m1 | 32 | `vbool8_t` | 1 | 8 批 32 格，末批 1 格 |
+| m2 | 64 | `vbool4_t` | 1 | 4 批 64 格，末批 1 格 |
+| m4 | 128 | `vbool2_t` | 1 | 128 + 128 + 1 |
+| m8 | 256 | `vbool1_t` | 1 | 256 + 1 |
+
+宽 48 像素的模板在 `bin_size=2` 时请求 24 格，四种分组都只做一次评分循环。换成 `bin_size=1` 并提供对应的 48 格特征，m1 就要分两批。按照 [RVV 的 vl 约束](https://docs.riscv.org/reference/isa/unpriv/v-st-ext.html)，48 格在 m1 的容量与两倍容量之间，第一批可处理 24 至 32 格。32+16 和 24+24 都合法。上表最后一列来自[这块板上的探针记录](../../../../topic/recognition/dotmod/perf/data/lmul/manifest.json)，不能把具体拆分写死在循环里。
+
+### 从 m8 换到 m1 改了什么
+
+[直接评分的默认实现](#rvv-路径取得原图行地址)使用 m8。[m1 分组增量](../../../../topic/recognition/dotmod/patch/lmul/m1.patch)把同一段计算换成下面的形式。
+
+```cpp
+      const std::size_t vl = __riscv_vsetvl_e8m1(window_width - col_index);
+      const vuint8m1_t image_values = __riscv_vle8_v_u8m1(image_row + col_index, vl);
+      const vuint8m1_t template_values =
+          __riscv_vle8_v_u8m1(template_row + col_index, vl);
+      const vuint8m1_t hits = __riscv_vand_vv_u8m1(image_values, template_values, vl);
+      const vbool8_t hit_mask = __riscv_vmsne_vx_u8m1_b8(hits, 0, vl);
+      score += __riscv_vcpop_m_b8(hit_mask, vl);
+      col_index += vl;
+```
+
+两次载入和按位与都使用 m1。比较指令给每个有效格生成一个真假值，随之改用匹配的 `vbool8_t`。计数指令再把这些真假值累加到同一个 `score`。地址计算、分母和阈值都不变。分组选项只改变这里的实现，Eigen 的默认分组不选择这个循环。
+
+[末格测试](../../../../topic/recognition/dotmod/doc/test-command.md#跨批末格)在 33×2 格窗口的第二行最后一格放入 5 与 5。非零判断只应贡献一次命中，分数为 1/66。若漏掉第二批，阈值取零也没有检测。若把字节 5 中的两个置位分别计分，分数会错误地超过 1/66。
+
+### 257 格怎样累计六次命中
+
+要同时检查图像行跨度、不同分组的跨批累加和非零起点，可以看 [AccumulatesAcrossBatchesAtOffset 用例](../../../../topic/recognition/dotmod/test/src/case/test_detection_order.cpp)。图像宽 259 格、高 4 格，模板宽 257 格、高 2 格。按程序严格小于尺寸差的循环条件，起点的横纵坐标各取 0 或 1。下面只列非零格，列号从零开始。
+
+```text
+模板第 0 行列号       0   32   64   128   255
+图像第 1 行列号       1   33   65   129   256
+两者对应字节          1    2    4     8    16
+
+模板第 1 行列号     256
+图像第 2 行列号     257
+两者对应字节       0x60
+```
+
+起点 (1,1) 把两行的非零格全部对齐。第一行的五个字节各有不同的方向位。第二行的 0x60 同时有两个置位，仍只加一分。其他三个起点没有重合的方向位。总分为 6 乘以单精度倒数 1/514，阈值取零时仅输出模板 0 在 (1,1) 的一条检测。
+
+按上表的 m4 分批，第一行第 0 至 127 列命中 3 次，第 128 至 255 列命中 2 次，末列没有命中。第二行直到最后一批才命中 1 次。m8 首批包下第一行的 5 次命中，第二行末批再加 1。两种分组都要从图像地址偏移 `2 × 259 + 1` 和模板偏移 257 开始读第二行，不能混用两种行跨度。
+
+现在把模板的像素尺寸从 257×2 加倍到 514×4，并把 `bin_size` 从 1 改成 2。测试提供同一份量化数据，有效窗口仍是 257×2，答案必须不变。[按分组复跑该用例](../../../../topic/recognition/dotmod/doc/test-command.md#非零起点与不同格宽)。
+
+### 怎样判断哪组值得采用
+
+正确性用例只检查答案。[性能输入](../../../../topic/recognition/dotmod/perf/src/bench_dotmod_detect_templates.cpp)沿两个方向每 8 格重复。参考程序只合并同余起点，窗口内仍逐格检查。离线复算则按余数计数，另用 33×11 格窗口逐格交叉验证，避免漏掉不足 8 格的边。相同输出有时来自不同窗宽，因此还须核对输入形状、最终 ELF 的分组指令和同一程序在计时区间外的 `--probe` 结果。
+
+24 格时四组的 `vl` 都是 24，测得 m1 最快。257 格时 m4 比 m8 多走一批却更快。实际选择要同时看每批成本和批次数。查[分组报告](report.md#直接评分的寄存器分组)可以区分完整检测时间与单行诊断，查[暂缓记录](deferred/window-selection.md)可以判断何时值得重新选择默认值。
 
 ## 参考资料
 
